@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { AccountContext } from '@/components/layout/account';
+import { SessionProvider } from '../sessions/session-provider';
 import { authClient } from './client';
 
 type AppProvidersProps = {
@@ -22,7 +23,9 @@ export function AppProviders({ user, children }: AppProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AccountContext value={{ ...user, signOut: () => void signOut() }}>{children}</AccountContext>
+      <AccountContext value={{ ...user, signOut: () => void signOut() }}>
+        <SessionProvider>{children}</SessionProvider>
+      </AccountContext>
     </QueryClientProvider>
   );
 }

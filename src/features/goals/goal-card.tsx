@@ -9,8 +9,9 @@ import type { Goal } from '@/contracts/goals';
 import { goalStatuses } from '@/domain/goals/goal';
 import { milestoneProgress } from '@/domain/goals/progress';
 import { useGoalChange } from './api';
-import { goalBorderClasses, goalColorClasses } from './colors';
+import { goalColorClasses } from './colors';
 import { DeleteButton, ErrorMessage } from './controls';
+import { StartButton } from '../sessions/start-button';
 import { formatDate } from './format';
 import { GoalForm } from './goal-form';
 import { MilestoneList } from './milestone-list';
@@ -33,8 +34,13 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
       <Card
         role="article"
         aria-labelledby={titleId}
-        className={cn('flex flex-col gap-3 border-2', goalBorderClasses[goal.color])}
+        className="relative flex flex-col gap-3 overflow-hidden pl-6"
       >
+        {/* A spine in the goal's colour, like a bound notebook. */}
+        <span
+          aria-hidden
+          className={cn('absolute inset-y-0 left-0 w-1.5', goalColorClasses[goal.color])}
+        />
         {editing ? (
           <>
             <h2 id={titleId} className="sr-only">
@@ -44,12 +50,8 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
           </>
         ) : (
           <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-            <span
-              aria-hidden
-              className={cn('mt-1.5 size-3 shrink-0 rounded-full', goalColorClasses[goal.color])}
-            />
             <div className="min-w-0 flex-1">
-              <h2 id={titleId} className="font-semibold wrap-anywhere">
+              <h2 id={titleId} className="text-xl font-semibold wrap-anywhere">
                 {goal.title}
               </h2>
               {goal.why && (
@@ -75,6 +77,8 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
               aria-label={`Progress on ${goal.title}`}
               value={progress.completed}
               max={progress.total}
+              parts={progress.total}
+              indicatorClassName={goalColorClasses[goal.color]}
             />
           </div>
         ) : (
@@ -87,7 +91,7 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
           <label className="flex items-center gap-2 text-sm">
             Status
             <select
-              className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+              className="h-8 rounded-md border border-input bg-raised px-2 text-sm"
               value={goal.status}
               onChange={(event) => {
                 change.mutate({
@@ -105,6 +109,16 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
             </select>
           </label>
           <div className="ml-auto flex flex-wrap items-center gap-1">
+            {goal.status === 'ACTIVE' && (
+              <StartButton
+                variant="outline"
+                size="sm"
+                aria-label={`Start session for ${goal.title}`}
+                sessionOn={{ goalId: goal.id }}
+              >
+                Start session
+              </StartButton>
+            )}
             <Button
               variant="ghost"
               size="sm"

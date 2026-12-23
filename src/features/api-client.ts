@@ -4,9 +4,16 @@ import { z } from 'zod';
 const problemSchema = z.object({ error: z.string() });
 
 /** Calls `/api/v1` and throws the server's message if the request fails. */
-export async function send(path: string, method = 'GET', body?: unknown): Promise<Response> {
+export async function send(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  { keepalive = false } = {},
+): Promise<Response> {
   const response = await fetch(`/api/v1${path}`, {
     method,
+    // Finishes even if the page is closed or reloaded meanwhile.
+    keepalive,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

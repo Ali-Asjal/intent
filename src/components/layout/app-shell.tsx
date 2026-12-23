@@ -1,22 +1,15 @@
 'use client';
 
-import { CalendarDays, PanelLeft, Target } from 'lucide-react';
+import { PanelLeft, Settings } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
+import { SessionDock } from '@/features/sessions/session-dock';
 import { AccountSection } from './account';
+import { modes, type Workspace } from './modes';
 import { segmentedGroup, segmentedItem } from './segmented';
-import { SessionDock } from './session-dock';
 import { sidebarId, sidebarToggleId, useSidebar } from './use-sidebar';
-
-export type Workspace = 'calendar' | 'goals' | 'sessions';
-
-// Sessions is reached from the dock, so it is not part of the switcher.
-const modes = [
-  { workspace: 'calendar', label: 'Calendar', href: '/today', Icon: CalendarDays },
-  { workspace: 'goals', label: 'Goals', href: '/goals', Icon: Target },
-] as const;
 
 type AppShellProps = {
   workspace: Workspace;
@@ -41,7 +34,7 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
         Skip to content
       </a>
 
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+      <header className="flex flex-wrap items-center gap-x-1 gap-y-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:gap-x-3 sm:px-3">
         <Button
           id={sidebarToggleId}
           variant="ghost"
@@ -55,11 +48,14 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
         >
           <PanelLeft aria-hidden />
         </Button>
-        <span className="hidden text-lg font-semibold sm:inline">Intent</span>
+        <span className="hidden font-display text-xl font-semibold tracking-wide sm:inline">
+          Intent
+        </span>
         {toolbar}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        <div className="ml-auto flex items-center justify-end gap-2 sm:gap-3">
           {actions}
-          <nav aria-label="Workspace" className={segmentedGroup}>
+          {/* On phones these move to the bar at the bottom. */}
+          <nav aria-label="Workspace" className={cn(segmentedGroup, 'max-sm:hidden')}>
             {modes.map((mode) => {
               const current = workspace === mode.workspace;
               return (
@@ -82,6 +78,21 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
               );
             })}
           </nav>
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className={cn('max-sm:hidden', workspace === 'settings' && 'bg-muted')}
+          >
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              title="Settings"
+              aria-current={workspace === 'settings' ? 'page' : undefined}
+            >
+              <Settings aria-hidden />
+            </Link>
+          </Button>
         </div>
       </header>
 
@@ -91,8 +102,8 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
           id={sidebarId}
           aria-label="Sidebar"
           className={cn(
-            'flex shrink-0 flex-col gap-6 overflow-y-auto px-4 transition-[max-height,padding,margin,visibility] duration-200 motion-reduce:transition-none md:w-64 md:pt-3 md:pb-28 min-[60rem]:pb-3',
-            narrowOpen ? 'max-md:max-h-[45dvh] max-md:py-3' : 'max-md:invisible max-md:max-h-0',
+            'flex shrink-0 flex-col gap-6 overflow-y-auto px-4 transition-[max-height,padding,margin,visibility] duration-200 motion-reduce:transition-none md:w-64 md:pt-3 md:pb-36 min-[60rem]:pb-3',
+            narrowOpen ? 'max-md:max-h-[60dvh] max-md:py-3' : 'max-md:invisible max-md:max-h-0',
             !wideOpen && 'md:invisible md:-ml-64',
           )}
         >
@@ -104,7 +115,7 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
           tabIndex={-1}
           // The sidebar provides the left gap while it is showing.
           className={cn(
-            'min-h-0 min-w-0 flex-1 scroll-pb-28 overflow-y-auto px-2',
+            'min-h-0 min-w-0 flex-1 scroll-pb-36 overflow-y-auto px-2',
             wideOpen && 'md:pl-0',
           )}
         >
@@ -112,7 +123,7 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
         </main>
       </div>
 
-      <SessionDock onSessions={workspace === 'sessions'} />
+      <SessionDock workspace={workspace} />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { addDays, type LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, resizeTo, selectionBetween, step } from '@/domain/schedule/grid';
 import { dayMinutes, layoutDay, shortestShown, type Timed } from '@/domain/schedule/layout';
 import { coversDay, layoutSpans } from '@/domain/schedule/spans';
-import { fillOf, kindLabels } from './block-style';
+import { fillOf, kindLabels, type CalendarBlock } from './block-style';
 import type { GridElements } from './grid-elements';
 import { dayFormat, daySpan, timeRange } from './format';
 import { keyOf } from './requests';
@@ -36,7 +36,7 @@ type TimeGridProps = {
   days: LocalDate[];
   today: LocalDate;
   nowMinute: number;
-  blocks: Block[];
+  blocks: CalendarBlock[];
   preview: Preview | null;
   elements: GridElements;
   onOpen: (block: Block) => void;
@@ -57,7 +57,9 @@ const minuteAt = (event: PointerEvent<HTMLElement>) => {
 export function TimeGrid(props: Readonly<TimeGridProps>) {
   const { days, today, nowMinute, blocks, preview, elements } = props;
   const instructions = useId();
-  const columns = { gridTemplateColumns: `3.5rem repeat(${String(days.length)}, minmax(0, 1fr))` };
+  const columns = {
+    gridTemplateColumns: `var(--hours) repeat(${String(days.length)}, minmax(0, 1fr))`,
+  };
 
   // Opens near the current time, or at the start of a working day.
   const showsToday = days.includes(today);
@@ -74,13 +76,18 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
       ref={(element) => {
         elements.setScroller(element);
       }}
-      className="min-h-0 flex-1 scroll-pt-28 scroll-pb-28 overflow-auto rounded-t-xl"
+      className="min-h-0 flex-1 scroll-pt-28 scroll-pb-36 overflow-auto rounded-t-xl"
     >
       <p id={instructions} className="sr-only">
         Arrow keys move this block and Shift with up or down changes its length. Press Enter to save
         or Escape to cancel. Press Enter without moving it to edit it.
       </p>
-      <div className={cn('pb-28', days.length > 1 && 'min-w-[44rem]')}>
+      <div
+        className={cn(
+          'pb-36 [--hours:2.75rem] sm:[--hours:3.5rem]',
+          days.length > 1 && 'min-w-[44rem]',
+        )}
+      >
         <div
           ref={(element) => {
             elements.setHeader(element);
@@ -226,7 +233,7 @@ type DayColumnProps = TimeGridProps & {
   day: LocalDate;
   index: number;
   instructions: string;
-  timed: (Timed & { block: Block })[];
+  timed: (Timed & { block: CalendarBlock })[];
 };
 
 function DayColumn({
@@ -284,6 +291,17 @@ function DayColumn({
       aria-label={dayFormat.format(day)}
       className="relative border-l"
     >
+      {[
+        [0, 7],
+        [20, 24],
+      ].map(([from = 0, to = 0]) => (
+        <div
+          key={from}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bg-background/40"
+          style={{ top: from * hourHeight, height: (to - from) * hourHeight }}
+        />
+      ))}
       {hours.slice(1).map((hour) => (
         <div
           key={hour}
@@ -393,7 +411,7 @@ type BlockCardProps = Pick<
   TimeGridProps,
   'onOpen' | 'onAdjust' | 'onCommit' | 'onCancel' | 'onToggle' | 'days'
 > & {
-  block: Block;
+  block: CalendarBlock;
   instructions: string;
   /** Position within a day's hours. All-day blocks have none. */
   style?: { top: string; height: string; left: string; width: string };
@@ -414,20 +432,26 @@ function BlockCard({
   onToggle,
 }: BlockCardProps) {
   const key = keyOf(block);
+  // Work that was done stays where it was done.
+  const recorded = block.sessionId !== undefined;
   const {
     setNodeRef: setMoveRef,
     listeners: moveListeners,
     isDragging,
-  } = useDraggable({ id: `move:${key}`, data: { type: 'move', block } });
+  } = useDraggable({ id: `move:${key}`, data: { type: 'move', block }, disabled: recorded });
   const { setNodeRef: setResizeRef, listeners: resizeListeners } = useDraggable({
     id: `resize:${key}`,
     data: { type: 'resize', block },
+    disabled: recorded,
   });
   // Where the arrow keys have put it so far, until saved or cancelled.
   const [adjusted, setAdjusted] = useState<Slot | null>(null);
   const time = timeRange(block.startMinute, block.durationMin);
+  // Too short for two lines, so the time follows the title.
+  const short = block.durationMin !== null && block.durationMin < 45;
 
   function onKeyDown(event: KeyboardEvent) {
+    if (recorded) return;
     if (event.key === 'Escape' && adjusted) {
       event.preventDefault();
       setAdjusted(null);
@@ -471,9 +495,9 @@ function BlockCard({
       <button
         ref={setMoveRef}
         type="button"
-        aria-label={`${block.title}, ${time}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}`}
-        aria-describedby={instructions}
-        {...moveListeners}
+        aria-label={`${block.title}, ${time}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}${recorded ? ', recorded session' : ''}`}
+        aria-describedby={recorded ? undefined : instructions}
+        {...(recorded ? {} : moveListeners)}
         onKeyDown={onKeyDown}
         onBlur={() => {
           if (!adjusted) return;
@@ -489,8 +513,10 @@ function BlockCard({
           onCommit();
         }}
         className={cn(
-          'flex w-full cursor-pointer touch-none overflow-hidden rounded-md px-1.5 text-left text-xs hover:brightness-110',
-          style ? 'h-full flex-col' : 'items-center py-0.5',
+          'flex w-full cursor-pointer overflow-hidden rounded-md px-1.5 text-left text-xs shadow-sm hover:brightness-110',
+          !recorded && 'touch-manipulation select-none',
+          style ? 'h-full' : 'items-center py-0.5',
+          style && (short ? 'items-center gap-2 leading-none' : 'flex-col'),
           block.kind === 'TASK' && 'pl-6',
           fillOf(block),
         )}
@@ -520,7 +546,7 @@ function BlockCard({
           )}
         </button>
       )}
-      {style && (
+      {style && !recorded && (
         // For the pointer only: Shift with the arrow keys does the same.
         <span
           ref={setResizeRef}

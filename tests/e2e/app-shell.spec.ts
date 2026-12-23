@@ -25,7 +25,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme });
 
-    for (const path of ['/', '/today', '/goals', '/sessions']) {
+    for (const path of ['/', '/today', '/goals', '/sessions', '/settings']) {
       test(`${path} has no accessibility violations`, async ({ page }) => {
         await page.goto(path);
 
@@ -106,8 +106,10 @@ test('the header has date controls on the left and both switchers on the right',
   expect(toggle.x).toBeLessThan(20);
   expect(date.x + date.width).toBeLessThan(width / 2);
   expect(views.x).toBeGreaterThan(width / 2);
+  const settings = await boxOf(page.getByRole('link', { name: 'Settings' }));
   expect(views.x + views.width).toBeLessThan(modes.x);
-  expect(width - (modes.x + modes.width)).toBeLessThanOrEqual(12);
+  expect(modes.x + modes.width).toBeLessThan(settings.x);
+  expect(width - (settings.x + settings.width)).toBeLessThanOrEqual(12);
 });
 
 test('the sidebar can be hidden, and stays hidden across views and reloads', async ({ page }) => {
@@ -155,7 +157,8 @@ test('the dock floats over a canvas that reaches the bottom of the window', asyn
     const dock = await boxOf(page.getByRole('region', { name: 'Focus session' }));
 
     expect(main.y + main.height).toBe(viewport.height);
-    expect(viewport.height - (dock.y + dock.height)).toBe(24);
+    expect(viewport.height - (dock.y + dock.height)).toBe(40);
+    expect(dock.height).toBeLessThanOrEqual(72);
     expect(Math.abs(dock.x + dock.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
     expect(dock.y).toBeGreaterThan(main.y);
   }
@@ -197,6 +200,7 @@ for (const width of [320, 390]) {
       const dock = await boxOf(page.getByRole('region', { name: 'Focus session' }));
       expect(dock.x).toBeGreaterThanOrEqual(0);
       expect(dock.x + dock.width).toBeLessThanOrEqual(width);
+      expect(dock.height).toBeLessThanOrEqual(72);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );

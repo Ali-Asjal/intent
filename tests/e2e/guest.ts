@@ -4,7 +4,8 @@ export async function chooseView(page: Page, view: 'Day' | 'Week' | 'Month') {
   // By keyboard, so that a pointer resting on the button can't open and close the menu.
   await page.getByRole('button', { name: /view$/ }).press('Enter');
   await page.getByRole('menuitemradio', { name: view }).press('Enter');
-  await expect(page.getByRole('button', { name: `${view} view` })).toBeVisible();
+  // Focus returns a moment after the menu closes, and would close whatever opened meanwhile.
+  await expect(page.getByRole('button', { name: `${view} view` })).toBeFocused();
 }
 
 export async function continueAsGuest(page: Page) {

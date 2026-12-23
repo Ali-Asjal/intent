@@ -18,12 +18,24 @@ import {
   type LocalDate,
 } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
+import { useSessions } from '../sessions/api';
+import { useShowSessions } from '../settings/preferences';
+import { calendarEntries } from '../sessions/calendar-entries';
+import { SessionDialog } from '../sessions/session-dialog';
 import { useBlockChange, useBlocks } from './api';
 import { EditBlockDialog, NewBlockDialog, ScopeChoice } from './block-dialogs';
 import { emptyValues, type BlockValues } from './block-form';
-import { untitled } from './block-style';
+import { untitled, type CalendarBlock } from './block-style';
 import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
-import { dayFormat, daySpan, monthFormat, nextHour, rangeFormat, timeRange } from './format';
+import {
+  dayFormat,
+  daySpan,
+  monthFormat,
+  nextHour,
+  rangeFormat,
+  shortRangeFormat,
+  timeRange,
+} from './format';
 import { editRequest, toggleRequest, type BlockRequest } from './requests';
 import { GridElements } from './grid-elements';
 import { QuickAdd } from './quick-add';
@@ -56,6 +68,8 @@ export function ScheduleScreen() {
   const [selected, setSelected] = useState<LocalDate | null>(null);
   const [editing, setEditing] = useState<Block | null>(null);
   const [creating, setCreating] = useState<BlockValues | null>(null);
+  /** The session being looked at. */
+  const [viewing, setViewing] = useState<string | null>(null);
   /** A block being added from the grid, before it is saved. */
   const [quick, setQuick] = useState<BlockValues | null>(null);
   /** What had focus when quick add opened. */
@@ -74,8 +88,16 @@ export function ScheduleScreen() {
     today !== null &&
     (view === 'month' ? date?.slice(0, 7) === today.slice(0, 7) : days.includes(today));
   const blocks = useBlocks(days[0] ?? null, days.at(-1) ?? null);
+  const firstDay = days[0];
+  const sessions = useSessions(firstDay ? new Date(`${firstDay}T00:00:00`).toISOString() : null);
+  const sessionNow = (now?.getTime() ?? 0) + (sessions.data?.offset ?? 0);
+  const [showSessions] = useShowSessions();
+  const shownSessions = showSessions ? (sessions.data?.sessions ?? []) : [];
+  const recorded = calendarEntries(shownSessions, sessionNow).filter((entry) =>
+    days.includes(entry.date),
+  );
   const [hidden, toggleHidden] = useStoredSet('intent:hidden');
-  const visible = (blocks.data ?? []).filter(
+  const visible = [...(blocks.data ?? []), ...recorded].filter(
     (block) =>
       !hidden.has(kindKey(block.kind)) && !(block.goalId && hidden.has(goalKey(block.goalId))),
   );
@@ -119,6 +141,11 @@ export function ScheduleScreen() {
     for (const key of [kindKey(kind), ...(goalId ? [goalKey(goalId)] : [])]) {
       if (hidden.has(key)) toggleHidden(key);
     }
+  }
+
+  function open(block: CalendarBlock) {
+    if (block.sessionId) setViewing(block.sessionId);
+    else setEditing(block);
   }
 
   function showDay(day: LocalDate) {
@@ -184,11 +211,20 @@ export function ScheduleScreen() {
                   : { day: 'Day', week: 'Week', month: 'Month' }[view]}{' '}
               </span>
               {date &&
-                (view === 'day'
-                  ? dayFormat.format(date)
-                  : view === 'week'
-                    ? rangeFormat.range(week[0] ?? date, week[6] ?? date)
-                    : monthFormat.format(date))}
+                (view === 'day' ? (
+                  dayFormat.format(date)
+                ) : view === 'week' ? (
+                  <>
+                    <span className="max-sm:hidden">
+                      {rangeFormat.range(week[0] ?? date, week[6] ?? date)}
+                    </span>
+                    <span className="sm:hidden">
+                      {shortRangeFormat.range(week[0] ?? date, week[6] ?? date)}
+                    </span>
+                  </>
+                ) : (
+                  monthFormat.format(date)
+                ))}
             </h1>
           </>
         }
@@ -220,7 +256,7 @@ export function ScheduleScreen() {
               blocks={visible}
               preview={preview}
               elements={elements}
-              onOpen={setEditing}
+              onOpen={open}
               onCreate={startBlock}
               onShowDay={showDay}
             />
@@ -233,7 +269,7 @@ export function ScheduleScreen() {
               blocks={visible}
               preview={preview}
               elements={elements}
-              onOpen={setEditing}
+              onOpen={open}
               onCreate={startBlock}
               onShowDay={showDay}
               onToggle={(block) => {
@@ -281,6 +317,13 @@ export function ScheduleScreen() {
         initial={creating}
         onClose={() => {
           setCreating(null);
+        }}
+      />
+      <SessionDialog
+        session={sessions.data?.sessions.find((session) => session.id === viewing) ?? null}
+        now={sessionNow}
+        onClose={() => {
+          setViewing(null);
         }}
       />
       <EditBlockDialog

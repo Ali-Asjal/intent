@@ -256,7 +256,7 @@ function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: Milesto
             side="bottom"
             align="start"
             aria-label={`Move ${milestone.title}`}
-            className="z-50 flex flex-col rounded-md border bg-card p-1 shadow-lg"
+            className="z-50 flex flex-col rounded-lg border bg-raised p-1 shadow-xl"
           >
             {([-1, 1] as const).map((step) => (
               <Button
@@ -275,7 +275,7 @@ function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: Milesto
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 text-sm">
+      <label className="flex min-w-0 flex-1 basis-48 cursor-pointer flex-wrap items-center gap-x-2 py-1 text-sm">
         <input
           type="checkbox"
           className="size-4 shrink-0 accent-primary"
@@ -284,7 +284,12 @@ function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: Milesto
             onChange({ completed: event.target.checked });
           }}
         />
-        <span className={cn('wrap-anywhere', done && 'text-muted-foreground line-through')}>
+        <span
+          className={cn(
+            'min-w-0 flex-1 basis-32 wrap-anywhere',
+            done && 'text-muted-foreground line-through',
+          )}
+        >
           {milestone.title}
         </span>
         {milestone.dueDate && (

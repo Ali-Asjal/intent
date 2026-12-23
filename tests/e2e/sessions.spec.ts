@@ -1,0 +1,232 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { continueAsGuest } from './guest';
+
+// Each test starts sessions, and a guest can only run one at a time.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeEach(async ({ page }) => {
+  await continueAsGuest(page);
+});
+
+const dock = (page: Page) => page.getByRole('region', { name: 'Focus session' });
+const focusView = (page: Page, title: string) => page.getByRole('dialog', { name: title });
+
+async function startUnscheduled(page: Page, title: string) {
+  await dock(page).getByRole('button', { name: 'Start session' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Start a session' });
+  await dialog.getByLabel('What are you working on?').fill(title);
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await expect(focusView(page, title)).toBeVisible();
+}
+
+test('a session can be started, paused, resumed, finished and found again', async ({ page }) => {
+  await startUnscheduled(page, 'Draft the notes');
+  const view = focusView(page, 'Draft the notes');
+  const timer = view.getByRole('timer');
+  await expect(timer).not.toHaveText('00:00');
+
+  await view.getByRole('button', { name: 'Pause' }).click();
+  await expect(view.getByRole('status')).toHaveText('Paused');
+  const held = await timer.textContent();
+  await page.waitForTimeout(1500);
+  await expect(timer).toHaveText(held ?? '');
+
+  await view.getByRole('button', { name: 'Resume' }).click();
+  await expect(view.getByRole('status')).toHaveText('Focusing');
+  await view.getByLabel('Reflection note').fill('Got the outline down');
+  await view.getByRole('button', { name: 'Finish session' }).click();
+  await expect(view).toBeHidden();
+  await expect(dock(page).getByRole('button', { name: 'Start session' })).toBeFocused();
+
+  await dock(page).getByRole('link', { name: 'Sessions' }).click();
+  const done = page.getByRole('list', { name: 'Completed sessions' });
+  await expect(done).toContainText('Draft the notes');
+  await expect(done).toContainText('Got the outline down');
+  await expect(done).toContainText('No timelapse');
+  await expect(page.getByRole('complementary')).toContainText('No goal');
+});
+
+test('the session keeps running when minimised and after a reload', async ({ page }) => {
+  await startUnscheduled(page, 'Long read');
+  await focusView(page, 'Long read').getByLabel('Reflection note').fill('Chapter two');
+  const saved = page.waitForResponse((response) => response.request().method() === 'PATCH');
+  await page.keyboard.press('Escape');
+  await saved;
+
+  const back = dock(page).getByRole('button', { name: /^Return to session/ });
+  await expect(back).toBeFocused();
+  await page.getByRole('link', { name: 'Goals' }).click();
+  await expect(back).toBeVisible();
+  // Only one session can run, so goals can't start another.
+  await expect(page.getByRole('button', { name: /^Start session for/ }).first()).toBeDisabled();
+
+  await page.reload();
+  const view = focusView(page, 'Long read');
+  await expect(view.getByLabel('Reflection note')).toHaveValue('Chapter two');
+});
+
+test('a discarded session is not kept', async ({ page }) => {
+  await startUnscheduled(page, 'False start');
+  const view = focusView(page, 'False start');
+  await view.getByRole('button', { name: 'Discard session' }).click();
+  await view.getByRole('button', { name: 'Yes, discard' }).click();
+  await expect(view).toBeHidden();
+
+  await page.goto('/sessions');
+  await expect(page.getByRole('main')).toContainText('No completed sessions this week.');
+});
+
+test('a session can be started from a goal and from a block', async ({ page }) => {
+  await page.goto('/goals');
+  await page.getByRole('button', { name: 'Start session for Run a 10K' }).click();
+  const goalView = focusView(page, 'Run a 10K');
+  await goalView.getByRole('button', { name: 'Finish session' }).click();
+  await expect(goalView).toBeHidden();
+
+  await page.goto('/today');
+  await page.getByRole('complementary').getByRole('button', { name: 'New block' }).click();
+  const form = page.getByRole('dialog', { name: 'New block' });
+  await form.getByLabel('Title').fill('Stretching');
+  await form.getByLabel('Repeat').selectOption('daily');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toBeHidden();
+
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^Stretching,/ })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Stretching' })
+    .getByRole('button', { name: 'Start session' })
+    .click();
+  await expect(focusView(page, 'Stretching')).toContainText('planned');
+});
+
+test('a session shows on the calendar as deep work that cannot be moved', async ({ page }) => {
+  await startUnscheduled(page, 'Calendar proof');
+  await focusView(page, 'Calendar proof').getByRole('button', { name: 'Finish session' }).click();
+
+  const entry = page
+    .getByRole('main')
+    .getByRole('button', { name: /^Calendar proof,.*Deep work, recorded session$/ });
+  await expect(entry).toBeVisible();
+  await entry.click();
+  const details = page.getByRole('dialog', { name: 'Calendar proof' });
+  await expect(details).toContainText('focused');
+  await details.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('checkbox', { name: 'Deep work' }).click();
+  await expect(entry).toHaveCount(0);
+});
+
+test('a finished session can be renamed, started again and deleted', async ({ page }) => {
+  await startUnscheduled(page, 'Rough name');
+  await focusView(page, 'Rough name').getByRole('button', { name: 'Finish session' }).click();
+  await page.goto('/sessions');
+
+  await page.getByRole('button', { name: 'Manage Rough name' }).click();
+  const details = page.getByRole('dialog', { name: 'Rough name' });
+  await details.getByLabel('Title').fill('Better name');
+  await details.getByLabel('Goal').selectOption({ label: 'Run a 10K' });
+  await details.getByRole('button', { name: 'Save changes' }).click();
+
+  const done = page.getByRole('list', { name: 'Completed sessions' });
+  await expect(done).toContainText('Better name');
+  await expect(done).toContainText('Run a 10K');
+
+  await page.getByRole('button', { name: 'Manage Better name' }).click();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  const view = focusView(page, 'Better name');
+  await view.getByRole('button', { name: 'Discard session' }).click();
+  await view.getByRole('button', { name: 'Yes, discard' }).click();
+
+  await page.getByRole('button', { name: 'Manage Better name' }).click();
+  await page.getByRole('button', { name: 'Delete Better name' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('main')).toContainText('No completed sessions this week.');
+});
+
+test('a timed session counts down, and the history can be exported', async ({ page }) => {
+  await dock(page).getByRole('button', { name: 'Start session' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Start a session' });
+  await dialog.getByLabel('Length').selectOption({ label: '25 minutes' });
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  const view = focusView(page, 'Focus session');
+  await expect(view).toContainText(/planned 25m · 2\d:\d\d left/);
+  await view.getByRole('button', { name: 'Finish session' }).click();
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Session history/ }).click();
+  expect((await download).suggestedFilename()).toBe('intent-sessions.csv');
+});
+
+test('a chosen theme applies at once and survives a reload', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/settings');
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+
+  await page.getByLabel('Theme').selectOption('Dark');
+  await expect.poll(background).not.toBe(light);
+  await page.reload();
+  await expect(page.getByLabel('Theme')).toHaveValue('dark');
+  expect(await background()).not.toBe(light);
+
+  await page.getByLabel('Theme').selectOption('System');
+  await expect.poll(background).toBe(light);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('the bottom bar moves between workspaces and starts a session', async ({ page }) => {
+    await dock(page).getByRole('link', { name: 'Goals' }).click();
+    await expect(page).toHaveURL('/goals');
+    await dock(page).getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL('/settings');
+    await startUnscheduled(page, 'On the go');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('the calendar header fits on one line', async ({ page }) => {
+    await page.goto('/today');
+    await expect(page.getByRole('heading', { level: 1, name: /\d/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Day view' }).press('Enter');
+    await page.getByRole('menuitemradio', { name: 'Week' }).press('Enter');
+
+    const header = await page.getByRole('banner').boundingBox();
+    expect(header?.height).toBeLessThanOrEqual(64);
+  });
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} theme`, () => {
+    test.use({ colorScheme, reducedMotion: 'reduce' });
+
+    test('the focus view and history have no accessibility violations', async ({ page }) => {
+      const violations = async () =>
+        (
+          await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .analyze()
+        ).violations.map((violation) => violation.id);
+
+      await startUnscheduled(page, 'Check contrast');
+      expect(await violations()).toEqual([]);
+
+      const view = focusView(page, 'Check contrast');
+      await view.getByRole('button', { name: 'Finish session' }).click();
+      await expect(view).toBeHidden();
+      await page.goto('/sessions');
+      await expect(page.getByRole('list', { name: 'Completed sessions' })).toContainText(
+        'Check contrast',
+      );
+      expect(await violations()).toEqual([]);
+    });
+  });
+}

@@ -163,9 +163,7 @@ function Horizon({
         const shown = group === 'later' && !all ? items.slice(0, shortList) : items;
         return (
           <div key={group} className="flex flex-col">
-            <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {label}
-            </h3>
+            <h3 className="font-sans text-xs font-medium text-muted-foreground">{label}</h3>
             <ul aria-label={label} className="flex flex-col">
               {shown.map((item) => (
                 <li key={`${item.type}:${item.id}`}>

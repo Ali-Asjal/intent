@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { currentUser } from '../auth/session';
-import { InvalidRequestError, NotFoundError } from '../services/errors';
+import { ConflictError, InvalidRequestError, NotFoundError } from '../services/errors';
 
 const problem = (status: number, error: string) => Response.json({ error }, { status });
 
@@ -29,6 +29,7 @@ export function apiRoute<Params = Record<string, never>>(handler: Handler<Params
     } catch (error) {
       if (error instanceof InvalidRequestError) return problem(400, error.message);
       if (error instanceof NotFoundError) return problem(404, error.message);
+      if (error instanceof ConflictError) return problem(409, error.message);
       // Only the kind of error: messages from the database can quote what the user typed.
       console.error('API request failed:', error instanceof Error ? error.name : typeof error);
       return problem(500, 'Something went wrong.');

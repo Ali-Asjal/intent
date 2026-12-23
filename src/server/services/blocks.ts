@@ -180,6 +180,10 @@ async function syncMilestone(
       where: { userId, milestoneId: id },
       data: { goalId: target },
     });
+    await db().focusSession.updateMany({
+      where: { userId, milestoneId: id },
+      data: { goalId: target },
+    });
     return id;
   }
 
@@ -307,6 +311,28 @@ export async function updateOccurrence(
   });
 }
 
+/**
+ * The stored block for one day of a repeat, saving the day first if it has none. A session needs
+ * a block of its own to link to, so that the link lasts.
+ */
+export async function ensureOccurrenceBlock(userId: string, seriesId: string, date: string) {
+  const { series, stored } = await requireOccurrence(userId, seriesId, date);
+  if (stored) return { id: stored.id };
+  // An upsert, so that two requests at once save the day only once.
+  return db().timeBlock.upsert({
+    where: { seriesId_occurrenceDate: { seriesId, occurrenceDate: toDate(date) } },
+    update: {},
+    create: {
+      ...contentOf(series),
+      userId,
+      seriesId,
+      occurrenceDate: toDate(date),
+      localDate: toDate(date),
+    },
+    select: { id: true },
+  });
+}
+
 export async function skipOccurrence(userId: string, seriesId: string, date: string) {
   const { series, stored } = await requireOccurrence(userId, seriesId, date);
   if (stored) return deleteBlock(userId, stored.id);
@@ -396,8 +422,14 @@ export async function updateSeries(
   });
   const nextId = crypto.randomUUID();
   // A day already moved on its own, or marked as important, has to stay a record of its own.
+  // So does a day with sessions, which would otherwise lose their link to it.
+  const worked =
+    stored !== null &&
+    (await db().focusSession.count({ where: { userId, timeBlockId: stored.id } })) > 0;
   const keep =
-    stored && (stored.isImportant || toLocalDate(stored.localDate) !== from) ? stored : null;
+    stored && (worked || stored.isImportant || toLocalDate(stored.localDate) !== from)
+      ? stored
+      : null;
 
   await db().$transaction([
     db().blockSeries.create({
