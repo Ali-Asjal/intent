@@ -3,8 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccount } from '@/components/layout/account';
 import { blockListSchema } from '@/contracts/blocks';
+import { horizonSchema } from '@/contracts/horizon';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { send } from '../api-client';
+import type { BlockRequest } from './requests';
 
 export function useBlocks(from: LocalDate | null, to: LocalDate | null) {
   const { id } = useAccount();
@@ -18,16 +20,28 @@ export function useBlocks(from: LocalDate | null, to: LocalDate | null) {
   });
 }
 
-type BlockChange = { method: 'POST' | 'DELETE'; path: string; body?: unknown };
+export function useHorizon(today: LocalDate | null) {
+  const { id } = useAccount();
+  return useQuery({
+    queryKey: ['horizon', id, today],
+    enabled: today !== null,
+    queryFn: async () => {
+      const response = await send(`/horizon?today=${String(today)}`);
+      return horizonSchema.parse(await response.json());
+    },
+  });
+}
 
 export function useBlockChange() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ method, path, body }: BlockChange) => send(path, method, body),
+    mutationFn: ({ method, path, body }: BlockRequest) => send(path, method, body),
     // Goals too, because they say which milestones are on the calendar.
     onSettled: () =>
       Promise.all(
-        ['blocks', 'goals'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
+        ['blocks', 'goals', 'horizon'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
       ),
   });
 }

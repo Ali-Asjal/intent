@@ -61,7 +61,7 @@ describe('calendar blocks', () => {
     expect(response.status).toBe(204);
     const found = await blocksOf(owner, '2026-12-21', '2027-01-10');
     expect(found.map((item) => item.date)).toEqual(['2026-12-22', '2026-12-29', '2027-01-05']);
-    expect(found[0]).toMatchObject({ repeating: true, color: 'indigo' });
+    expect(found[0]).toMatchObject({ occurrenceDate: '2026-12-22', color: 'indigo' });
     expect((await milestoneOf(owner)).scheduled).toBe(true);
   });
 

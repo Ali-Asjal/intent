@@ -38,6 +38,12 @@ export function useGoalChange() {
     onError: (_error, _change, context) => {
       queryClient.setQueryData(queryKey, context?.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    // The calendar and horizon show goal colours, titles and dates.
+    onSettled: () =>
+      Promise.all(
+        [queryKey, ['blocks'], ['horizon']].map((key) =>
+          queryClient.invalidateQueries({ queryKey: key }),
+        ),
+      ),
   });
 }

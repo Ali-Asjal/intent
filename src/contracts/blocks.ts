@@ -1,34 +1,83 @@
 import { z } from 'zod';
 import { goalColors } from '@/domain/goals/goal';
-import { repeats } from '@/domain/schedule/blocks';
+import { blockKinds, repeats } from '@/domain/schedule/blocks';
+import { dayMinutes } from '@/domain/schedule/layout';
 
 const localDate = z.iso.date();
-const startMinute = z.number().int().min(0).max(1439);
-const durationMin = z.number().int().min(5).max(1440);
+const startMinute = z
+  .number()
+  .int()
+  .min(0)
+  .max(dayMinutes - 1);
+const durationMin = z.number().int().min(5).max(dayMinutes);
+const title = z
+  .string()
+  .trim()
+  .min(1, 'Enter a title.')
+  .max(120, 'Keep the title under 120 characters.');
+const notes = z.string().trim().max(2000, 'Keep the description under 2000 characters.').nullable();
+const id = z.string().min(1).max(100);
+
+/** `startMinute` and `durationMin` are both `null` for an all-day block. */
+const fields = {
+  title,
+  notes,
+  kind: z.enum(blockKinds),
+  date: localDate,
+  startMinute: startMinute.nullable(),
+  durationMin: durationMin.nullable(),
+  goalId: id.nullable(),
+  milestoneId: id.nullable(),
+};
+
+type Times = { startMinute?: number | null; durationMin?: number | null };
+
+function hasBothTimes({ startMinute, durationMin }: Times) {
+  if (startMinute === undefined && durationMin === undefined) return true;
+  if (startMinute === undefined || durationMin === undefined) return false;
+  return (startMinute === null) === (durationMin === null);
+}
+
+const fitsInDay = ({ startMinute, durationMin }: Times) =>
+  (startMinute ?? 0) + (durationMin ?? 0) <= dayMinutes;
+
+const bothTimes = { error: 'A timed block needs both a start time and a length.' };
+const inOneDay = { error: 'A block must end by midnight.' };
 
 export const createBlockSchema = z
   .strictObject({
-    title: z
-      .string()
-      .trim()
-      .min(1, 'Enter a title.')
-      .max(120, 'Keep the title under 120 characters.'),
-    notes: z
-      .string()
-      .trim()
-      .max(2000, 'Keep the description under 2000 characters.')
-      .nullable()
-      .default(null),
-    date: localDate,
-    /** `null` for an all-day block. */
-    startMinute: startMinute.nullable(),
-    durationMin: durationMin.nullable(),
+    ...fields,
+    notes: notes.default(null),
+    kind: fields.kind.default('DEEP_WORK'),
+    goalId: fields.goalId.default(null),
+    milestoneId: fields.milestoneId.default(null),
+    isImportant: z.boolean().default(false),
     repeat: z.enum(repeats).default('none'),
-    milestoneId: z.string().nullable().default(null),
   })
-  .refine((block) => (block.startMinute === null) === (block.durationMin === null), {
-    error: 'A timed block needs both a start time and a length.',
+  .refine(hasBothTimes, bothTimes)
+  .refine(fitsInDay, inOneDay)
+  .refine((block) => block.repeat === 'none' || !block.isImportant, {
+    error: 'Mark single days of a repeat as important, not the whole repeat.',
   });
+
+/** Changes to a one-off block, or to one day of a repeat. */
+export const updateBlockSchema = z
+  .strictObject({ ...fields, isImportant: z.boolean() })
+  .partial()
+  .refine(hasBothTimes, bothTimes)
+  .refine(fitsInDay, inOneDay);
+
+/** Changes to the day `from` and every day after it. `date` is where `from` moves to. */
+export const updateSeriesSchema = z
+  .strictObject(fields)
+  .partial()
+  .extend({ from: localDate })
+  .refine(hasBothTimes, bothTimes)
+  .refine(fitsInDay, inOneDay);
+
+export const occurrenceDateSchema = localDate;
+
+export const deleteSeriesSchema = z.object({ from: localDate.optional() });
 
 export const blockRangeSchema = z
   .object({ from: localDate, to: localDate })
@@ -38,18 +87,26 @@ export const blockRangeSchema = z
 
 /** One appearance of a block on one day. */
 export const blockSchema = z.object({
+  /** The stored block, or the series for a day that has not been changed. */
   id: z.string(),
-  /** A repeating block: `id` is the series, shared by all its days. */
-  repeating: z.boolean(),
+  seriesId: z.string().nullable(),
+  /** The day of the series this is, even if it has been moved. */
+  occurrenceDate: localDate.nullable(),
   title: z.string(),
   notes: z.string().nullable(),
+  kind: z.enum(blockKinds),
   date: localDate,
   startMinute: startMinute.nullable(),
   durationMin: durationMin.nullable(),
+  isImportant: z.boolean(),
+  goalId: z.string().nullable(),
+  milestoneId: z.string().nullable(),
   color: z.enum(goalColors).nullable(),
 });
 
 export const blockListSchema = z.object({ blocks: z.array(blockSchema) });
 
 export type CreateBlock = z.input<typeof createBlockSchema>;
+export type UpdateBlock = z.infer<typeof updateBlockSchema>;
+export type UpdateSeries = z.infer<typeof updateSeriesSchema>;
 export type Block = z.infer<typeof blockSchema>;

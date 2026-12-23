@@ -1,0 +1,178 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import type { Block, UpdateBlock } from '@/contracts/blocks';
+import { useBlockChange } from './api';
+import { BlockForm, changesTo, newBlock, valuesOf, type BlockValues } from './block-form';
+import { editRequest, removeRequest, type BlockRequest, type Scope } from './requests';
+
+// The forms are mounted each time a dialog opens, so they start from fresh values.
+
+export function NewBlockDialog({
+  initial,
+  title = 'New block',
+  onClose,
+}: Readonly<{ initial: BlockValues | null; title?: string; onClose: () => void }>) {
+  return (
+    <Dialog
+      open={initial !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={title}
+    >
+      {initial && <NewBlockForm initial={initial} onDone={onClose} />}
+    </Dialog>
+  );
+}
+
+function NewBlockForm({ initial, onDone }: { initial: BlockValues; onDone: () => void }) {
+  const change = useBlockChange();
+  return (
+    <BlockForm
+      initial={initial}
+      repeatable
+      pending={change.isPending}
+      error={change.error}
+      onSubmit={(values) => {
+        change.mutate(
+          { method: 'POST', path: '/blocks', body: newBlock(values) },
+          { onSuccess: onDone },
+        );
+      }}
+    />
+  );
+}
+
+export function EditBlockDialog({
+  block,
+  onClose,
+}: Readonly<{ block: Block | null; onClose: () => void }>) {
+  return (
+    <Dialog
+      open={block !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={block?.title ?? 'Block'}
+    >
+      {block && <EditBlockForm block={block} onDone={onClose} />}
+    </Dialog>
+  );
+}
+
+function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) {
+  const change = useBlockChange();
+  // Edits to a repeating block, waiting to be told which days they apply to.
+  const [edits, setEdits] = useState<UpdateBlock | null>(null);
+  const repeating = block.seriesId !== null;
+  const run = (request: BlockRequest) => {
+    change.mutate(request, { onSuccess: onDone });
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Kept mounted while the question shows, so nothing typed is lost. */}
+      <div hidden={edits !== null}>
+        <BlockForm
+          initial={valuesOf(block)}
+          repeatable={false}
+          repeating={repeating}
+          pending={change.isPending}
+          error={change.error}
+          onSubmit={(values) => {
+            const changes = changesTo(block, values);
+            if (Object.keys(changes).length === 0) onDone();
+            else if (repeating) setEdits(changes);
+            else run(editRequest(block, changes, 'day'));
+          }}
+        />
+      </div>
+      {edits ? (
+        <ScopeChoice
+          pending={change.isPending}
+          // Importance is kept for single days only.
+          dayOnly={edits.isImportant !== undefined}
+          onChoose={(scope) => {
+            run(editRequest(block, edits, scope));
+          }}
+          onBack={() => {
+            setEdits(null);
+          }}
+          error={change.error}
+        />
+      ) : (
+        <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+          {(repeating
+            ? ([
+                ['day', 'Remove this day'],
+                ['future', 'Remove this and future days'],
+                ['all', 'Remove every repeat'],
+              ] as const)
+            : ([['day', 'Remove from calendar']] as const)
+          ).map(([scope, label]) => (
+            <Button
+              key={scope}
+              variant="outline"
+              size="sm"
+              disabled={change.isPending}
+              onClick={() => {
+                run(removeRequest(block, scope));
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ScopeChoice({
+  pending,
+  dayOnly = false,
+  error,
+  onChoose,
+  onBack,
+}: Readonly<{
+  pending: boolean;
+  dayOnly?: boolean;
+  error?: Error | null;
+  onChoose: (scope: Scope) => void;
+  onBack: () => void;
+}>) {
+  return (
+    <div role="group" aria-label="Apply to" className="flex flex-col gap-2">
+      <p className="text-sm">This block repeats. Which days should change?</p>
+      <Button
+        autoFocus
+        disabled={pending}
+        onClick={() => {
+          onChoose('day');
+        }}
+      >
+        This day only
+      </Button>
+      <Button
+        variant="outline"
+        disabled={pending || dayOnly}
+        onClick={() => {
+          onChoose('future');
+        }}
+      >
+        This and all future days
+      </Button>
+      <Button variant="ghost" disabled={pending} onClick={onBack}>
+        Back
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm">
+          {error.message}
+        </p>
+      )}
+    </div>
+  );
+}

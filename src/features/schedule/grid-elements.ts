@@ -1,0 +1,46 @@
+import type { LocalDate } from '@/domain/schedule/calendar';
+
+/**
+ * The parts of the time grid on screen, so that dragging and the keyboard can measure and scroll
+ * them.
+ */
+export class GridElements {
+  /** The scrolling area. */
+  scroller: HTMLElement | null = null;
+  /** The pinned rows above the hours. */
+  header: HTMLElement | null = null;
+  /** Each day's column of hours. */
+  readonly columns = new Map<LocalDate, HTMLElement>();
+
+  setScroller(element: HTMLElement | null) {
+    this.scroller = element;
+  }
+
+  setHeader(element: HTMLElement | null) {
+    this.header = element;
+  }
+
+  setColumn(date: LocalDate, element: HTMLElement | null) {
+    if (element) this.columns.set(date, element);
+    else this.columns.delete(date);
+  }
+
+  scrollTo(top: number) {
+    if (this.scroller) this.scroller.scrollTop = top;
+  }
+
+  /** Scrolls only if `top` is out of view, leaving room above it. */
+  reveal(top: number, room: number) {
+    const view = this.scroller;
+    if (!view) return;
+    if (top < view.scrollTop || top > view.scrollTop + view.clientHeight - 200) {
+      view.scrollTop = top - room;
+    }
+  }
+
+  focusDay(date: LocalDate) {
+    this.columns.get(date)?.querySelector<HTMLElement>('[data-surface]')?.focus({
+      preventScroll: true,
+    });
+  }
+}

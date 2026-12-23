@@ -24,7 +24,8 @@ test('a milestone can be added to the calendar as a repeat and removed', async (
   await expect(page).toHaveURL('/today');
   const block = page.getByRole('main').getByRole('button', { name: /Put it online/ });
   await expect(block).toContainText('22:00 – 23:00');
-  await expect(page.getByRole('complementary')).not.toContainText('Put it online');
+  const unscheduled = page.getByRole('list', { name: 'Unscheduled' });
+  await expect(unscheduled).not.toContainText('Put it online');
   await page.getByRole('button', { name: 'Next day' }).click();
   await expect(block).toHaveCount(0);
   await page.getByRole('button', { name: 'Week', exact: true }).click();
@@ -35,5 +36,5 @@ test('a milestone can be added to the calendar as a repeat and removed', async (
   await block.click();
   await page.getByRole('button', { name: 'Remove every repeat' }).click();
   await expect(block).toHaveCount(0);
-  await expect(page.getByRole('complementary')).toContainText('Put it online');
+  await expect(unscheduled).toContainText('Put it online');
 });

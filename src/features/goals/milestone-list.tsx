@@ -103,6 +103,7 @@ export function MilestoneList({ goal }: Readonly<{ goal: Goal }>) {
                 <MilestoneRow
                   key={milestone.id}
                   milestone={milestone}
+                  goalId={goal.id}
                   onChange={(body) => {
                     change.mutate({
                       method: 'PATCH',
@@ -143,13 +144,14 @@ export function MilestoneList({ goal }: Readonly<{ goal: Goal }>) {
 
 type MilestoneRowProps = {
   milestone: Milestone;
+  goalId: string;
   /** Moves the milestone one place, for people who can't drag. */
   onMove: (step: -1 | 1) => void;
   onChange: (body: { title?: string; dueDate?: string | null; completed?: boolean }) => void;
   onDelete: () => void;
 };
 
-function MilestoneRow({ milestone, onMove, onChange, onDelete }: MilestoneRowProps) {
+function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: MilestoneRowProps) {
   const {
     attributes,
     listeners,
@@ -295,7 +297,7 @@ function MilestoneRow({ milestone, onMove, onChange, onDelete }: MilestoneRowPro
         )}
       </label>
       <div className="ml-auto flex items-center">
-        <AddToCalendar milestone={milestone} />
+        <AddToCalendar milestone={milestone} goalId={goalId} />
         <Button
           variant="ghost"
           size="sm"

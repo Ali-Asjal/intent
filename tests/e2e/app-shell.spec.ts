@@ -35,7 +35,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('the week view has no accessibility violations', async ({ page }) => {
       await openCalendar(page);
       await page.getByRole('button', { name: 'Week', exact: true }).click();
-      await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(7);
+      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(7);
 
       expect(await accessibilityViolations(page)).toEqual([]);
     });
@@ -171,14 +171,20 @@ test('the date and view controls move through the schedule', async ({ page }) =>
 
   await page.getByRole('button', { name: 'Week', exact: true }).click();
   await expect(heading).toContainText('This week');
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(7);
-  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 28 Dec');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(7);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toContainText(
+    'Mon 28 Dec',
+  );
 
   await page.getByRole('button', { name: 'Next week' }).click();
-  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 4 Jan');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toContainText(
+    'Mon 4 Jan',
+  );
 
   await page.getByRole('button', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 28 Dec');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toContainText(
+    'Mon 28 Dec',
+  );
 });
 
 for (const width of [320, 390]) {

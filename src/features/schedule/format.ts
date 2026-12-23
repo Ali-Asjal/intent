@@ -1,3 +1,4 @@
+import { formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 
 // The dates carry no time zone, so format them in the zone they are parsed in.
@@ -13,3 +14,8 @@ function formatter(options: Intl.DateTimeFormatOptions) {
 export const dayFormat = formatter({ weekday: 'short', day: 'numeric', month: 'short' });
 export const rangeFormat = formatter({ day: 'numeric', month: 'short', year: 'numeric' });
 export const weekdayName = formatter({ weekday: 'long' });
+
+export function timeRange(startMinute: number | null, durationMin: number | null) {
+  if (startMinute === null || durationMin === null) return 'All day';
+  return `${formatMinute(startMinute)} – ${formatMinute(startMinute + durationMin)}`;
+}

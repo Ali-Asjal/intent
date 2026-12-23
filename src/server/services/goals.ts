@@ -26,7 +26,10 @@ const optionalDate = (date: string | null | undefined) =>
 const isColor = (color: string): color is GoalColor =>
   (goalColors as readonly string[]).includes(color);
 
-const blockCounts = { _count: { select: { timeBlocks: true, blockSeries: true } } } as const;
+// A skipped day of a repeat is not on the calendar.
+const blockCounts = {
+  _count: { select: { timeBlocks: { where: { isSkipped: false } }, blockSeries: true } },
+} as const;
 
 type CountedMilestone = MilestoneRow & {
   _count?: { timeBlocks: number; blockSeries: number };

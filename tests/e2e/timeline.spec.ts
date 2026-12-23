@@ -1,0 +1,166 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { continueAsGuest } from './guest';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const hour = 48;
+
+// 22 December 2026 is a Tuesday.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-22T09:30:00'));
+  await continueAsGuest(page);
+  await expect(page.getByRole('heading', { level: 1, name: /\d/ })).toBeVisible();
+});
+
+const column = (page: Page, day: string) =>
+  page.getByRole('main').getByRole('group', { name: day, exact: true });
+const blockNamed = (page: Page, title: string) =>
+  page.getByRole('main').getByRole('button', { name: new RegExp(`^${title},`) });
+
+/** The point on screen for a time in a day's column. */
+async function pointAt(day: Locator, time: number) {
+  const box = await day.boundingBox();
+  if (!box) throw new Error('The day is not on screen');
+  return { x: box.x + box.width / 2, y: box.y + time * hour };
+}
+
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  // dnd-kit swallows clicks for 50ms after a drag, faster than any person can click.
+  await page.waitForTimeout(100);
+}
+
+async function createByDragging(page: Page, title: string, from: number, to: number) {
+  const day = column(page, 'Tue 22 Dec');
+  await drag(page, await pointAt(day, from), await pointAt(day, to));
+  const dialog = page.getByRole('dialog', { name: 'New block' });
+  await dialog.getByLabel('Title').fill(title);
+  return dialog;
+}
+
+test('the current time is marked on today only', async ({ page }) => {
+  const line = page.getByTestId('now-line');
+  await expect(line).toContainText('Current time 09:30');
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(line).toHaveCount(0);
+});
+
+test('a block can be dragged out, moved and resized', async ({ page }) => {
+  const dialog = await createByDragging(page, 'Write', 10, 11.5);
+  await expect(dialog.getByLabel('Time')).toHaveValue('10:00');
+  await expect(dialog.getByLabel('Length')).toHaveValue('90');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  const block = blockNamed(page, 'Write');
+  await expect(block).toContainText('10:00 – 11:30');
+
+  const day = column(page, 'Tue 22 Dec');
+  await drag(page, await pointAt(day, 10.5), await pointAt(day, 12.5));
+  await expect(block).toContainText('12:00 – 13:30');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const handle = page.getByTestId('resize-handle');
+  const box = await handle.boundingBox();
+  if (!box) throw new Error('No resize handle');
+  await drag(
+    page,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    await pointAt(day, 14.5),
+  );
+  await expect(block).toContainText('12:00 – 14:30');
+
+  await page.reload();
+  await expect(block).toContainText('12:00 – 14:30');
+});
+
+test('blocks can be added, moved and resized with the keyboard', async ({ page }) => {
+  await page.getByRole('application', { name: /Tue 22 Dec/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New block' });
+  await expect(dialog.getByLabel('Time')).toHaveValue('09:15');
+  await expect(dialog.getByLabel('Length')).toHaveValue('75');
+  await dialog.getByLabel('Title').fill('Read');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  const block = blockNamed(page, 'Read');
+  await block.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.getByTestId('preview')).toContainText('09:30 – 11:00');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('preview')).toHaveCount(0);
+  await expect(block).toContainText('09:15 – 10:30');
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(block).toContainText('09:30 – 10:45');
+  await expect(block).toBeFocused();
+
+  // Without a pending move, Enter opens the block.
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Read' })).toBeVisible();
+});
+
+test('a repeat can be changed for one day or from a day onwards', async ({ page }) => {
+  const dialog = await createByDragging(page, 'Gym', 10, 11);
+  await dialog.getByLabel('Repeat').selectOption('Daily');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  const blocks = blockNamed(page, 'Gym');
+  // Tuesday to Sunday.
+  await expect(blocks).toHaveCount(6);
+
+  const wednesday = column(page, 'Wed 23 Dec');
+  await drag(page, await pointAt(wednesday, 10.5), await pointAt(wednesday, 13.5));
+  await page.getByRole('button', { name: 'This day only' }).click();
+  await expect(blocks.filter({ hasText: '13:00 – 14:00' })).toHaveCount(1);
+  await expect(blocks.filter({ hasText: '10:00 – 11:00' })).toHaveCount(5);
+
+  const friday = column(page, 'Fri 25 Dec');
+  await drag(page, await pointAt(friday, 10.5), await pointAt(friday, 15.5));
+  await page.getByRole('button', { name: 'This and all future days' }).click();
+  await expect(blocks.filter({ hasText: '15:00 – 16:00' })).toHaveCount(3);
+  await expect(blocks.filter({ hasText: '10:00 – 11:00' })).toHaveCount(2);
+
+  await column(page, 'Sat 26 Dec').getByRole('button', { name: /^Gym,/ }).click();
+  await page.getByRole('button', { name: 'Remove this day' }).click();
+  await expect(blocks).toHaveCount(5);
+});
+
+test('milestones can be dragged onto the calendar, and Horizon follows', async ({ page }) => {
+  const unscheduled = page.getByRole('list', { name: 'Unscheduled' });
+  const milestone = unscheduled.getByText('Put it online');
+  // The list above fills in after loading and pushes this one down.
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+  await expect(sidebar.getByRole('list', { name: 'Later' })).toContainText('Run a 10K');
+  const from = await milestone.boundingBox();
+  if (!from) throw new Error('No milestone to drag');
+
+  await drag(
+    page,
+    { x: from.x + 10, y: from.y + 8 },
+    await pointAt(column(page, 'Tue 22 Dec'), 11),
+  );
+
+  await expect(blockNamed(page, 'Put it online')).toContainText('11:00 – 12:00');
+  await expect(unscheduled).not.toContainText('Put it online');
+
+  await page.getByRole('button', { name: 'New block' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New block' });
+  await dialog.getByLabel('Title').fill('Demo day');
+  await dialog.getByLabel('Date').fill('2026-12-23');
+  await dialog.getByLabel('Show in Horizon').check();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  const tomorrow = sidebar.getByRole('list', { name: 'Tomorrow' });
+  await tomorrow.getByRole('button', { name: /Demo day/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Wed 23 Dec');
+  await expect(blockNamed(page, 'Demo day')).toBeVisible();
+});

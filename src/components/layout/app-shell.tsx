@@ -57,7 +57,7 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
         </Button>
         <span className="hidden text-lg font-semibold sm:inline">Intent</span>
         {toolbar}
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
           {actions}
           <nav aria-label="Workspace" className={segmentedGroup}>
             {modes.map((mode) => {
