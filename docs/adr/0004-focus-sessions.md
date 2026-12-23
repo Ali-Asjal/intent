@@ -18,12 +18,19 @@ when the things it is linked to change.
   session, so two tabs cannot race each other.
 - Starting on an unchanged day of a repeat saves that day as a block. A later edit to the series
   keeps a saved day that has sessions.
-- The calendar works out its session entries from the segments in the browser, which knows the
-  time zone. No block is stored for them.
+- The calendar works out its session entries from the segments in the browser. No block is stored
+  for them. A session remembers the time zone it was started in and is drawn at that local time, so
+  it stays beside its plan when seen from elsewhere.
+- Finishing can give an earlier end, between the start of the last work and now. The server checks
+  it. A session far past its plan, over four hours without one, or running while the page was
+  inactive for half an hour asks whether it is still going.
 
 ## Consequences
 
 - Starting, pausing and finishing need a connection. The offline outbox comes with recording.
-- A forgotten session keeps counting until it is finished or discarded.
+- A forgotten session keeps counting until it is finished or discarded, but the extra time can be
+  left out.
+- Browsers can also pause a page in the background, so the question sometimes comes when the
+  computer was awake. It never changes anything by itself.
 - The partial indexes are written by hand in the migration, because the Prisma schema cannot state
   them.

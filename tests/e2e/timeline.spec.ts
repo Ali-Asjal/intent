@@ -221,6 +221,28 @@ test('a repeat can be changed for one day or from a day onwards', async ({ page 
   await expect(blocks).toHaveCount(5);
 });
 
+test('a weekday repeat only lets one day move to another', async ({ page }) => {
+  const dialog = await createByDragging(page, 'Standup', 10, 11);
+  await dialog.getByLabel('Repeat').selectOption('weekdays');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await chooseView(page, 'Week');
+
+  const tuesday = column(page, 'Tue 22 Dec').getByRole('button', { name: /^Standup,/ });
+  await expect(tuesday).toBeVisible();
+  await drag(
+    page,
+    await pointAt(column(page, 'Tue 22 Dec'), 10.5),
+    await pointAt(column(page, 'Sat 26 Dec'), 10.5),
+  );
+  await expect(page.getByRole('button', { name: 'All events' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'This and following events' })).toBeDisabled();
+  await page.getByRole('button', { name: 'This event' }).click();
+
+  await expect(column(page, 'Sat 26 Dec').getByRole('button', { name: /^Standup,/ })).toBeVisible();
+  await expect(tuesday).toHaveCount(0);
+  await expect(column(page, 'Wed 23 Dec').getByRole('button', { name: /^Standup,/ })).toBeVisible();
+});
+
 test('the view menu opens on hover and offers a month', async ({ page }) => {
   // The month is still loading when the block is saved, which must not hide the new block.
   let held = false;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  endTime,
   isFinished,
   isLive,
   sessionActions,
@@ -77,6 +78,18 @@ describe('a focus session', () => {
 
   it('never ends a segment before it started', () => {
     expect(run(['pause', -5]).segments).toEqual([{ startedAt: 0, endedAt: 0 }]);
+  });
+
+  it('can be ended earlier, but not before the last work began or in the future', () => {
+    const { segments } = run(['pause', 10], ['resume', 20]);
+    expect(endTime(segments, 25 * minute, 60 * minute)).toBe(25 * minute);
+    expect(endTime(segments, 19 * minute, 60 * minute)).toBeNull();
+    // A browser's clock can be slightly ahead of the server's.
+    expect(endTime(segments, 61 * minute, 60 * minute)).toBe(60 * minute);
+
+    const paused = run(['pause', 10]).segments;
+    expect(endTime(paused, 9 * minute, 60 * minute)).toBeNull();
+    expect(endTime(paused, 10 * minute, 60 * minute)).toBe(10 * minute);
   });
 
   it('knows which statuses are running and which count', () => {

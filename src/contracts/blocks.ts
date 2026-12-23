@@ -132,6 +132,9 @@ export const blockSchema = z.object({
   isImportant: z.boolean(),
   /** A task whose milestone is done. */
   completed: z.boolean(),
+  completedAt: z.iso.datetime().nullable(),
+  /** The days its series repeats on, 1 = Monday. Empty for a one-off block. */
+  weekdays: z.array(z.number().int()),
   goalId: z.string().nullable(),
   milestoneId: z.string().nullable(),
   color: z.enum(goalColors).nullable(),

@@ -11,13 +11,14 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/components/ui/cn';
 import type { Session } from '@/contracts/sessions';
 import { addDays, toLocalDate, weekOf } from '@/domain/schedule/calendar';
+import { daysWorked } from '@/domain/sessions/recorded';
 import { isFinished } from '@/domain/sessions/session';
 import { currentStreak } from '@/domain/sessions/streak';
 import { timeByGoal } from '@/domain/sessions/summary';
 import { activeMs, activeMsBetween, formatDuration } from '@/domain/sessions/time';
 import { goalBorderClasses, goalColorClasses } from '../goals/colors';
 import { segmentsOf, useSessions, useTodayStart } from './api';
-import { startFormat } from './format';
+import { formatStart } from './format';
 import { SessionDialog } from './session-dialog';
 
 const periods = ['Today', 'This week', 'This month', 'All time'] as const;
@@ -230,7 +231,7 @@ function activity(sessions: readonly Session[], today: Date | null, now: number)
   };
   const worked = new Set(
     sessions.flatMap((session) =>
-      session.segments.map((segment) => toLocalDate(new Date(segment.startedAt))),
+      daysWorked(segmentsOf(session), now, session.timeZone ?? undefined),
     ),
   );
   return {
@@ -281,9 +282,7 @@ function SessionCard({ session, onManage }: Readonly<{ session: Session; onManag
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          <time dateTime={session.startedAt}>
-            {startFormat.format(new Date(session.startedAt))}
-          </time>
+          <time dateTime={session.startedAt}>{formatStart(session)}</time>
           {' · '}
           {formatDuration(activeMs(segmentsOf(session), 0))}
         </p>

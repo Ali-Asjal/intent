@@ -116,6 +116,45 @@ describe('a session', () => {
     expect((await act(resume, guest, id)).status).toBe(409);
   });
 
+  it('can end at an earlier time, but not before its last work began', async () => {
+    const guest = await newGuest();
+    const session = await started(guest);
+    const begun = new Date(Date.now() - 60 * 60_000);
+    // As if it had been left running for an hour.
+    await db().focusSession.update({ where: { id: session.id }, data: { startedAt: begun } });
+    await db().sessionSegment.updateMany({
+      where: { focusSessionId: session.id },
+      data: { startedAt: begun },
+    });
+
+    const tooEarly = new Date(begun.getTime() - 1000).toISOString();
+    expect((await act(complete, guest, session.id, { endedAt: tooEarly })).status).toBe(400);
+    expect((await act(complete, guest, session.id, { endedAt: 'noon' })).status).toBe(400);
+
+    const endedAt = new Date(begun.getTime() + 20 * 60_000).toISOString();
+    const response = await act(complete, guest, session.id, { endedAt });
+    const finished = sessionResponseSchema.parse(await response.json()).session;
+    expect(finished).toMatchObject({ status: 'COMPLETED', endedAt });
+    expect(finished.segments).toEqual([{ startedAt: begun.toISOString(), endedAt }]);
+  });
+
+  it('never ends in the future', async () => {
+    const guest = await newGuest();
+    const session = await started(guest);
+    const endedAt = new Date(Date.now() + 60 * 60_000).toISOString();
+    const response = await act(complete, guest, session.id, { endedAt });
+    const finished = sessionResponseSchema.parse(await response.json()).session;
+    expect(Date.parse(finished.endedAt ?? '')).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('remembers the time zone, and starts without one it does not know', async () => {
+    const guest = await newGuest();
+    const session = await started(guest, { timeZone: 'Europe/London' });
+    expect(session.timeZone).toBe('Europe/London');
+    await act(complete, guest, session.id, {});
+    expect((await started(guest, { timeZone: 'Mars/Base' })).timeZone).toBeNull();
+  });
+
   it('allows only one running or paused session at a time', async () => {
     const guest = await newGuest();
     const responses = await Promise.all([start(guest), start(guest)]);
@@ -201,6 +240,58 @@ describe('links', () => {
   });
 });
 
+describe('a repeat with a day already worked', () => {
+  async function workedSeries() {
+    const guest = await newGuest();
+    await addBlock(guest, {
+      title: 'Practise',
+      date: '2026-12-22',
+      startMinute: 540,
+      durationMin: 60,
+      repeat: 'weekly',
+    });
+    const seriesId = (await blocksOf(guest))[0]?.seriesId ?? '';
+    const session = await started(guest, { occurrence: { seriesId, date: '2026-12-22' } });
+    await act(complete, guest, session.id, {});
+    const change = (body: object) =>
+      call(patchSeries, { cookie: guest.cookie, method: 'PATCH', body, params: { seriesId } });
+    return { guest, change };
+  }
+
+  const summary = async (guest: Guest) =>
+    (await blocksOf(guest)).map(
+      (block) => `${block.date} ${String(block.startMinute)} ${block.title}`,
+    );
+
+  it('keeps when that day was planned, but takes a new title', async () => {
+    const { guest, change } = await workedSeries();
+    await change({
+      from: '2026-12-29',
+      all: true,
+      title: 'Rehearse',
+      startMinute: 840,
+      durationMin: 30,
+    });
+    expect((await summary(guest)).sort()).toEqual([
+      '2026-12-22 540 Rehearse',
+      '2026-12-29 840 Rehearse',
+      '2027-01-05 840 Rehearse',
+      '2027-01-12 840 Rehearse',
+    ]);
+  });
+
+  it('does not move that day, or plan it twice', async () => {
+    const { guest, change } = await workedSeries();
+    await change({ from: '2026-12-29', all: true, date: '2026-12-30' });
+    expect((await summary(guest)).sort()).toEqual([
+      '2026-12-22 540 Practise',
+      '2026-12-30 540 Practise',
+      '2027-01-06 540 Practise',
+      '2027-01-13 540 Practise',
+    ]);
+  });
+});
+
 describe('managing history', () => {
   const edit = ({ cookie }: Guest, sessionId: string, body: unknown) =>
     call(patchSession, { cookie, method: 'PATCH', body, params: { sessionId } });
@@ -222,6 +313,35 @@ describe('managing history', () => {
 
     expect((await remove(guest, session.id)).status).toBe(204);
     expect(await sessionsOf(guest)).toEqual([]);
+  });
+
+  it('can be put on a block afterwards, taking its goal', async () => {
+    const guest = await newGuest();
+    const [goal] = await goalsOf(guest);
+    await addBlock(guest, {
+      title: 'Practise',
+      date: '2026-12-22',
+      startMinute: 540,
+      durationMin: 60,
+      repeat: 'daily',
+      goalId: goal?.id,
+    });
+    const day = (await blocksOf(guest)).find((block) => block.date === '2026-12-23');
+    const occurrence = { seriesId: day?.seriesId ?? '', date: '2026-12-23' };
+    const session = await started(guest);
+    await act(complete, guest, session.id, {});
+
+    expect((await edit(guest, session.id, { occurrence })).status).toBe(200);
+    const saved = (await blocksOf(guest)).find((block) => block.date === '2026-12-23');
+    expect(await sessionsOf(guest)).toMatchObject([{ timeBlockId: saved?.id, goalId: goal?.id }]);
+
+    expect((await edit(guest, session.id, { timeBlockId: null })).status).toBe(200);
+    expect(await sessionsOf(guest)).toMatchObject([{ timeBlockId: null, goalId: goal?.id }]);
+
+    const stranger = await newGuest();
+    const theirs = await started(stranger);
+    expect((await edit(stranger, theirs.id, { timeBlockId: saved?.id })).status).toBe(404);
+    expect((await edit(stranger, theirs.id, { occurrence })).status).toBe(404);
   });
 
   it('refuses another user’s session or goal', async () => {
