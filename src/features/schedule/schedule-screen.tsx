@@ -1,35 +1,37 @@
 'use client';
 
-import { DndContext, DragOverlay } from '@dnd-kit/core';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { DndContext } from '@dnd-kit/core';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { Canvas } from '@/components/layout/canvas';
-import { segmentedGroup, segmentedItem } from '@/components/layout/segmented';
+import { useStoredSet } from '@/components/layout/browser-state';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import type { Block, UpdateBlock } from '@/contracts/blocks';
-import { addDays, toLocalDate, weekOf, type LocalDate } from '@/domain/schedule/calendar';
+import {
+  addDays,
+  addMonths,
+  monthGrid,
+  toLocalDate,
+  weekOf,
+  type LocalDate,
+} from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
 import { useBlockChange, useBlocks } from './api';
 import { EditBlockDialog, NewBlockDialog, ScopeChoice } from './block-dialogs';
-import { emptyValues, newBlock, type BlockValues } from './block-form';
+import { emptyValues, type BlockValues } from './block-form';
 import { untitled } from './block-style';
-import { CalendarSidebar } from './calendar-sidebar';
-import { dayFormat, rangeFormat, timeRange } from './format';
+import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
+import { dayFormat, monthFormat, rangeFormat, timeRange } from './format';
 import { editRequest, toggleRequest, type BlockRequest } from './requests';
 import { GridElements } from './grid-elements';
 import { QuickAdd } from './quick-add';
 import { TimeGrid, type Preview, type Slot } from './time-grid';
 import { useCalendarDrag } from './use-calendar-drag';
 import { useNow } from './use-now';
-
-type View = 'day' | 'week';
-
-const views: { value: View; label: string }[] = [
-  { value: 'day', label: 'Day' },
-  { value: 'week', label: 'Week' },
-];
+import { MonthView } from './month-view';
+import { ViewPicker, type View } from './view-picker';
 
 /** What has to change for `block` to be at `slot`. */
 function moveChanges(block: Block, slot: Slot): UpdateBlock {
@@ -63,11 +65,16 @@ export function ScheduleScreen() {
 
   const date = selected ?? today;
   const week = date ? weekOf(date) : [];
-  const days = view === 'day' ? (date ? [date] : []) : week;
-  const unit = view === 'day' ? 'day' : 'week';
-  const stepDays = view === 'day' ? 1 : 7;
-  const showsToday = today !== null && days.includes(today);
+  const days = !date ? [] : view === 'day' ? [date] : view === 'week' ? week : monthGrid(date);
+  const showsToday =
+    today !== null &&
+    (view === 'month' ? date?.slice(0, 7) === today.slice(0, 7) : days.includes(today));
   const blocks = useBlocks(days[0] ?? null, days.at(-1) ?? null);
+  const [hidden, toggleHidden] = useStoredSet('intent:hidden');
+  const visible = (blocks.data ?? []).filter(
+    (block) =>
+      !hidden.has(kindKey(block.kind)) && !(block.goalId && hidden.has(goalKey(block.goalId))),
+  );
 
   function save(request: BlockRequest) {
     change.mutate(request, {
@@ -90,32 +97,17 @@ export function ScheduleScreen() {
     else save(editRequest(block, changes, 'day'));
   }
 
-  const drag = useCalendarDrag({
-    elements,
-    onMoved: place,
-    onScheduled(milestone, slot) {
-      setPlaced(null);
-      save({
-        method: 'POST',
-        path: '/blocks',
-        body: newBlock({
-          ...emptyValues(slot.date, slot.startMinute, slot.durationMin),
-          title: milestone.title,
-          kind: 'TASK',
-          goalId: milestone.goalId,
-          milestoneId: milestone.id,
-        }),
-      });
-    },
-  });
+  const drag = useCalendarDrag({ elements, onMoved: place });
 
   const preview: Preview | null =
     drag.preview ??
     (placed && { ...placed.slot, title: placed.block.title }) ??
     (quick && { ...quick, title: quick.title || untitled });
 
-  function move(by: number) {
-    if (date) setSelected(addDays(date, by));
+  function move(by: 1 | -1) {
+    if (!date) return;
+    if (view === 'month') setSelected(addMonths(date, by));
+    else setSelected(addDays(date, view === 'week' ? by * 7 : by));
   }
 
   function startBlock(slot: Slot) {
@@ -140,9 +132,9 @@ export function ScheduleScreen() {
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Previous ${unit}`}
+                aria-label={`Previous ${view}`}
                 onClick={() => {
-                  move(-stepDays);
+                  move(-1);
                 }}
               >
                 <ChevronLeft aria-hidden />
@@ -159,9 +151,9 @@ export function ScheduleScreen() {
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Next ${unit}`}
+                aria-label={`Next ${view}`}
                 onClick={() => {
-                  move(stepDays);
+                  move(1);
                 }}
               >
                 <ChevronRight aria-hidden />
@@ -171,54 +163,32 @@ export function ScheduleScreen() {
             {/* The Today button already says "Today", so the title shows only the date. */}
             <h1 aria-live="polite" className="text-base font-semibold sm:text-lg">
               <span className="sr-only">
-                {view === 'day'
-                  ? showsToday
-                    ? 'Today'
-                    : 'Day'
-                  : showsToday
-                    ? 'This week'
-                    : 'Week'}{' '}
+                {showsToday
+                  ? { day: 'Today', week: 'This week', month: 'This month' }[view]
+                  : { day: 'Day', week: 'Week', month: 'Month' }[view]}{' '}
               </span>
               {date &&
                 (view === 'day'
                   ? dayFormat.format(date)
-                  : rangeFormat.range(week[0] ?? date, week[6] ?? date))}
+                  : view === 'week'
+                    ? rangeFormat.range(week[0] ?? date, week[6] ?? date)
+                    : monthFormat.format(date))}
             </h1>
           </>
         }
-        actions={
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="New block"
-              disabled={!date}
-              onClick={() => {
-                if (date) setCreating(emptyValues(date, 9 * 60, defaultLength));
-              }}
-            >
-              <Plus aria-hidden />
-              <span className="hidden lg:inline">New block</span>
-            </Button>
-            <div role="group" aria-label="View" className={segmentedGroup}>
-              {views.map(({ value, label }) => (
-                <Button
-                  key={value}
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={view === value}
-                  className={segmentedItem(view === value)}
-                  onClick={() => {
-                    setView(value);
-                  }}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </>
+        actions={<ViewPicker view={view} onChange={setView} />}
+        sidebar={
+          <CalendarSidebar
+            today={today}
+            selected={date}
+            onSelectDate={setSelected}
+            onNew={() => {
+              if (date) setCreating(emptyValues(date, 9 * 60, defaultLength));
+            }}
+            hidden={hidden}
+            onToggle={toggleHidden}
+          />
         }
-        sidebar={<CalendarSidebar today={today} onSelectDate={setSelected} />}
       >
         <Canvas className="h-full min-h-0 pb-0">
           {(blocks.error ?? change.error) && (
@@ -226,12 +196,28 @@ export function ScheduleScreen() {
               {(blocks.error ?? change.error)?.message}
             </p>
           )}
-          {now && today && (
+          {now && today && view === 'month' && date && (
+            <MonthView
+              days={days}
+              month={date}
+              today={today}
+              blocks={visible}
+              preview={preview}
+              elements={elements}
+              onOpen={setEditing}
+              onCreate={startBlock}
+              onShowDay={(day) => {
+                setSelected(day);
+                setView('day');
+              }}
+            />
+          )}
+          {now && today && view !== 'month' && (
             <TimeGrid
               days={days}
               today={today}
               nowMinute={now.getHours() * 60 + now.getMinutes()}
-              blocks={blocks.data ?? []}
+              blocks={visible}
               preview={preview}
               elements={elements}
               onOpen={setEditing}
@@ -257,14 +243,6 @@ export function ScheduleScreen() {
             `${placed.block.title}: ${dayFormat.format(placed.slot.date)}, ${timeRange(placed.slot.startMinute, placed.slot.durationMin)}`}
         </p>
       </AppShell>
-
-      <DragOverlay dropAnimation={null}>
-        {drag.dragged?.type === 'milestone' && !drag.preview && (
-          <div className="rounded-md border bg-card px-2 py-1 text-sm shadow-lg">
-            {drag.dragged.milestone.title}
-          </div>
-        )}
-      </DragOverlay>
 
       {quick && (
         <QuickAdd

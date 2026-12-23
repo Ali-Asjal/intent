@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { continueAsGuest } from './guest';
+import { chooseView, continueAsGuest } from './guest';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -24,11 +24,9 @@ test('a milestone can be added to the calendar as a repeat and removed', async (
   await expect(page).toHaveURL('/today');
   const block = page.getByRole('main').getByRole('button', { name: /^Put it online,/ });
   await expect(block).toContainText('22:00 – 23:00');
-  const unscheduled = page.getByRole('list', { name: 'Unscheduled' });
-  await expect(unscheduled).not.toContainText('Put it online');
   await page.getByRole('button', { name: 'Next day' }).click();
   await expect(block).toHaveCount(0);
-  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await chooseView(page, 'Week');
   await page.getByRole('button', { name: 'Next week' }).click();
   await expect(block).toHaveCount(1);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -36,5 +34,4 @@ test('a milestone can be added to the calendar as a repeat and removed', async (
   await block.click();
   await page.getByRole('button', { name: 'Remove every repeat' }).click();
   await expect(block).toHaveCount(0);
-  await expect(unscheduled).toContainText('Put it online');
 });

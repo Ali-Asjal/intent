@@ -12,6 +12,8 @@ export class GridElements {
   header: HTMLElement | null = null;
   /** Each day's column of hours. */
   readonly columns = new Map<LocalDate, HTMLElement>();
+  /** Each day's cell in the month view. */
+  readonly cells = new Map<LocalDate, HTMLElement>();
 
   setScroller(element: HTMLElement | null) {
     this.scroller = element;
@@ -26,6 +28,11 @@ export class GridElements {
     else this.columns.delete(date);
   }
 
+  setCell(date: LocalDate, element: HTMLElement | null) {
+    if (element) this.cells.set(date, element);
+    else this.cells.delete(date);
+  }
+
   /** Where a time, or a day's all-day cell, is in the window. */
   rectOf({
     date,
@@ -36,6 +43,8 @@ export class GridElements {
     startMinute: number | null;
     durationMin: number | null;
   }): DOMRect {
+    const cell = this.cells.get(date)?.getBoundingClientRect();
+    if (cell) return cell;
     const column = this.columns.get(date)?.getBoundingClientRect();
     if (!column) return new DOMRect();
     if (startMinute === null) {

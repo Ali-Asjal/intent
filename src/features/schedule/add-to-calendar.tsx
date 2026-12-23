@@ -14,16 +14,14 @@ type Milestone = { id: string; title: string };
 export function AddToCalendar({
   milestone,
   goalId,
-  compact = false,
-}: Readonly<{ milestone: Milestone; goalId: string; compact?: boolean }>) {
+}: Readonly<{ milestone: Milestone; goalId: string }>) {
   const [initial, setInitial] = useState<BlockValues | null>(null);
 
   return (
     <>
       <Button
         variant="ghost"
-        size={compact ? 'icon' : 'sm'}
-        className={compact ? 'size-8' : undefined}
+        size="sm"
         aria-label={`Add to calendar: ${milestone.title}`}
         onClick={() => {
           const now = new Date();
@@ -38,7 +36,7 @@ export function AddToCalendar({
         }}
       >
         <CalendarPlus aria-hidden />
-        {!compact && 'Add to calendar'}
+        Add to calendar
       </Button>
       <NewBlockDialog
         initial={initial}

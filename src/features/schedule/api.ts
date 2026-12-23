@@ -39,9 +39,11 @@ export function useBlockChange() {
     // Goals too, because they say which milestones are on the calendar.
     onSettled: () =>
       Promise.all(
-        ['blocks', 'goals', 'horizon'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
+        ['blocks', 'goals', 'horizon'].map(async (key) => {
+          // A first load that began before the change would otherwise be kept as the answer.
+          await queryClient.cancelQueries({ queryKey: [key] });
+          await queryClient.invalidateQueries({ queryKey: [key] });
+        }),
       ),
   });
 }

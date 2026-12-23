@@ -37,7 +37,7 @@ export const colorFills: Record<BlockColor, [string, string]> = {
   slate: ['bg-slate-400', 'bg-slate-200'],
 };
 
-const kindColors: Record<BlockKind, BlockColor> = {
+export const kindColors: Record<BlockKind, BlockColor> = {
   EVENT: 'sky',
   TASK: 'indigo',
   DEEP_WORK: 'violet',

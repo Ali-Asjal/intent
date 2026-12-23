@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { continueAsGuest } from './guest';
+import { chooseView, continueAsGuest } from './guest';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -104,8 +104,8 @@ test('the quick add card stays on screen in both views', async ({ page }) => {
     [390, 700],
   ] as const) {
     await page.setViewportSize({ width, height });
-    for (const view of ['Day', 'Week']) {
-      await page.getByRole('button', { name: view, exact: true }).click();
+    for (const view of ['Day', 'Week'] as const) {
+      await chooseView(page, view);
       const day = column(page, 'Tue 22 Dec');
       // A click near the top of what is showing, and one near the bottom.
       // The header wraps on narrow windows, so measure where the hours begin.
@@ -199,7 +199,7 @@ test('a repeat can be changed for one day or from a day onwards', async ({ page 
   const dialog = await createByDragging(page, 'Gym', 10, 11);
   await dialog.getByLabel('Repeat').selectOption('Daily');
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await chooseView(page, 'Week');
   const blocks = blockNamed(page, 'Gym');
   // Tuesday to Sunday.
   await expect(blocks).toHaveCount(6);
@@ -221,25 +221,71 @@ test('a repeat can be changed for one day or from a day onwards', async ({ page 
   await expect(blocks).toHaveCount(5);
 });
 
-test('milestones can be dragged onto the calendar, and Horizon follows', async ({ page }) => {
-  const unscheduled = page.getByRole('list', { name: 'Unscheduled' });
-  const milestone = unscheduled.getByText('Put it online');
-  // The list above fills in after loading and pushes this one down.
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
-  await expect(sidebar.getByRole('list', { name: 'Later' })).toContainText('Run a 10K');
-  const from = await milestone.boundingBox();
-  if (!from) throw new Error('No milestone to drag');
+test('the view menu opens on hover and offers a month', async ({ page }) => {
+  // The month is still loading when the block is saved, which must not hide the new block.
+  let held = false;
+  await page.route('**/api/v1/blocks?from=2026-11-30*', async (route) => {
+    if (held) return route.continue();
+    held = true;
+    // Answered now, from before the save, but delivered late.
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // The page drops this request once it asks again.
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+  await page.getByRole('button', { name: 'Day view' }).hover();
+  const month = page.getByRole('menuitemradio', { name: 'Month' });
+  await expect(month).toBeVisible();
+  // Clicking the button that hovering opened must not close the menu again.
+  await page.getByRole('button', { name: 'Day view' }).click();
+  await month.click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('December 2026');
 
+  await column(page, 'Thu 24 Dec').click({ position: { x: 10, y: 90 } });
+  const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
+  await quickAdd.getByLabel('Title').fill('Wrap presents');
+  await page.keyboard.press('Enter');
+  const chip = column(page, 'Thu 24 Dec').getByRole('button', { name: /^Wrap presents, All day/ });
+  await expect(chip).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  const from = await chip.boundingBox();
+  const to = await column(page, 'Tue 29 Dec').boundingBox();
+  if (!from || !to) throw new Error('The month is not on screen');
   await drag(
     page,
-    { x: from.x + 10, y: from.y + 8 },
-    await pointAt(column(page, 'Tue 22 Dec'), 11),
+    { x: from.x + 10, y: from.y + from.height / 2 },
+    { x: to.x + to.width / 2, y: to.y + 60 },
   );
+  await expect(
+    column(page, 'Tue 29 Dec').getByRole('button', { name: /^Wrap presents/ }),
+  ).toBeVisible();
 
-  await expect(blockNamed(page, 'Put it online')).toContainText('11:00 – 12:00');
-  await expect(unscheduled).not.toContainText('Put it online');
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('January 2027');
+  await page.getByRole('button', { name: 'Show Friday 1 January' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fri 1 Jan');
+});
 
-  await page.getByRole('button', { name: 'New block' }).click();
+test('calendars can be switched off, and the choice is remembered', async ({ page }) => {
+  const dialog = await createByDragging(page, 'Lunch', 12, 13);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(blockNamed(page, 'Lunch')).toBeVisible();
+
+  const events = page.getByRole('checkbox', { name: 'Events' });
+  await events.uncheck();
+  await expect(blockNamed(page, 'Lunch')).toHaveCount(0);
+  await page.reload();
+  await expect(events).not.toBeChecked();
+  await expect(blockNamed(page, 'Lunch')).toHaveCount(0);
+  await events.check();
+  await expect(blockNamed(page, 'Lunch')).toBeVisible();
+});
+
+test('the sidebar adds blocks, jumps to dates and follows the Horizon', async ({ page }) => {
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+  await expect(sidebar.getByRole('list', { name: 'Later' })).toContainText('Run 5 km');
+  await sidebar.getByRole('button', { name: 'New block' }).click();
   const dialog = page.getByRole('dialog', { name: 'New block' });
   await dialog.getByLabel('Title').fill('Demo day');
   await dialog.getByLabel('Date').fill('2026-12-23');
@@ -250,4 +296,7 @@ test('milestones can be dragged onto the calendar, and Horizon follows', async (
   await tomorrow.getByRole('button', { name: /Demo day/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Wed 23 Dec');
   await expect(blockNamed(page, 'Demo day')).toBeVisible();
+
+  await sidebar.getByRole('button', { name: 'Go to Friday 25 December' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fri 25 Dec');
 });

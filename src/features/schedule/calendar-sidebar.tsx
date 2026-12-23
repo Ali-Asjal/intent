@@ -1,17 +1,18 @@
 'use client';
 
-import { useDraggable } from '@dnd-kit/core';
-import { Flag, GripVertical } from 'lucide-react';
+import { Flag, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { SidebarSection } from '@/components/layout/sidebar-section';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import type { HorizonItem } from '@/contracts/horizon';
-import { formatMinute } from '@/domain/schedule/blocks';
+import { blockKinds, formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { useGoals } from '../goals/api';
-import { colorFills } from './block-style';
-import { AddToCalendar } from './add-to-calendar';
 import { useHorizon } from './api';
+import { colorFills, kindColors, kindLabels } from './block-style';
 import { dayFormat } from './format';
+import { MiniMonth } from './mini-month';
 
 const groups = [
   ['tomorrow', 'Tomorrow'],
@@ -19,123 +20,197 @@ const groups = [
   ['later', 'Later'],
 ] as const;
 
+/** Shown under Later until more are asked for. */
+const shortList = 3;
+
 const typeLabels: Record<HorizonItem['type'], string> = {
   block: 'Important',
   milestone: 'Milestone due',
   goal: 'Goal target',
 };
 
+export const kindKey = (kind: string) => `kind:${kind}`;
+export const goalKey = (goalId: string) => `goal:${goalId}`;
+
+type CalendarSidebarProps = {
+  today: LocalDate | null;
+  selected: LocalDate | null;
+  onSelectDate: (date: LocalDate) => void;
+  onNew: () => void;
+  /** The keys of what has been switched off. */
+  hidden: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+};
+
 export function CalendarSidebar({
   today,
+  selected,
   onSelectDate,
-}: Readonly<{ today: LocalDate | null; onSelectDate: (date: LocalDate) => void }>) {
-  const horizon = useHorizon(today);
+  onNew,
+  hidden,
+  onToggle,
+}: Readonly<CalendarSidebarProps>) {
   const goals = useGoals();
-  const unscheduled = goals.data
-    ?.filter((goal) => goal.status === 'ACTIVE')
-    .flatMap((goal) =>
-      goal.milestones
-        .filter((milestone) => milestone.completedAt === null && !milestone.scheduled)
-        .map((milestone) => ({
-          id: milestone.id,
-          title: milestone.title,
-          goalId: goal.id,
-          goalTitle: goal.title,
-        })),
-    );
+  const active = goals.data?.filter((goal) => goal.status === 'ACTIVE') ?? [];
 
   return (
     <>
-      <SidebarSection title="Horizon">
-        {horizon.error && (
-          <p role="alert" className="text-sm">
-            {horizon.error.message}
-          </p>
-        )}
-        {groups.map(([group, label]) => {
-          const items = horizon.data?.[group];
-          return (
-            <div key={group} className="flex flex-col gap-1">
-              <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {label}
-              </h3>
-              {items?.length === 0 && (
-                <p className="text-sm text-muted-foreground">Nothing coming up.</p>
-              )}
-              <ul aria-label={label} className="flex flex-col gap-1">
-                {items?.map((item) => (
-                  <li key={`${item.type}:${item.id}`}>
-                    <button
-                      type="button"
-                      className="flex w-full cursor-pointer gap-2 rounded-md p-1 text-left text-sm hover:bg-muted"
-                      onClick={() => {
-                        onSelectDate(item.date);
-                      }}
-                    >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'w-1 shrink-0 rounded-full',
-                          item.color ? colorFills[item.color][0] : 'bg-primary',
-                        )}
-                      />
-                      <span className="min-w-0">
-                        <span className="block wrap-anywhere">
-                          {item.type === 'goal' && (
-                            <Flag aria-hidden className="mr-1 inline size-3" />
-                          )}
-                          {item.title}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {typeLabels[item.type]} · {dayFormat.format(item.date)}
-                          {item.startMinute !== null && `, ${formatMinute(item.startMinute)}`}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </SidebarSection>
-      <SidebarSection title="Unscheduled milestones">
-        {unscheduled?.length === 0 && (
-          <p className="text-sm text-muted-foreground">No unscheduled milestones.</p>
-        )}
-        <ul aria-label="Unscheduled" className="flex flex-col gap-1">
-          {unscheduled?.map((milestone) => (
-            <UnscheduledMilestone key={milestone.id} milestone={milestone} />
+      <Button disabled={!selected} onClick={onNew}>
+        <Plus aria-hidden />
+        New block
+      </Button>
+      {today && selected && (
+        <MiniMonth
+          key={selected.slice(0, 7)}
+          today={today}
+          selected={selected}
+          onSelect={onSelectDate}
+        />
+      )}
+      <SidebarSection title="My calendars" collapsible>
+        <ul className="flex flex-col">
+          {blockKinds.map((kind) => (
+            <CalendarToggle
+              key={kind}
+              label={kind === 'DEEP_WORK' ? kindLabels[kind] : `${kindLabels[kind]}s`}
+              fill={colorFills[kindColors[kind]][0]}
+              checked={!hidden.has(kindKey(kind))}
+              onChange={() => {
+                onToggle(kindKey(kind));
+              }}
+            />
           ))}
         </ul>
       </SidebarSection>
+      {active.length > 0 && (
+        <SidebarSection title="Goals" collapsible>
+          <ul className="flex flex-col">
+            {active.map((goal) => (
+              <CalendarToggle
+                key={goal.id}
+                label={goal.title}
+                fill={colorFills[goal.color][0]}
+                checked={!hidden.has(goalKey(goal.id))}
+                onChange={() => {
+                  onToggle(goalKey(goal.id));
+                }}
+              />
+            ))}
+          </ul>
+        </SidebarSection>
+      )}
+      <Horizon today={today} onSelectDate={onSelectDate} />
     </>
   );
 }
 
-type Unscheduled = { id: string; title: string; goalId: string; goalTitle: string };
+type CalendarToggleProps = {
+  label: string;
+  fill: string;
+  checked: boolean;
+  onChange: () => void;
+};
 
-function UnscheduledMilestone({ milestone }: { milestone: Unscheduled }) {
-  const { setNodeRef, listeners, isDragging } = useDraggable({
-    id: `milestone:${milestone.id}`,
-    data: { type: 'milestone', milestone },
-  });
+function CalendarToggle({ label, fill, checked, onChange }: CalendarToggleProps) {
+  return (
+    <li>
+      <label className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm hover:bg-muted">
+        <span className="relative flex size-4 shrink-0">
+          <input
+            type="checkbox"
+            className={cn(
+              'peer size-4 cursor-pointer appearance-none rounded border-2 border-input',
+              checked && `${fill} border-transparent`,
+            )}
+            checked={checked}
+            onChange={onChange}
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 hidden items-center justify-center text-xs leading-none font-bold text-neutral-950 peer-checked:flex"
+          >
+            ✓
+          </span>
+        </span>
+        <span className="min-w-0 truncate">{label}</span>
+      </label>
+    </li>
+  );
+}
+
+function Horizon({
+  today,
+  onSelectDate,
+}: Readonly<{ today: LocalDate | null; onSelectDate: (date: LocalDate) => void }>) {
+  const horizon = useHorizon(today);
+  const [all, setAll] = useState(false);
+  const data = horizon.data;
+  const empty = data && groups.every(([group]) => data[group].length === 0);
 
   return (
-    <li className={cn('flex items-center gap-1', isDragging && 'opacity-40')}>
-      {/* Dragging is for the pointer. The button beside it does the same by click or keyboard. */}
-      <div
-        ref={setNodeRef}
-        {...listeners}
-        className="flex min-w-0 flex-1 cursor-grab touch-none items-center gap-1 rounded-md p-1 text-sm hover:bg-muted"
-      >
-        <GripVertical aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 wrap-anywhere">
-          {milestone.title}
-          <span className="block text-xs text-muted-foreground">{milestone.goalTitle}</span>
-        </span>
-      </div>
-      <AddToCalendar milestone={milestone} goalId={milestone.goalId} compact />
-    </li>
+    <SidebarSection title="Horizon" collapsible>
+      {horizon.error && (
+        <p role="alert" className="text-sm">
+          {horizon.error.message}
+        </p>
+      )}
+      {empty && <p className="text-sm text-muted-foreground">Nothing coming up.</p>}
+      {/* Only the groups with something in them, to keep the sidebar short. */}
+      {groups.map(([group, label]) => {
+        const items = data?.[group] ?? [];
+        if (items.length === 0) return null;
+        const shown = group === 'later' && !all ? items.slice(0, shortList) : items;
+        return (
+          <div key={group} className="flex flex-col">
+            <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {label}
+            </h3>
+            <ul aria-label={label} className="flex flex-col">
+              {shown.map((item) => (
+                <li key={`${item.type}:${item.id}`}>
+                  <button
+                    type="button"
+                    title={`${typeLabels[item.type]}: ${item.title}`}
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-left text-sm hover:bg-muted"
+                    onClick={() => {
+                      onSelectDate(item.date);
+                    }}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'size-2 shrink-0 rounded-full',
+                        item.color ? colorFills[item.color][0] : 'bg-primary',
+                      )}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.type === 'goal' && <Flag aria-hidden className="mr-1 inline size-3" />}
+                      {item.title}
+                    </span>{' '}
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {group === 'tomorrow' && item.startMinute !== null
+                        ? formatMinute(item.startMinute)
+                        : dayFormat.format(item.date).replace(/^\w+,? /, '')}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {shown.length < items.length && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-start text-muted-foreground"
+                onClick={() => {
+                  setAll(true);
+                }}
+              >
+                Show {items.length - shown.length} more
+              </Button>
+            )}
+          </div>
+        );
+      })}
+    </SidebarSection>
   );
 }

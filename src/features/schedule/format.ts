@@ -19,3 +19,5 @@ export function timeRange(startMinute: number | null, durationMin: number | null
   if (startMinute === null || durationMin === null) return 'All day';
   return `${formatMinute(startMinute)} – ${formatMinute(startMinute + durationMin)}`;
 }
+export const monthFormat = formatter({ month: 'long', year: 'numeric' });
+export const fullDayFormat = formatter({ weekday: 'long', day: 'numeric', month: 'long' });
