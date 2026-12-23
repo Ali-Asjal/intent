@@ -1,15 +1,21 @@
 'use client';
 
-import { GalleryVerticalEnd, Pause, Play, Settings } from 'lucide-react';
+import { ChevronUp, GalleryVerticalEnd, Pause, Play, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
+import { useMediaQuery } from '@/components/layout/browser-state';
 import { modes, type Workspace } from '@/components/layout/modes';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
+import { blockToStart, plannedMinutes } from '@/domain/schedule/outcome';
 import { isLive } from '@/domain/sessions/session';
 import { activeMs, activeMsBetween, formatDuration, formatTimer } from '@/domain/sessions/time';
+import { useToday } from '../schedule/api';
+import { formatMinutes } from '../schedule/outcomes';
+import { sessionOnBlock } from '../schedule/session-on-block';
 import { segmentsOf, useTodaySessions } from './api';
 import { dockButtonId, useFocusView } from './session-provider';
+import { StartButton } from './start-button';
 import { StartDialog } from './start-dialog';
 import { useTicker } from './use-ticker';
 
@@ -21,6 +27,11 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
   const { data, today, live } = useTodaySessions();
   const { show } = useFocusView();
   const [starting, setStarting] = useState(false);
+  const plan = useToday();
+  // On a phone there is no room for its name, so there the start dialog lists it first.
+  const wide = useMediaQuery('(min-width: 40rem)', true);
+  const block = wide && plan && !live ? blockToStart(plan.blocks, plan.now) : null;
+  const planned = plan ? plannedMinutes(plan.blocks) : 0;
   const running = live?.status === 'ACTIVE';
   const now = useTicker(running) + (data?.offset ?? 0);
   const focused =
@@ -55,6 +66,26 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
           </span>
           {formatTimer(activeMs(segmentsOf(live), now))}
         </Button>
+      ) : block && plan ? (
+        <div className="flex items-center">
+          <StartButton
+            id={dockButtonId}
+            className={cn(dockButton, 'rounded-r-none sm:pr-4')}
+            sessionOn={sessionOnBlock(block, plan.now)}
+          >
+            <span className="max-w-56 truncate">Start: {block.title}</span>
+          </StartButton>
+          <Button
+            className="h-11 rounded-l-none rounded-r-full border-l border-primary-foreground/30 px-3 sm:h-12"
+            aria-label="Start something else"
+            title="Start something else"
+            onClick={() => {
+              setStarting(true);
+            }}
+          >
+            <ChevronUp aria-hidden />
+          </Button>
+        </div>
       ) : (
         <Button
           id={dockButtonId}
@@ -83,6 +114,9 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
       <p className="text-sm text-muted-foreground tabular-nums max-[22rem]:sr-only sm:pl-1 sm:text-base">
         <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Focused today: </span>
         <span className="font-semibold text-foreground">{formatDuration(focused)}</span>
+        {planned > 0 && (
+          <span className="max-sm:sr-only"> of {formatMinutes(planned)} planned</span>
+        )}
       </p>
       <TabLink href="/settings" label="Settings" current={workspace === 'settings'}>
         <Settings aria-hidden />

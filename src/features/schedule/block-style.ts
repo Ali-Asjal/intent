@@ -1,12 +1,29 @@
 import type { Block } from '@/contracts/blocks';
 import type { GoalColor } from '@/domain/goals/goal';
 import type { BlockKind } from '@/domain/schedule/blocks';
+import type { OutcomeState } from '@/domain/schedule/outcome';
 import { goalColorClasses } from '../goals/colors';
+
+/**
+ * The start of a block's name for a screen reader: its title, how it went and when it is. That is
+ * the order they are shown in, which speech control relies on.
+ */
+export const spokenStart = ({ title, result }: CalendarBlock, time: string) =>
+  [title, result?.label, time].filter(Boolean).join(', ');
 
 export const untitled = '(No title)';
 
-/** A block on the calendar. One with a `sessionId` shows work that was done. */
-export type CalendarBlock = Block & { sessionId?: string };
+/** How a plan went, for blocks that sessions are measured against. */
+export type PlanResult = {
+  state: OutcomeState;
+  /** Such as `52m of 1h` or `Missed`. */
+  label: string | null;
+  /** When the work was done, to mark on the block. */
+  work: readonly { startMinute: number; durationMin: number }[];
+};
+
+/** A block on the calendar. One with a `sessionId` shows work that was done without a plan. */
+export type CalendarBlock = Block & { sessionId?: string; result?: PlanResult };
 
 // Recorded work is tinted with a solid edge, so it can't be mistaken for a plan.
 const recordedFills: Record<GoalColor, string> = {
@@ -26,6 +43,20 @@ export const kindLabels: Record<BlockKind, string> = {
   EVENT: 'Event',
   TASK: 'Task',
   DEEP_WORK: 'Deep work',
+};
+
+// A plan that wasn't worked on fades to an outline, keeping its colour at the edge.
+const missedFills: Record<GoalColor, string> = {
+  rose: 'border-l-rose-400',
+  red: 'border-l-red-400',
+  orange: 'border-l-orange-400',
+  amber: 'border-l-amber-400',
+  green: 'border-l-green-400',
+  teal: 'border-l-teal-400',
+  sky: 'border-l-sky-400',
+  indigo: 'border-l-indigo-400',
+  violet: 'border-l-violet-400',
+  slate: 'border-l-slate-400',
 };
 
 // Solid fills with near-black text, which stays readable in both themes. The pale ones are for
@@ -64,10 +95,14 @@ export const shownColor = ({
 export function fillOf({
   completed,
   sessionId,
+  result,
   ...block
-}: Pick<CalendarBlock, 'color' | 'goalColor' | 'kind' | 'completed' | 'sessionId'>) {
+}: Pick<CalendarBlock, 'color' | 'goalColor' | 'kind' | 'completed' | 'sessionId' | 'result'>) {
   const shown = shownColor(block);
   if (sessionId) return `border border-l-4 text-foreground ${recordedFills[shown]}`;
+  if (result?.state === 'missed') {
+    return `border border-dashed border-input border-l-4 [border-left-style:solid] bg-card text-muted-foreground ${missedFills[shown]}`;
+  }
   return completed
     ? `${paleFills[shown]} text-neutral-700 line-through`
     : `${goalColorClasses[shown]} border-l-4 border-black/30 text-neutral-950`;

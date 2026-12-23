@@ -27,7 +27,7 @@ export function predictNew(
   { id, milestoneId }: NewIds,
   goalColor: GoalColor | null,
 ): Prediction {
-  const { date, endDate, repeat, notes, ...fields } = values;
+  const { date, endDate, repeat, weekdays: chosen, notes, ...fields } = values;
   const block: Block = {
     ...fields,
     id,
@@ -47,7 +47,7 @@ export function predictNew(
     return (blocks, range) => arrange([...blocks.filter((one) => one.id !== id), block], range);
   }
 
-  const weekdays = weekdaysFor(repeat, date);
+  const weekdays = weekdaysFor(repeat, date, chosen);
   return (blocks, range) => {
     const days = datesInRange({ weekdays, startsOn: date, endsOn: null }, range.from, range.to);
     return arrange(

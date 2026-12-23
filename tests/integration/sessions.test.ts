@@ -208,6 +208,21 @@ describe('links', () => {
     expect(await sessionsOf(guest)).toMatchObject([{ id: session.id, goalId: null }]);
   });
 
+  it('can be planned for less than its block, when it starts late', async () => {
+    const guest = await newGuest();
+    await addBlock(guest, {
+      title: 'Write',
+      date: '2026-12-22',
+      startMinute: 540,
+      durationMin: 60,
+    });
+    const timeBlockId = (await blocksOf(guest))[0]?.id;
+    const late = await started(guest, { timeBlockId, plannedMinutes: 20 });
+    expect(late.plannedMinutes).toBe(20);
+    await act(discard, guest, late.id);
+    expect((await started(guest, { timeBlockId })).plannedMinutes).toBe(60);
+  });
+
   it('saves one day of a repeat as a block, and keeps the link when the series changes', async () => {
     const guest = await newGuest();
     await addBlock(guest, {

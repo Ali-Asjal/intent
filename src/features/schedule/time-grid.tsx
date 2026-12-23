@@ -2,7 +2,7 @@
 
 import { useDraggable } from '@dnd-kit/core';
 import { Circle, CircleCheck, Plus, Repeat as RepeatIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useState, type KeyboardEvent } from 'react';
+import { Fragment, useId, useLayoutEffect, useState, type KeyboardEvent } from 'react';
 import { cn } from '@/components/ui/cn';
 import type { Block } from '@/contracts/blocks';
 import { formatMinute } from '@/domain/schedule/blocks';
@@ -10,7 +10,7 @@ import { addDays, type LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, resizeTo, step } from '@/domain/schedule/grid';
 import { dayMinutes, layoutDay, shortestShown, type Timed } from '@/domain/schedule/layout';
 import { coversDay, layoutSpans } from '@/domain/schedule/spans';
-import { fillOf, kindLabels, type CalendarBlock } from './block-style';
+import { fillOf, kindLabels, spokenStart, type CalendarBlock } from './block-style';
 import type { GridElements } from './grid-elements';
 import { dayFormat, daySpan, timeRange } from './format';
 import { keyOf } from './requests';
@@ -333,21 +333,39 @@ function DayColumn({
         {...surfaceProps}
       />
 
-      {layoutDay(timed).map(({ item, column, columns, span, endMinute }) => (
-        <BlockCard
-          key={keyOf(item.block)}
-          block={item.block}
-          instructions={instructions}
-          days={days}
-          {...props}
-          style={{
-            top: percent(item.startMinute),
-            height: percent(endMinute - item.startMinute),
-            left: percent((column / columns) * dayMinutes),
-            width: percent((span / columns) * dayMinutes),
-          }}
-        />
-      ))}
+      {layoutDay(timed).map(({ item, column, columns, span, endMinute }) => {
+        const left = percent((column / columns) * dayMinutes);
+        return (
+          <Fragment key={keyOf(item.block)}>
+            <BlockCard
+              block={item.block}
+              instructions={instructions}
+              days={days}
+              {...props}
+              style={{
+                top: percent(item.startMinute),
+                height: percent(endMinute - item.startMinute),
+                left,
+                width: percent((span / columns) * dayMinutes),
+              }}
+            />
+            {/* When the work was really done, which can begin early or run over. */}
+            {item.block.result?.work.map((work) => (
+              <span
+                key={work.startMinute}
+                aria-hidden
+                data-testid="worked"
+                className="pointer-events-none absolute z-[5] ml-0.5 min-h-1 w-1 rounded-full bg-foreground"
+                style={{
+                  top: percent(work.startMinute),
+                  height: percent(work.durationMin),
+                  left,
+                }}
+              />
+            ))}
+          </Fragment>
+        );
+      })}
 
       {shown && <Ghost slot={shown} title="New block" fill={newBlockFill} />}
       {preview?.startMinute != null && preview.durationMin !== null && (
@@ -437,6 +455,7 @@ function BlockCard({
   // Where the arrow keys have put it so far, until saved or cancelled.
   const [adjusted, setAdjusted] = useState<Slot | null>(null);
   const time = timeRange(block.startMinute, block.durationMin);
+  const result = block.result?.label;
   // Too short for two lines, so the time follows the title.
   const short = block.durationMin !== null && block.durationMin < 45;
 
@@ -485,7 +504,7 @@ function BlockCard({
       <button
         ref={setMoveRef}
         type="button"
-        aria-label={`${block.title}, ${time}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}${recorded ? ', recorded session' : ''}`}
+        aria-label={`${spokenStart(block, time)}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}${recorded ? ', recorded session' : ''}${block.result?.state === 'worked' ? ', worked' : ''}`}
         aria-describedby={recorded ? undefined : instructions}
         {...(recorded ? {} : moveListeners)}
         onKeyDown={onKeyDown}
@@ -516,7 +535,11 @@ function BlockCard({
           {block.title}
         </span>
         {/* The space keeps the title and time apart in the text that the label is checked against. */}{' '}
-        {style && <span className="block max-w-full truncate">{time}</span>}
+        {(style ?? result) && (
+          <span className={cn('block max-w-full truncate', !style && 'ml-2')}>
+            {[result, style && time].filter(Boolean).join(' · ')}
+          </span>
+        )}
       </button>
       {block.kind === 'TASK' && (
         // Beside the block, not inside it: a button cannot hold another.
@@ -525,7 +548,10 @@ function BlockCard({
           aria-pressed={block.completed}
           aria-label={`Done: ${block.title}, ${dayFormat.format(block.date)}`}
           disabled={block.milestoneId === null}
-          className="absolute top-0.5 left-1 flex size-5 cursor-pointer items-center justify-center rounded-full text-neutral-950 hover:bg-black/15"
+          className={cn(
+            'absolute top-0.5 left-1 flex size-5 cursor-pointer items-center justify-center rounded-full hover:bg-black/15',
+            block.result?.state === 'missed' ? 'text-muted-foreground' : 'text-neutral-950',
+          )}
           onClick={() => {
             onToggle(block);
           }}

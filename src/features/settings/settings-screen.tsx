@@ -76,9 +76,6 @@ export function SettingsScreen() {
                 />
               )}
             </Row>
-            <Later label="First day of the week" />
-            <Later label="12 or 24 hour clock" />
-            <Later label="Google Calendar sync" />
           </Section>
 
           <Section title="Sessions">
@@ -88,9 +85,6 @@ export function SettingsScreen() {
               options={sessionLengths.map((value) => [value, lengthLabels[value]] as const)}
               onChange={setLength}
             />
-            <Later label="Pomodoro focus and break rounds" />
-            <Later label="Sound and notification when time is up" />
-            <Later label="Camera and timelapse" />
           </Section>
 
           <Section title="Data">
@@ -112,8 +106,6 @@ export function SettingsScreen() {
                 </Button>
               )}
             </Row>
-            <Later label="Import data" />
-            <Later label="Delete account and all data" />
           </Section>
 
           <Section title="Account">
@@ -191,19 +183,6 @@ function Choice<Value extends string>({
             </option>
           ))}
         </select>
-      )}
-    </Row>
-  );
-}
-
-/** A setting that is planned but not built. */
-function Later({ label }: Readonly<{ label: string }>) {
-  return (
-    <Row label={label}>
-      {(id) => (
-        <Button id={id} variant="outline" size="sm" disabled>
-          Coming soon
-        </Button>
       )}
     </Row>
   );

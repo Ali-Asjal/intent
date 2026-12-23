@@ -282,7 +282,7 @@ describe('tasks', () => {
 
     const added = (await goalsOf(guest))[0]?.milestones.at(-1);
 
-    expect(added).toMatchObject({ id: task.milestoneId, title: 'Write', scheduled: true });
+    expect(added).toMatchObject({ id: task.milestoneId, title: 'Write' });
     expect(task.goalId).toBe(goal.id);
   });
 
@@ -329,6 +329,42 @@ describe('tasks', () => {
     await patch(guest, task, { color: 'orange' });
 
     expect((await blocksOf(guest))[0]).toMatchObject({ color: 'orange', goalColor: 'indigo' });
+  });
+});
+
+describe('the next planned day of a milestone', () => {
+  it('passes over days that are skipped, moved or gone by', async () => {
+    const guest = await newGuest();
+    const nextOn = async (today: string) => {
+      const response = await read(getGoals, guest, `/goals?today=${today}`);
+      const { goals } = goalListSchema.parse(await response.json());
+      return goals[0]?.milestones.find((one) => one.title === 'Put it online');
+    };
+    const milestoneId = (await nextOn('2026-12-22'))?.id;
+    expect((await nextOn('2026-12-22'))?.next).toBeNull();
+
+    await add(guest, { ...weekly, milestoneId });
+    const [first, second] = await blocksOf(guest);
+    if (!first || !second) throw new Error('Expected two weeks');
+    expect((await nextOn('2026-12-22'))?.next).toEqual({ date: '2026-12-22', startMinute: 540 });
+
+    await skip(guest, first);
+    await editDay(guest, second, { date: '2026-12-31', startMinute: 600, durationMin: 60 });
+    expect((await nextOn('2026-12-22'))?.next).toEqual({ date: '2026-12-31', startMinute: 600 });
+    expect((await nextOn('2027-01-01'))?.next).toEqual({ date: '2027-01-05', startMinute: 540 });
+  });
+});
+
+describe('a weekly repeat', () => {
+  it('can have weekdays of its own', async () => {
+    const guest = await newGuest();
+    expect((await add(guest, { ...weekly, weekdays: [5, 1] })).status).toBe(204);
+    expect((await blocksOf(guest)).slice(0, 3).map((block) => block.date)).toEqual([
+      '2026-12-25',
+      '2026-12-28',
+      '2027-01-01',
+    ]);
+    expect((await add(guest, { ...weekly, repeat: 'daily', weekdays: [1] })).status).toBe(400);
   });
 });
 

@@ -27,7 +27,7 @@ export function StartButton({ sessionOn, onStarted, children, ...props }: StartB
       <Button
         {...props}
         disabled={!data || live !== null || start.isPending}
-        title={live ? 'Finish the running session first.' : undefined}
+        title={live ? 'Finish the running session first.' : props.title}
         onClick={() => {
           start.mutate(
             { plannedMinutes: Number(length) || null, ...sessionOn, id },

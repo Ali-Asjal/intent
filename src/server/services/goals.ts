@@ -8,9 +8,14 @@ import type {
 } from '@/contracts/goals';
 import { toColor, type GoalStatus } from '@/domain/goals/goal';
 import { isReordering } from '@/domain/goals/order';
+import { nextOccurrence } from '@/domain/schedule/recurrence';
 import type { z } from 'zod';
 import { db } from '../db/client';
-import type { Goal as GoalRow, Milestone as MilestoneRow } from '../db/generated/prisma/client';
+import type {
+  Goal as GoalRow,
+  Milestone as MilestoneRow,
+  Prisma,
+} from '../db/generated/prisma/client';
 import { toDate, toLocalDate } from './dates';
 import { InvalidRequestError, NotFoundError } from './errors';
 import { removeMilestoneEntries } from './milestone-entries';
@@ -23,26 +28,62 @@ const inOrder = [{ position: 'asc' }, { id: 'asc' }] as const;
 const optionalDate = (date: string | null | undefined) =>
   date === undefined ? undefined : date === null ? null : toDate(date);
 
-// A skipped day of a repeat is not on the calendar.
-const blockCounts = {
-  _count: { select: { timeBlocks: { where: { isSkipped: false } }, blockSeries: true } },
-} as const;
+/** What is planned for a milestone from `today` on. */
+const plannedFrom = (today: string) =>
+  ({
+    timeBlocks: {
+      // A skipped day of a repeat is not on the calendar.
+      where: { isSkipped: false, localDate: { gte: toDate(today) } },
+      select: { localDate: true, startMinute: true },
+    },
+    blockSeries: {
+      where: { OR: [{ endsOn: null }, { endsOn: { gte: toDate(today) } }] },
+      include: {
+        // Skipped, or changed and so counted as a block of its own.
+        changedDays: {
+          where: { occurrenceDate: { gte: toDate(today) } },
+          select: { occurrenceDate: true },
+        },
+      },
+    },
+  }) satisfies Prisma.MilestoneInclude;
 
-type CountedMilestone = MilestoneRow & {
-  _count?: { timeBlocks: number; blockSeries: number };
-};
+type PlannedMilestone = Prisma.MilestoneGetPayload<{ include: ReturnType<typeof plannedFrom> }>;
 
-function toMilestone(row: CountedMilestone): Milestone {
+function nextPlanned(row: PlannedMilestone, today: string): Milestone['next'] {
+  const days = row.timeBlocks.map(({ localDate, startMinute }) => ({
+    date: toLocalDate(localDate),
+    startMinute,
+  }));
+  for (const { weekdays, startsOn, endsOn, startMinute, changedDays } of row.blockSeries) {
+    const changed = changedDays.flatMap((day) =>
+      day.occurrenceDate ? [toLocalDate(day.occurrenceDate)] : [],
+    );
+    const rule = {
+      weekdays,
+      startsOn: toLocalDate(startsOn),
+      endsOn: endsOn && toLocalDate(endsOn),
+    };
+    const date = nextOccurrence(rule, today, new Set(changed));
+    if (date) days.push({ date, startMinute });
+  }
+  days.sort(
+    (a, b) => a.date.localeCompare(b.date) || (a.startMinute ?? -1) - (b.startMinute ?? -1),
+  );
+  return days[0] ?? null;
+}
+
+function toMilestone(row: MilestoneRow, next: Milestone['next'] = null): Milestone {
   return {
     id: row.id,
     title: row.title,
     dueDate: row.dueDate && toLocalDate(row.dueDate),
     completedAt: row.completedAt?.toISOString() ?? null,
-    scheduled: (row._count?.timeBlocks ?? 0) + (row._count?.blockSeries ?? 0) > 0,
+    next,
   };
 }
 
-function toGoal(row: GoalRow & { milestones: CountedMilestone[] }): Goal {
+function toGoal(row: GoalRow, milestones: Milestone[]): Goal {
   return {
     id: row.id,
     title: row.title,
@@ -50,7 +91,7 @@ function toGoal(row: GoalRow & { milestones: CountedMilestone[] }): Goal {
     status: row.status,
     color: toColor(row.color) ?? 'indigo',
     targetDate: row.targetDate && toLocalDate(row.targetDate),
-    milestones: row.milestones.map(toMilestone),
+    milestones,
   };
 }
 
@@ -59,15 +100,20 @@ async function nextGoalPosition(userId: string) {
   return (_max.position ?? -1) + 1;
 }
 
-export async function listGoals(userId: string): Promise<Goal[]> {
+export async function listGoals(userId: string, today = toLocalDate(new Date())): Promise<Goal[]> {
   const rows = await db().goal.findMany({
     where: { userId },
     orderBy: [...inOrder],
     include: {
-      milestones: { where: { userId }, orderBy: [...inOrder], include: blockCounts },
+      milestones: { where: { userId }, orderBy: [...inOrder], include: plannedFrom(today) },
     },
   });
-  return rows.map(toGoal);
+  return rows.map(({ milestones, ...row }) =>
+    toGoal(
+      row,
+      milestones.map((milestone) => toMilestone(milestone, nextPlanned(milestone, today))),
+    ),
+  );
 }
 
 export async function createGoal(
@@ -81,9 +127,8 @@ export async function createGoal(
       targetDate: optionalDate(input.targetDate),
       position: await nextGoalPosition(userId),
     },
-    include: { milestones: true },
   });
-  return toGoal(row);
+  return toGoal(row, []);
 }
 
 export async function updateGoal(userId: string, goalId: string, input: UpdateGoal) {

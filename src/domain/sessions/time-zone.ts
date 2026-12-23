@@ -55,3 +55,15 @@ export function nextDayStart(time: number, timeZone?: string): number {
   }
   return next;
 }
+
+/** The moment a clock in a time zone shows this day and minute. */
+export function timeAt(date: LocalDate, minute: number, timeZone?: string): number {
+  const wanted = Date.parse(`${date}T00:00:00Z`) + minute * 60_000;
+  let time = wanted;
+  // Corrected twice, because the first correction can cross a clock change.
+  for (let step = 0; step < 2; step += 1) {
+    const shown = clockAt(time, timeZone);
+    time += wanted - (Date.parse(`${shown.date}T00:00:00Z`) + shown.minute * 60_000);
+  }
+  return time;
+}

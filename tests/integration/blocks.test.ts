@@ -61,7 +61,7 @@ describe('calendar blocks', () => {
     const found = await blocksOf(owner, '2026-12-21', '2027-01-10');
     expect(found.map((item) => item.date)).toEqual(['2026-12-22', '2026-12-29', '2027-01-05']);
     expect(found[0]).toMatchObject({ occurrenceDate: '2026-12-22', goalColor: 'indigo' });
-    expect((await milestoneOf(owner)).scheduled).toBe(true);
+    expect((await milestoneOf(owner)).next).toMatchObject({ startMinute: 1320 });
   });
 
   it('keeps blocks private and refuses another user’s changes', async () => {

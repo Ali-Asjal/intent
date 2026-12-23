@@ -14,11 +14,11 @@ test('a milestone can be added to the calendar as a repeat and removed', async (
   await expect(dialog.getByLabel('Title')).toHaveValue('Put it online');
   await expect(dialog.getByLabel('Date')).toHaveValue('2026-12-22');
   await expect(dialog.getByLabel('Time')).toHaveValue('22:00');
-  await dialog.getByLabel('Repeat').selectOption('Weekly on Tuesday');
+  await dialog.getByLabel('Repeat').selectOption('weekly');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('main')).toContainText('In calendar');
+  await expect(page.getByRole('main')).toContainText('Planned Tue 22 Dec, 22:00');
 
   await page.getByRole('link', { name: 'Calendar' }).click();
   await expect(page).toHaveURL('/today');

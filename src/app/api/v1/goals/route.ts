@@ -1,9 +1,9 @@
-import { createGoalSchema } from '@/contracts/goals';
-import { apiRoute, readBody } from '@/server/api/http';
+import { createGoalSchema, goalListQuerySchema } from '@/contracts/goals';
+import { apiRoute, readBody, readQuery } from '@/server/api/http';
 import { createGoal, listGoals } from '@/server/services/goals';
 
-export const GET = apiRoute(async ({ userId }) =>
-  Response.json({ goals: await listGoals(userId) }),
+export const GET = apiRoute(async ({ userId, request }) =>
+  Response.json({ goals: await listGoals(userId, readQuery(request, goalListQuerySchema).today) }),
 );
 
 export const POST = apiRoute(async ({ userId, request }) => {
