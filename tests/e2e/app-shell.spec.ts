@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { chooseView } from './guest';
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -34,8 +35,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test('the week view has no accessibility violations', async ({ page }) => {
       await openCalendar(page);
-      await page.getByRole('button', { name: 'Week', exact: true }).click();
-      await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(7);
+      await chooseView(page, 'Week');
+      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(7);
 
       expect(await accessibilityViolations(page)).toEqual([]);
     });
@@ -66,14 +67,14 @@ test('the header and dock move between workspaces, each with its own sidebar', a
     'aria-current',
     'page',
   );
-  for (const name of ['Horizon', 'Tomorrow', 'This week', 'Later', 'Unscheduled milestones']) {
+  for (const name of ['My calendars', 'Goals', 'Horizon', 'Later']) {
     await expect(sidebar.getByRole('heading', { name, exact: true })).toBeVisible();
   }
 
   await modes.getByRole('link', { name: 'Goals' }).click();
   await expect(page).toHaveURL('/goals');
   await expect(sidebar.getByRole('button', { name: 'New goal' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Week', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /view$/ })).toHaveCount(0);
   await sidebar.getByRole('button', { name: 'Paused' }).click();
   await expect(page.getByRole('main')).toContainText('No paused goals yet.');
 
@@ -99,7 +100,7 @@ test('the header has date controls on the left and both switchers on the right',
 
   const toggle = await boxOf(page.getByRole('button', { name: 'Sidebar' }));
   const date = await boxOf(page.getByRole('heading', { level: 1 }));
-  const views = await boxOf(page.getByRole('group', { name: 'View' }));
+  const views = await boxOf(page.getByRole('button', { name: 'Day view' }));
   const modes = await boxOf(page.getByRole('navigation', { name: 'Workspace' }));
 
   expect(toggle.x).toBeLessThan(20);
@@ -169,16 +170,22 @@ test('the date and view controls move through the schedule', async ({ page }) =>
   await page.getByRole('button', { name: 'Next day' }).click();
   await expect(heading).toHaveText('Day Thu 31 Dec');
 
-  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await chooseView(page, 'Week');
   await expect(heading).toContainText('This week');
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(7);
-  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 28 Dec');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(7);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toContainText(
+    'Mon 28 Dec',
+  );
 
   await page.getByRole('button', { name: 'Next week' }).click();
-  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 4 Jan');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toContainText(
+    'Mon 4 Jan',
+  );
 
   await page.getByRole('button', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 28 Dec');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toContainText(
+    'Mon 28 Dec',
+  );
 });
 
 for (const width of [320, 390]) {

@@ -1,5 +1,8 @@
 import { addDays, type LocalDate } from './calendar';
 
+export const blockKinds = ['EVENT', 'TASK', 'DEEP_WORK'] as const;
+export type BlockKind = (typeof blockKinds)[number];
+
 export const repeats = ['none', 'daily', 'weekdays', 'weekly'] as const;
 export type Repeat = (typeof repeats)[number];
 

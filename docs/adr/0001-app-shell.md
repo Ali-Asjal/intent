@@ -23,7 +23,7 @@ Use a workspace layout, in the style of Google Calendar and Latent:
 ## Consequences
 
 - Goals gets a full view instead of a popover, so planning and goal editing are no longer on screen
-  together. Unscheduled milestones appear in the Calendar sidebar to cover scheduling.
+  together. Scheduling is covered from the calendar, where a task is a goal's milestone.
 - The canvas is narrower than in a full-width layout.
 - Sessions is reached from the dock, not the header switcher.
 - The dock covers part of the canvas, so every scrolling surface needs room below its content.

@@ -9,7 +9,7 @@ import type { Goal } from '@/contracts/goals';
 import { goalStatuses } from '@/domain/goals/goal';
 import { milestoneProgress } from '@/domain/goals/progress';
 import { useGoalChange } from './api';
-import { goalColorClasses } from './colors';
+import { goalBorderClasses, goalColorClasses } from './colors';
 import { DeleteButton, ErrorMessage } from './controls';
 import { formatDate } from './format';
 import { GoalForm } from './goal-form';
@@ -30,7 +30,11 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
 
   return (
     <li>
-      <Card role="article" aria-labelledby={titleId} className="flex flex-col gap-3">
+      <Card
+        role="article"
+        aria-labelledby={titleId}
+        className={cn('flex flex-col gap-3 border-2', goalBorderClasses[goal.color])}
+      >
         {editing ? (
           <>
             <h2 id={titleId} className="sr-only">
@@ -114,7 +118,7 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
             </Button>
             <DeleteButton
               name={goal.title}
-              question="Delete this goal and its milestones?"
+              question="Delete this goal, its milestones and their calendar entries?"
               onDelete={() => {
                 change.mutate({ method: 'DELETE', path: `/goals/${goal.id}` });
               }}

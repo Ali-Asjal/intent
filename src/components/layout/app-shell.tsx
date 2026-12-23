@@ -1,6 +1,6 @@
 'use client';
 
-import { PanelLeft } from 'lucide-react';
+import { CalendarDays, PanelLeft, Target } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -14,8 +14,8 @@ export type Workspace = 'calendar' | 'goals' | 'sessions';
 
 // Sessions is reached from the dock, so it is not part of the switcher.
 const modes = [
-  { workspace: 'calendar', label: 'Calendar', href: '/today' },
-  { workspace: 'goals', label: 'Goals', href: '/goals' },
+  { workspace: 'calendar', label: 'Calendar', href: '/today', Icon: CalendarDays },
+  { workspace: 'goals', label: 'Goals', href: '/goals', Icon: Target },
 ] as const;
 
 type AppShellProps = {
@@ -57,7 +57,7 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
         </Button>
         <span className="hidden text-lg font-semibold sm:inline">Intent</span>
         {toolbar}
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
           {actions}
           <nav aria-label="Workspace" className={segmentedGroup}>
             {modes.map((mode) => {
@@ -70,8 +70,13 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
                   size="sm"
                   className={segmentedItem(current)}
                 >
-                  <Link href={mode.href} aria-current={current ? 'page' : undefined}>
-                    {mode.label}
+                  <Link
+                    href={mode.href}
+                    aria-label={mode.label}
+                    title={mode.label}
+                    aria-current={current ? 'page' : undefined}
+                  >
+                    <mode.Icon aria-hidden />
                   </Link>
                 </Button>
               );

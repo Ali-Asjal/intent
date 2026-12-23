@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DELETE as removeBlock } from '@/app/api/v1/blocks/[blockId]/route';
 import { GET as getBlocks, POST as postBlock } from '@/app/api/v1/blocks/route';
 import { GET as getGoals } from '@/app/api/v1/goals/route';
-import { DELETE as removeMilestone } from '@/app/api/v1/milestones/[milestoneId]/route';
 import { DELETE as removeSeries } from '@/app/api/v1/series/[seriesId]/route';
 import { blockListSchema, type CreateBlock } from '@/contracts/blocks';
 import { goalListSchema } from '@/contracts/goals';
@@ -61,7 +60,7 @@ describe('calendar blocks', () => {
     expect(response.status).toBe(204);
     const found = await blocksOf(owner, '2026-12-21', '2027-01-10');
     expect(found.map((item) => item.date)).toEqual(['2026-12-22', '2026-12-29', '2027-01-05']);
-    expect(found[0]).toMatchObject({ repeating: true, color: 'indigo' });
+    expect(found[0]).toMatchObject({ occurrenceDate: '2026-12-22', goalColor: 'indigo' });
     expect((await milestoneOf(owner)).scheduled).toBe(true);
   });
 
@@ -83,19 +82,6 @@ describe('calendar blocks', () => {
     expect(responses.map((response) => response.status)).toEqual([404, 404, 404]);
     expect(await blocksOf(other, '2027-03-01', '2027-03-02')).toEqual([]);
     expect(await blocksOf(owner, '2027-03-01', '2027-03-02')).toEqual(mine);
-  });
-
-  it('keeps a block when its milestone is deleted', async () => {
-    const milestone = await milestoneOf(other);
-    await add(other, { ...block, date: '2027-04-01', milestoneId: milestone.id });
-
-    await call(removeMilestone, {
-      cookie: other.cookie,
-      method: 'DELETE',
-      params: { milestoneId: milestone.id },
-    });
-
-    expect(await blocksOf(other, '2027-04-01', '2027-04-01')).toHaveLength(1);
   });
 
   it.each([

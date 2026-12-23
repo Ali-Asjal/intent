@@ -10,14 +10,14 @@ datasource db {
 // Better Auth tables. Their shape is set by the library.
 
 model User {
-  id            String   @id
+  id            String        @id
   name          String
-  email         String   @unique
-  emailVerified Boolean  @default(false)
+  email         String        @unique
+  emailVerified Boolean       @default(false)
   image         String?
-  isAnonymous   Boolean? @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isAnonymous   Boolean?      @default(false)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
   sessions      Session[]
   accounts      Account[]
   goals         Goal[]
@@ -86,17 +86,17 @@ enum GoalStatus {
 }
 
 model Goal {
-  id         String      @id @default(uuid())
-  userId     String
-  title      String
-  why        String?
-  status     GoalStatus  @default(ACTIVE)
-  color      String
-  targetDate DateTime?   @db.Date
-  position   Int
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String        @id @default(uuid())
+  userId      String
+  title       String
+  why         String?
+  status      GoalStatus    @default(ACTIVE)
+  color       String
+  targetDate  DateTime?     @db.Date
+  position    Int
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   milestones  Milestone[]
   timeBlocks  TimeBlock[]
   blockSeries BlockSeries[]
@@ -106,15 +106,15 @@ model Goal {
 }
 
 model Milestone {
-  id          String    @id @default(uuid())
+  id          String        @id @default(uuid())
   userId      String
   goalId      String
   title       String
   position    Int
-  dueDate     DateTime? @db.Date
+  dueDate     DateTime?     @db.Date
   completedAt DateTime?
   // Both columns, so the database itself refuses a milestone on another user's goal.
-  goal        Goal      @relation(fields: [goalId, userId], references: [id, userId], onDelete: Cascade)
+  goal        Goal          @relation(fields: [goalId, userId], references: [id, userId], onDelete: Cascade)
   timeBlocks  TimeBlock[]
   blockSeries BlockSeries[]
 
@@ -125,49 +125,65 @@ model Milestone {
 enum BlockKind {
   DEEP_WORK
   EVENT
+  TASK
 }
 
 // Times are a local date plus minutes after midnight, so 9:00 stays 9:00 wherever you are.
-// Deleting a goal or milestone keeps its blocks and clears the link.
+// Deleting a milestone also removes its blocks, which the service does. Deleting a goal keeps the
+// blocks linked only to the goal and clears the link.
 
 model TimeBlock {
-  id          String     @id @default(uuid())
-  userId      String
-  title       String
-  notes       String?
-  kind        BlockKind  @default(DEEP_WORK)
-  localDate   DateTime   @db.Date
-  startMinute Int? // empty means all day
-  durationMin Int?
-  goalId      String?
-  milestoneId String?
-  createdAt   DateTime   @default(now())
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  goal        Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  id             String       @id @default(uuid())
+  userId         String
+  title          String
+  notes          String?
+  kind           BlockKind    @default(DEEP_WORK)
+  color          String? // chosen by hand, otherwise the goal or type decides
+  localDate      DateTime     @db.Date
+  endDate        DateTime?    @db.Date // the last day of an all-day block that covers several
+  startMinute    Int? // empty means all day
+  durationMin    Int?
+  isImportant    Boolean      @default(false) // shown in the horizon
+  goalId         String?
+  milestoneId    String?
+  createdAt      DateTime     @default(now())
+  // Set when this is one changed or skipped day of a repeat. `occurrenceDate` is the day it
+  // replaces, which stays the same when the block moves.
+  seriesId       String?
+  occurrenceDate DateTime?    @db.Date
+  isSkipped      Boolean      @default(false)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal           Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone      Milestone?   @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  // Both columns, so the database itself refuses a changed day on another user's series.
+  series         BlockSeries? @relation(fields: [seriesId, userId], references: [id, userId], onDelete: Cascade)
 
+  @@unique([seriesId, occurrenceDate])
   @@index([userId, localDate])
   @@index([milestoneId])
 }
 
-model BlockSeries { // a weekly repeat
-  id          String     @id @default(uuid())
+model BlockSeries {
+  id          String      @id @default(uuid())
   userId      String
   title       String
   notes       String?
-  kind        BlockKind  @default(DEEP_WORK)
+  kind        BlockKind   @default(DEEP_WORK)
+  color       String? // chosen by hand, otherwise the goal or type decides
   weekdays    Int[] // 1 = Monday, 7 = Sunday
   startMinute Int? // empty means all day
   durationMin Int?
-  startsOn    DateTime   @db.Date
-  endsOn      DateTime?  @db.Date
+  startsOn    DateTime    @db.Date
+  endsOn      DateTime?   @db.Date
   goalId      String?
   milestoneId String?
-  createdAt   DateTime   @default(now())
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  goal        Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now())
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal        Goal?       @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone   Milestone?  @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  changedDays TimeBlock[]
 
+  @@unique([id, userId])
   @@index([userId, startsOn])
   @@index([milestoneId])
 }
