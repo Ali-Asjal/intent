@@ -1,8 +1,18 @@
 import { SidebarSection } from '@/components/layout/sidebar-section';
+import { useGoals } from '@/features/goals/api';
 
 const groups = ['Tomorrow', 'This week', 'Later'];
 
 export function CalendarSidebar() {
+  const goals = useGoals();
+  const unscheduled = goals.data
+    ?.filter((goal) => goal.status === 'ACTIVE')
+    .flatMap((goal) =>
+      goal.milestones
+        .filter((milestone) => milestone.completedAt === null && !milestone.scheduled)
+        .map((milestone) => ({ ...milestone, goalTitle: goal.title })),
+    );
+
   return (
     <>
       <SidebarSection title="Horizon">
@@ -16,7 +26,17 @@ export function CalendarSidebar() {
         ))}
       </SidebarSection>
       <SidebarSection title="Unscheduled milestones">
-        <p className="text-sm text-muted-foreground">No unscheduled milestones.</p>
+        {unscheduled?.length === 0 && (
+          <p className="text-sm text-muted-foreground">No unscheduled milestones.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {unscheduled?.map((milestone) => (
+            <li key={milestone.id} className="text-sm wrap-anywhere">
+              {milestone.title}
+              <span className="block text-xs text-muted-foreground">{milestone.goalTitle}</span>
+            </li>
+          ))}
+        </ul>
       </SidebarSection>
     </>
   );

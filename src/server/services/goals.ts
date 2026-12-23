@@ -1,0 +1,200 @@
+import type {
+  Goal,
+  Milestone,
+  UpdateGoal,
+  UpdateMilestone,
+  createGoalSchema,
+  createMilestoneSchema,
+} from '@/contracts/goals';
+import { goalColors, type GoalColor, type GoalStatus } from '@/domain/goals/goal';
+import { isReordering } from '@/domain/goals/order';
+import type { z } from 'zod';
+import { db } from '../db/client';
+import type { Goal as GoalRow, Milestone as MilestoneRow } from '../db/generated/prisma/client';
+import { InvalidRequestError, NotFoundError } from './errors';
+
+// Every function takes the signed-in user's ID and puts it in every query.
+
+const inOrder = [{ position: 'asc' }, { id: 'asc' }] as const;
+
+const toDate = (date: string) => new Date(`${date}T00:00:00Z`);
+const toLocalDate = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
+// Leaves out fields the caller didn't send.
+const optionalDate = (date: string | null | undefined) =>
+  date === undefined ? undefined : date === null ? null : toDate(date);
+
+const isColor = (color: string): color is GoalColor =>
+  (goalColors as readonly string[]).includes(color);
+
+const blockCounts = { _count: { select: { timeBlocks: true, blockSeries: true } } } as const;
+
+type CountedMilestone = MilestoneRow & {
+  _count?: { timeBlocks: number; blockSeries: number };
+};
+
+function toMilestone(row: CountedMilestone): Milestone {
+  return {
+    id: row.id,
+    title: row.title,
+    dueDate: toLocalDate(row.dueDate),
+    completedAt: row.completedAt?.toISOString() ?? null,
+    scheduled: (row._count?.timeBlocks ?? 0) + (row._count?.blockSeries ?? 0) > 0,
+  };
+}
+
+function toGoal(row: GoalRow & { milestones: CountedMilestone[] }): Goal {
+  return {
+    id: row.id,
+    title: row.title,
+    why: row.why,
+    status: row.status,
+    color: isColor(row.color) ? row.color : 'indigo',
+    targetDate: toLocalDate(row.targetDate),
+    milestones: row.milestones.map(toMilestone),
+  };
+}
+
+async function nextGoalPosition(userId: string) {
+  const { _max } = await db().goal.aggregate({ where: { userId }, _max: { position: true } });
+  return (_max.position ?? -1) + 1;
+}
+
+export async function listGoals(userId: string): Promise<Goal[]> {
+  const rows = await db().goal.findMany({
+    where: { userId },
+    orderBy: [...inOrder],
+    include: {
+      milestones: { where: { userId }, orderBy: [...inOrder], include: blockCounts },
+    },
+  });
+  return rows.map(toGoal);
+}
+
+export async function createGoal(
+  userId: string,
+  input: z.output<typeof createGoalSchema>,
+): Promise<Goal> {
+  const row = await db().goal.create({
+    data: {
+      ...input,
+      userId,
+      targetDate: optionalDate(input.targetDate),
+      position: await nextGoalPosition(userId),
+    },
+    include: { milestones: true },
+  });
+  return toGoal(row);
+}
+
+export async function updateGoal(userId: string, goalId: string, input: UpdateGoal) {
+  const goal = await db().goal.findFirst({ where: { id: goalId, userId } });
+  if (!goal) throw new NotFoundError();
+  // A goal joins the end of the list it moves to.
+  const moved = input.status !== undefined && input.status !== goal.status;
+  await db().goal.updateMany({
+    where: { id: goalId, userId },
+    data: {
+      ...input,
+      targetDate: optionalDate(input.targetDate),
+      position: moved ? await nextGoalPosition(userId) : undefined,
+    },
+  });
+}
+
+export async function deleteGoal(userId: string, goalId: string) {
+  const { count } = await db().goal.deleteMany({ where: { id: goalId, userId } });
+  if (count === 0) throw new NotFoundError();
+}
+
+const staleOrder = 'The list has changed. Reload and try again.';
+
+export async function reorderGoals(userId: string, status: GoalStatus, ids: string[]) {
+  const current = await db().goal.findMany({ where: { userId, status }, select: { id: true } });
+  if (
+    !isReordering(
+      current.map((goal) => goal.id),
+      ids,
+    )
+  ) {
+    throw new InvalidRequestError(staleOrder);
+  }
+  await db().$transaction(
+    ids.map((id, position) => db().goal.updateMany({ where: { id, userId }, data: { position } })),
+  );
+}
+
+async function requireGoal(userId: string, goalId: string) {
+  const goal = await db().goal.findFirst({ where: { id: goalId, userId }, select: { id: true } });
+  if (!goal) throw new NotFoundError();
+}
+
+export async function createMilestone(
+  userId: string,
+  goalId: string,
+  input: z.output<typeof createMilestoneSchema>,
+): Promise<Milestone> {
+  await requireGoal(userId, goalId);
+  const { _max } = await db().milestone.aggregate({
+    where: { userId, goalId },
+    _max: { position: true },
+  });
+  const row = await db().milestone.create({
+    data: {
+      userId,
+      goalId,
+      title: input.title,
+      dueDate: optionalDate(input.dueDate),
+      position: (_max.position ?? -1) + 1,
+    },
+  });
+  return toMilestone(row);
+}
+
+export async function updateMilestone(
+  userId: string,
+  milestoneId: string,
+  { completed, dueDate, title }: UpdateMilestone,
+) {
+  const milestone = await db().milestone.findFirst({ where: { id: milestoneId, userId } });
+  if (!milestone) throw new NotFoundError();
+  await db().milestone.updateMany({
+    where: { id: milestoneId, userId },
+    data: {
+      title,
+      dueDate: optionalDate(dueDate),
+      // Completing twice keeps the first completion time.
+      completedAt:
+        completed === undefined
+          ? undefined
+          : completed
+            ? (milestone.completedAt ?? new Date())
+            : null,
+    },
+  });
+}
+
+export async function deleteMilestone(userId: string, milestoneId: string) {
+  const { count } = await db().milestone.deleteMany({ where: { id: milestoneId, userId } });
+  if (count === 0) throw new NotFoundError();
+}
+
+export async function reorderMilestones(userId: string, goalId: string, ids: string[]) {
+  await requireGoal(userId, goalId);
+  const current = await db().milestone.findMany({
+    where: { userId, goalId },
+    select: { id: true },
+  });
+  if (
+    !isReordering(
+      current.map((milestone) => milestone.id),
+      ids,
+    )
+  ) {
+    throw new InvalidRequestError(staleOrder);
+  }
+  await db().$transaction(
+    ids.map((id, position) =>
+      db().milestone.updateMany({ where: { id, userId, goalId }, data: { position } }),
+    ),
+  );
+}

@@ -36,3 +36,6 @@ blob-report/
 .DS_Store
 Thumbs.db
 *.log
+
+# generated code
+src/server/db/generated/

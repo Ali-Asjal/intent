@@ -6,19 +6,38 @@ A web-first focus hub: time blocking, goals with milestones, and private webcam 
 
 ## Local setup
 
-Needs Node.js 26 (24 or newer works) and npm.
+Needs Node.js 26 (24 or newer works) and npm. Docker isn't needed: the local database is
+[`prisma dev`](https://www.prisma.io/docs/postgres/database/local-development).
 
 ```sh
 npm ci
+npm run db:start   # prints the database URL
+```
+
+Copy `.env.example` to `.env` and fill it in, then:
+
+```sh
+npm run db:deploy
 npm run dev
 ```
 
+Keep `DATABASE_POOL_MAX=1` with `prisma dev`. It returns the wrong rows to parallel connections.
+
+To create a migration (`npm run db:migrate`), also set `SHADOW_DATABASE_URL` as `.env.example`
+describes.
+
+Guest sign-in works with no further setup. For GitHub sign-in, create an OAuth app with the
+callback URL `http://localhost:3000/api/auth/callback/github` and put its ID and secret in `.env`.
+
 ## Checks
 
-| Command                | What it does                                      |
-| ---------------------- | ------------------------------------------------- |
-| `npm run format:check` | Formatting                                        |
-| `npm run lint`         | Lint rules, including the architecture boundaries |
-| `npm run typecheck`    | Strict TypeScript                                 |
-| `npm test`             | Unit tests                                        |
-| `npm run test:e2e`     | Browser tests, using an installed Google Chrome   |
+| Command                    | What it does                                      |
+| -------------------------- | ------------------------------------------------- |
+| `npm run format:check`     | Formatting                                        |
+| `npm run lint`             | Lint rules, including the architecture boundaries |
+| `npm run typecheck`        | Strict TypeScript                                 |
+| `npm test`                 | Unit tests                                        |
+| `npm run test:integration` | API and user isolation tests, against Postgres    |
+| `npm run test:e2e`         | Browser tests, using an installed Google Chrome   |
+
+The last two need a running, migrated database.

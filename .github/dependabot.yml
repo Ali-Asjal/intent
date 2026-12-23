@@ -16,6 +16,8 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@prisma/client'
         update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/adapter-pg'
+        update-types: ['version-update:semver-major']
       # The lint tooling requires TypeScript below 6.1.
       - dependency-name: typescript
         update-types: ['version-update:semver-major', 'version-update:semver-minor']

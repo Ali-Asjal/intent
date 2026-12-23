@@ -35,7 +35,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('the week view has no accessibility violations', async ({ page }) => {
       await openCalendar(page);
       await page.getByRole('button', { name: 'Week', exact: true }).click();
-      await expect(page.getByRole('listitem')).toHaveCount(7);
+      await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(7);
 
       expect(await accessibilityViolations(page)).toEqual([]);
     });
@@ -46,9 +46,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Sidebar' }).click();
       // Wait for the panel to finish opening before its colours are measured.
       await expect
-        .poll(() =>
-          page.getByRole('complementary').evaluate((el) => el.scrollHeight - el.clientHeight),
-        )
+        .poll(() => page.getByRole('complementary').evaluate((el) => el.getAnimations().length))
         .toBe(0);
 
       expect(await accessibilityViolations(page)).toEqual([]);
@@ -141,6 +139,13 @@ test('the sidebar can be hidden, and stays hidden across views and reloads', asy
   await expect(toggle).toBeFocused();
 });
 
+test('the account controls sit at the bottom of the sidebar', async ({ page }) => {
+  await openCalendar(page);
+  const signOut = await boxOf(page.getByRole('button', { name: 'Sign out' }));
+
+  expect((page.viewportSize()?.height ?? 0) - (signOut.y + signOut.height)).toBeLessThanOrEqual(16);
+});
+
 test('the dock floats over a canvas that reaches the bottom of the window', async ({ page }) => {
   for (const path of ['/today', '/goals', '/sessions']) {
     await page.goto(path);
@@ -166,14 +171,14 @@ test('the date and view controls move through the schedule', async ({ page }) =>
 
   await page.getByRole('button', { name: 'Week', exact: true }).click();
   await expect(heading).toContainText('This week');
-  await expect(page.getByRole('listitem')).toHaveCount(7);
-  await expect(page.getByRole('listitem').first()).toContainText('Mon 28 Dec');
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(7);
+  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 28 Dec');
 
   await page.getByRole('button', { name: 'Next week' }).click();
-  await expect(page.getByRole('listitem').first()).toContainText('Mon 4 Jan');
+  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 4 Jan');
 
   await page.getByRole('button', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('listitem').first()).toContainText('Mon 28 Dec');
+  await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Mon 28 Dec');
 });
 
 for (const width of [320, 390]) {
