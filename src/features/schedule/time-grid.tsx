@@ -441,7 +441,7 @@ function BlockCard({
         {/* The space keeps the title and time apart in the text that the label is checked against. */}{' '}
         {style && <span className="block max-w-full truncate">{time}</span>}
       </button>
-      {block.kind === 'TASK' && (
+      {block.kind === 'TASK' && block.milestoneId && (
         // Beside the block, not inside it: a button cannot hold another.
         <button
           type="button"

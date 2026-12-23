@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { Block, createBlockSchema, UpdateBlock, UpdateSeries } from '@/contracts/blocks';
-import { byStartTime, weekdaysFor } from '@/domain/schedule/blocks';
+import { blockColors, byStartTime, weekdaysFor } from '@/domain/schedule/blocks';
 import { addDays } from '@/domain/schedule/calendar';
 import { dayMinutes } from '@/domain/schedule/layout';
 import { expandSchedule, occursOn, splitSeries } from '@/domain/schedule/recurrence';
@@ -15,7 +15,12 @@ import { colorOf, resolveLinks } from './links';
 
 // Every function takes the signed-in user's ID and puts it in every query.
 
-const withColor = { goal: { select: { color: true } } } as const;
+const withLinks = {
+  goal: { select: { color: true } },
+  milestone: { select: { title: true, completedAt: true } },
+} as const;
+
+const isBlockColor = (color: string | null) => blockColors.find((known) => known === color) ?? null;
 
 const ruleOf = (row: SeriesRow) => ({
   weekdays: row.weekdays,
@@ -28,6 +33,7 @@ const contentOf = (row: SeriesRow | BlockRow) => ({
   title: row.title,
   notes: row.notes,
   kind: row.kind,
+  color: row.color,
   startMinute: row.startMinute,
   durationMin: row.durationMin,
   goalId: row.goalId,
@@ -40,7 +46,7 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
     db().timeBlock.findMany({
       // A changed day matters if it is in the range now, or was before it moved.
       where: { userId, OR: [{ localDate: inRange }, { occurrenceDate: inRange }] },
-      include: withColor,
+      include: withLinks,
     }),
     db().blockSeries.findMany({
       where: {
@@ -48,7 +54,7 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
         startsOn: { lte: toDate(to) },
         OR: [{ endsOn: null }, { endsOn: { gte: toDate(from) } }],
       },
-      include: withColor,
+      include: withLinks,
     }),
   ]);
 
@@ -71,12 +77,12 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
       return {
         ...contentOf(row),
         id: row.id,
-        completed:
-          occurrence.source === 'stored' &&
-          row.kind === 'TASK' &&
-          occurrence.block.row.completedAt !== null,
+        // A task is its milestone, so it takes that title and is done when the milestone is.
+        title: row.kind === 'TASK' ? (row.milestone?.title ?? row.title) : row.title,
+        completed: row.kind === 'TASK' && row.milestone?.completedAt != null,
         date: occurrence.date,
-        color: colorOf(row.goal),
+        color: isBlockColor(row.color),
+        goalColor: colorOf(row.goal),
         ...(occurrence.source === 'stored'
           ? {
               seriesId: occurrence.block.seriesId,
@@ -97,6 +103,10 @@ export async function createBlock(userId: string, input: z.output<typeof createB
     { goalId: goalId ?? undefined, milestoneId: milestoneId ?? undefined },
   );
   const data = { ...fields, ...links, userId };
+  // A new task becomes a new milestone on its goal.
+  if (data.kind === 'TASK' && data.milestoneId === null) {
+    data.milestoneId = await addMilestone(userId, data.goalId, data.title);
+  }
 
   if (repeat === 'none') {
     await db().timeBlock.create({ data: { ...data, isImportant, localDate: toDate(date) } });
@@ -105,6 +115,63 @@ export async function createBlock(userId: string, input: z.output<typeof createB
       data: { ...data, startsOn: toDate(date), weekdays: weekdaysFor(repeat, date) },
     });
   }
+}
+
+async function addMilestone(userId: string, goalId: string | null, title: string) {
+  if (goalId === null) throw new InvalidRequestError('Choose a goal for this task.');
+  const { _max } = await db().milestone.aggregate({
+    where: { userId, goalId },
+    _max: { position: true },
+  });
+  const { id } = await db().milestone.create({
+    data: { userId, goalId, title, position: (_max.position ?? -1) + 1 },
+    select: { id: true },
+  });
+  return id;
+}
+
+/** Keeps a task's milestone in step with an edit to the task. */
+async function syncMilestone(
+  userId: string,
+  current: ReturnType<typeof contentOf>,
+  next: ReturnType<typeof contentOf>,
+  changes: UpdateBlock,
+) {
+  if (next.kind !== 'TASK') return next.milestoneId;
+  const { milestoneId: id, goalId } = current;
+
+  // Moving a task to another goal takes its milestone along, rather than leaving a copy behind.
+  const target = next.goalId;
+  const moved = goalId !== null && target !== null && target !== goalId;
+  if (current.kind === 'TASK' && id !== null && moved && !changes.milestoneId) {
+    await db().milestone.updateMany({ where: { id, userId }, data: { goalId: target } });
+    await db().timeBlock.updateMany({
+      where: { userId, milestoneId: id },
+      data: { goalId: target },
+    });
+    await db().blockSeries.updateMany({
+      where: { userId, milestoneId: id },
+      data: { goalId: target },
+    });
+    return id;
+  }
+
+  if (next.milestoneId === null) {
+    // A task whose milestone was deleted stays as it is until it is given a goal again.
+    const asked =
+      changes.kind !== undefined ||
+      changes.goalId !== undefined ||
+      changes.milestoneId !== undefined;
+    return asked ? addMilestone(userId, next.goalId, next.title) : null;
+  }
+
+  if (changes.title !== undefined && next.milestoneId === id) {
+    await db().milestone.updateMany({
+      where: { id: next.milestoneId, userId },
+      data: { title: changes.title },
+    });
+  }
+  return next.milestoneId;
 }
 
 /** Applies `changes` to what is stored, then checks the result is still a sensible block. */
@@ -117,6 +184,7 @@ async function merge(
     title: changes.title ?? current.title,
     notes: changes.notes === undefined ? current.notes : changes.notes,
     kind: changes.kind ?? current.kind,
+    color: changes.color === undefined ? current.color : changes.color,
     startMinute: changes.startMinute === undefined ? current.startMinute : changes.startMinute,
     durationMin: changes.durationMin === undefined ? current.durationMin : changes.durationMin,
     ...(await resolveLinks(userId, current, { goalId, milestoneId })),
@@ -125,12 +193,13 @@ async function merge(
   if (timesChanged && (next.startMinute ?? 0) + (next.durationMin ?? 0) > dayMinutes) {
     throw new InvalidRequestError('A block must end by midnight.');
   }
+  next.milestoneId = await syncMilestone(userId, current, next, {
+    ...changes,
+    goalId,
+    milestoneId,
+  });
   return next;
 }
-
-/** Ticking twice keeps the first time. `undefined` leaves it as it is. */
-const completion = (completed: boolean | undefined, current: Date | null = null) =>
-  completed === undefined ? undefined : completed ? (current ?? new Date()) : null;
 
 async function requireBlock(userId: string, id: string) {
   const block = await db().timeBlock.findFirst({ where: { id, userId, isSkipped: false } });
@@ -146,7 +215,6 @@ export async function updateBlock(userId: string, id: string, changes: UpdateBlo
       ...(await merge(userId, contentOf(block), changes)),
       localDate: changes.date && toDate(changes.date),
       isImportant: changes.isImportant,
-      completedAt: completion(changes.completed, block.completedAt),
     },
   });
 }
@@ -189,7 +257,6 @@ export async function updateOccurrence(
       occurrenceDate: toDate(date),
       localDate: toDate(changes.date ?? date),
       isImportant: changes.isImportant,
-      completedAt: completion(changes.completed),
     },
   });
 }
@@ -225,11 +292,9 @@ export async function updateSeries(
     select: { id: true, occurrenceDate: true },
   });
   const nextId = crypto.randomUUID();
-  // A day already moved on its own, ticked off or marked as important, has to stay a record of its own.
+  // A day already moved on its own, or marked as important, has to stay a record of its own.
   const keep =
-    stored && (stored.isImportant || stored.completedAt || toLocalDate(stored.localDate) !== from)
-      ? stored
-      : null;
+    stored && (stored.isImportant || toLocalDate(stored.localDate) !== from) ? stored : null;
 
   await db().$transaction([
     db().blockSeries.create({

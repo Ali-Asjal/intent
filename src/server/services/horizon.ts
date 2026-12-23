@@ -1,4 +1,5 @@
 import type { Horizon, HorizonItem } from '@/contracts/horizon';
+import { blockColors } from '@/domain/schedule/blocks';
 import { groupHorizon } from '@/domain/schedule/horizon';
 import { db } from '../db/client';
 import { toDate, toLocalDate } from './dates';
@@ -11,8 +12,15 @@ export async function getHorizon(userId: string, today: string): Promise<Horizon
 
   const [blocks, milestones, goals] = await Promise.all([
     db().timeBlock.findMany({
-      where: { userId, isImportant: true, isSkipped: false, completedAt: null, localDate: after },
-      include: { goal: goalFields },
+      where: {
+        userId,
+        isImportant: true,
+        isSkipped: false,
+        localDate: after,
+        // A finished task is no longer coming up.
+        NOT: { kind: 'TASK', milestone: { completedAt: { not: null } } },
+      },
+      include: { goal: goalFields, milestone: { select: { title: true } } },
     }),
     db().milestone.findMany({
       where: { userId, completedAt: null, dueDate: after, goal: { status: 'ACTIVE' } },
@@ -25,11 +33,11 @@ export async function getHorizon(userId: string, today: string): Promise<Horizon
     ...blocks.map((block) => ({
       id: block.id,
       type: 'block' as const,
-      title: block.title,
+      title: block.kind === 'TASK' ? (block.milestone?.title ?? block.title) : block.title,
       date: toLocalDate(block.localDate),
       startMinute: block.startMinute,
       goalTitle: block.goal?.title ?? null,
-      color: colorOf(block.goal),
+      color: blockColors.find((color) => color === block.color) ?? colorOf(block.goal),
     })),
     ...milestones.flatMap((milestone) =>
       milestone.dueDate

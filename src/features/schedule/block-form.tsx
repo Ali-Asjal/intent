@@ -10,14 +10,16 @@ import {
   formatMinute,
   parseTime,
   repeats,
+  type BlockColor,
   type BlockKind,
   type Repeat,
 } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
 import { dayMinutes } from '@/domain/schedule/layout';
-import { useGoals } from '../goals/api';
 import { kindLabels, untitled } from './block-style';
+import { ColorPicker } from './color-picker';
+import { GoalFields } from './goal-fields';
 import { weekdayName } from './format';
 
 export type BlockValues = {
@@ -28,6 +30,7 @@ export type BlockValues = {
   durationMin: number | null;
   repeat: Repeat;
   kind: BlockKind;
+  color: BlockColor | null;
   goalId: string | null;
   milestoneId: string | null;
   isImportant: boolean;
@@ -45,6 +48,7 @@ export const emptyValues = (
   durationMin,
   repeat: 'none',
   kind: 'EVENT',
+  color: null,
   goalId: null,
   milestoneId: null,
   isImportant: false,
@@ -55,6 +59,7 @@ export const valuesOf = (block: Block): BlockValues => ({
   ...emptyValues(block.date, block.startMinute, block.durationMin),
   title: block.title,
   kind: block.kind,
+  color: block.color,
   goalId: block.goalId,
   milestoneId: block.milestoneId,
   isImportant: block.isImportant,
@@ -80,6 +85,7 @@ export function changesTo(block: Block, values: BlockValues): UpdateBlock {
     changes.durationMin = values.durationMin;
   }
   if (values.kind !== before.kind) changes.kind = values.kind;
+  if (values.color !== before.color) changes.color = values.color;
   if (values.goalId !== before.goalId) changes.goalId = values.goalId;
   if (values.milestoneId !== before.milestoneId) changes.milestoneId = values.milestoneId;
   if (values.isImportant !== before.isImportant) changes.isImportant = values.isImportant;
@@ -119,7 +125,6 @@ export function BlockForm({
   children,
 }: BlockFormProps) {
   const id = useId();
-  const goals = useGoals().data ?? [];
   const [values, setValues] = useState(initial);
   const set = (changes: Partial<BlockValues>) => {
     setValues((current) => ({ ...current, ...changes }));
@@ -136,10 +141,6 @@ export function BlockForm({
     weekdays: 'Every weekday (Monday to Friday)',
     weekly: values.date ? `Weekly on ${weekdayName.format(values.date)}` : 'Weekly',
   };
-
-  const milestones = goals
-    .filter((goal) => values.goalId === null || goal.id === values.goalId)
-    .flatMap((goal) => goal.milestones.map((milestone) => ({ ...milestone, goalId: goal.id })));
 
   function submit(event: SyntheticEvent) {
     event.preventDefault();
@@ -161,6 +162,9 @@ export function BlockForm({
         <Input
           id={`${id}-title`}
           placeholder="Add title"
+          required={values.kind === 'TASK'}
+          // Adding an existing milestone keeps its title.
+          readOnly={repeatable && values.kind === 'TASK' && values.milestoneId !== null}
           maxLength={120}
           value={values.title}
           onChange={(event) => {
@@ -250,45 +254,6 @@ export function BlockForm({
           </select>
         </div>
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Label htmlFor={`${id}-goal`}>Goal</Label>
-          <select
-            id={`${id}-goal`}
-            className={`h-9 ${fieldClasses}`}
-            value={values.goalId ?? ''}
-            onChange={(event) => {
-              set({ goalId: event.target.value || null, milestoneId: null });
-            }}
-          >
-            <option value="">None</option>
-            {goals.map((goal) => (
-              <option key={goal.id} value={goal.id}>
-                {goal.title}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <Label htmlFor={`${id}-milestone`}>Milestone</Label>
-          <select
-            id={`${id}-milestone`}
-            className={`h-9 ${fieldClasses}`}
-            value={values.milestoneId ?? ''}
-            onChange={(event) => {
-              const found = milestones.find((milestone) => milestone.id === event.target.value);
-              set({ milestoneId: found?.id ?? null, goalId: found?.goalId ?? values.goalId });
-            }}
-          >
-            <option value="">None</option>
-            {milestones.map((milestone) => (
-              <option key={milestone.id} value={milestone.id}>
-                {milestone.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-kind`}>Type</Label>
         <select
@@ -306,6 +271,13 @@ export function BlockForm({
           ))}
         </select>
       </div>
+      <GoalFields values={values} onChange={set} />
+      <ColorPicker
+        value={values.color}
+        onChange={(color) => {
+          set({ color });
+        }}
+      />
       {values.repeat === 'none' && (
         <label className="flex items-center gap-2 text-sm">
           <input

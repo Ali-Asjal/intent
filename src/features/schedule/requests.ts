@@ -27,6 +27,13 @@ export function editRequest(block: Block, changes: UpdateBlock, scope: Scope): B
   };
 }
 
+/** A task is done when its milestone is. */
+export const toggleRequest = (block: Block): BlockRequest => ({
+  method: 'PATCH',
+  path: `/milestones/${String(block.milestoneId)}`,
+  body: { completed: !block.completed },
+});
+
 export function removeRequest(block: Block, scope: Scope): BlockRequest {
   if (scope === 'day' || !block.seriesId) return { method: 'DELETE', path: pathOf(block) };
   const from = scope === 'future' ? `?from=${String(block.occurrenceDate)}` : '';

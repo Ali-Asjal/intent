@@ -11,6 +11,7 @@ import { DELETE as removeSeries, PATCH as patchSeries } from '@/app/api/v1/serie
 import { blockListSchema, type Block, type CreateBlock } from '@/contracts/blocks';
 import { goalListSchema } from '@/contracts/goals';
 import { horizonSchema } from '@/contracts/horizon';
+import { PATCH as patchMilestone } from '@/app/api/v1/milestones/[milestoneId]/route';
 import { db } from '@/server/db/client';
 import { call, createGuest, deleteUsers, origin } from './helpers';
 
@@ -197,17 +198,75 @@ describe('a day and all that follow', () => {
 });
 
 describe('tasks', () => {
-  it('are ticked off one day at a time, and stay ticked', async () => {
+  async function goalsOf({ cookie }: Guest) {
+    return goalListSchema.parse(await (await call(getGoals, { cookie })).json()).goals;
+  }
+
+  async function guestWithTask() {
     const guest = await newGuest();
-    await add(guest, { ...weekly, kind: 'TASK' });
-    const [, second] = await blocksOf(guest);
-    if (!second) throw new Error('Expected a second week');
+    const [goal, second] = await goalsOf(guest);
+    if (!goal || !second) throw new Error('The sample data has changed');
+    await add(guest, { ...weekly, repeat: 'none', kind: 'TASK', title: 'Write', goalId: goal.id });
+    const [task] = await blocksOf(guest);
+    if (!task) throw new Error('Expected a task');
+    return { guest, goal, second, task };
+  }
 
-    expect((await editDay(guest, second, { completed: true })).status).toBe(204);
-    await editFrom(guest, second, { startMinute: 600, durationMin: 60 });
+  const patch = ({ cookie }: Guest, { id }: Block, body: unknown) =>
+    call(patchBlock, { cookie, method: 'PATCH', body, params: { blockId: id } });
 
-    const done = (await blocksOf(guest)).filter((block) => block.completed);
-    expect(done.map((block) => block.date)).toEqual(['2026-12-29']);
+  it('adds a new task to its goal as a milestone', async () => {
+    const { guest, goal, task } = await guestWithTask();
+
+    const added = (await goalsOf(guest))[0]?.milestones.at(-1);
+
+    expect(added).toMatchObject({ id: task.milestoneId, title: 'Write', scheduled: true });
+    expect(task.goalId).toBe(goal.id);
+  });
+
+  it('shares its title and completion with the milestone', async () => {
+    const { guest, task } = await guestWithTask();
+    await patch(guest, task, { title: 'Write the README' });
+    await call(patchMilestone, {
+      cookie: guest.cookie,
+      method: 'PATCH',
+      body: { completed: true },
+      params: { milestoneId: task.milestoneId ?? '' },
+    });
+
+    const [after] = await blocksOf(guest);
+
+    expect(after).toMatchObject({ title: 'Write the README', completed: true });
+    expect((await goalsOf(guest))[0]?.milestones.at(-1)?.title).toBe('Write the README');
+  });
+
+  it('takes its milestone along to another goal', async () => {
+    const { guest, goal, second, task } = await guestWithTask();
+
+    await patch(guest, task, { goalId: second.id, milestoneId: null });
+
+    const goals = await goalsOf(guest);
+    const ids = (id: string) =>
+      goals.find((one) => one.id === id)?.milestones.map((milestone) => milestone.id);
+    expect(ids(second.id)).toContain(task.milestoneId);
+    expect(ids(goal.id)).not.toContain(task.milestoneId);
+  });
+
+  it('needs a goal of the signed-in user', async () => {
+    const { guest, goal } = await guestWithTask();
+
+    const without = await add(guest, { ...weekly, kind: 'TASK' });
+    const theirs = await add(other, { ...weekly, kind: 'TASK', goalId: goal.id });
+
+    expect([without.status, theirs.status]).toEqual([400, 404]);
+  });
+
+  it('keeps a colour chosen by hand', async () => {
+    const { guest, task } = await guestWithTask();
+
+    await patch(guest, task, { color: 'orange' });
+
+    expect((await blocksOf(guest))[0]).toMatchObject({ color: 'orange', goalColor: 'indigo' });
   });
 });
 

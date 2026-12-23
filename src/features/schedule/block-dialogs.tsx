@@ -6,7 +6,13 @@ import { Dialog } from '@/components/ui/dialog';
 import type { Block, UpdateBlock } from '@/contracts/blocks';
 import { useBlockChange } from './api';
 import { BlockForm, changesTo, newBlock, valuesOf, type BlockValues } from './block-form';
-import { editRequest, removeRequest, type BlockRequest, type Scope } from './requests';
+import {
+  editRequest,
+  removeRequest,
+  toggleRequest,
+  type BlockRequest,
+  type Scope,
+} from './requests';
 
 // The forms are mounted each time a dialog opens, so they start from fresh values.
 
@@ -74,14 +80,14 @@ function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) 
 
   return (
     <div className="flex flex-col gap-3">
-      {block.kind === 'TASK' && (
+      {block.kind === 'TASK' && block.milestoneId && (
         <Button
           variant="outline"
           size="sm"
           className="self-start"
           disabled={change.isPending}
           onClick={() => {
-            run(editRequest(block, { completed: !block.completed }, 'day'));
+            run(toggleRequest(block));
           }}
         >
           {block.completed ? 'Mark not done' : 'Mark complete'}

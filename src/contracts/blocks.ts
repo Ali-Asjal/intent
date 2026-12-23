@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { goalColors } from '@/domain/goals/goal';
-import { blockKinds, repeats } from '@/domain/schedule/blocks';
+import { blockColors, blockKinds, repeats } from '@/domain/schedule/blocks';
 import { dayMinutes } from '@/domain/schedule/layout';
 
 const localDate = z.iso.date();
@@ -23,6 +23,8 @@ const fields = {
   title,
   notes,
   kind: z.enum(blockKinds),
+  /** `null` takes the colour of the goal, or of the type. */
+  color: z.enum(blockColors).nullable(),
   date: localDate,
   startMinute: startMinute.nullable(),
   durationMin: durationMin.nullable(),
@@ -49,6 +51,7 @@ export const createBlockSchema = z
     ...fields,
     notes: notes.default(null),
     kind: fields.kind.default('DEEP_WORK'),
+    color: fields.color.default(null),
     goalId: fields.goalId.default(null),
     milestoneId: fields.milestoneId.default(null),
     isImportant: z.boolean().default(false),
@@ -56,13 +59,17 @@ export const createBlockSchema = z
   })
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay)
+  // A task is a milestone, so it needs a goal to belong to.
+  .refine((block) => block.kind !== 'TASK' || block.goalId !== null || block.milestoneId !== null, {
+    error: 'Choose a goal for this task.',
+  })
   .refine((block) => block.repeat === 'none' || !block.isImportant, {
     error: 'Mark single days of a repeat as important, not the whole repeat.',
   });
 
 /** Changes to a one-off block, or to one day of a repeat. */
 export const updateBlockSchema = z
-  .strictObject({ ...fields, isImportant: z.boolean(), completed: z.boolean() })
+  .strictObject({ ...fields, isImportant: z.boolean() })
   .partial()
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay);
@@ -99,11 +106,12 @@ export const blockSchema = z.object({
   startMinute: startMinute.nullable(),
   durationMin: durationMin.nullable(),
   isImportant: z.boolean(),
-  /** A task that has been ticked off. */
+  /** A task whose milestone is done. */
   completed: z.boolean(),
   goalId: z.string().nullable(),
   milestoneId: z.string().nullable(),
-  color: z.enum(goalColors).nullable(),
+  color: z.enum(blockColors).nullable(),
+  goalColor: z.enum(goalColors).nullable(),
 });
 
 export const blockListSchema = z.object({ blocks: z.array(blockSchema) });

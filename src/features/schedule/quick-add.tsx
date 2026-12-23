@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useMemo, useRef, type SyntheticEvent } from 'react';
+import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { segmentedGroup, segmentedItem } from '@/components/layout/segmented';
@@ -10,8 +10,14 @@ import { blockKinds } from '@/domain/schedule/blocks';
 import { useBlockChange } from './api';
 import { newBlock, type BlockValues } from './block-form';
 import { kindLabels } from './block-style';
+import { ColorPicker } from './color-picker';
+import { GoalFields } from './goal-fields';
 import { dayFormat, timeRange } from './format';
 import type { GridElements } from './grid-elements';
+
+// The card and the gap beside it.
+const cardWidth = 344;
+const anchorWidth = 240;
 
 type QuickAddProps = {
   draft: BlockValues;
@@ -31,11 +37,22 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
   const anchor = useMemo(
     () => ({
       current: {
-        getBoundingClientRect: () => elements.rectOf({ date, startMinute, durationMin }),
+        getBoundingClientRect: () => {
+          const slot = elements.rectOf({ date, startMinute, durationMin });
+          // A day view column fills the window, leaving no room beside it. Anchoring to its left
+          // part keeps the card next to where the block starts.
+          return new DOMRect(slot.x, slot.y, Math.min(slot.width, anchorWidth), slot.height);
+        },
       },
     }),
     [elements, date, startMinute, durationMin],
   );
+  // Chosen once, when the card opens: beside the block, or below it where neither side has room.
+  const [side] = useState<'right' | 'left' | 'bottom'>(() => {
+    const slot = anchor.current.getBoundingClientRect();
+    if (slot.right + cardWidth < window.innerWidth) return 'right';
+    return slot.left > cardWidth ? 'left' : 'bottom';
+  });
 
   function submit(event: SyntheticEvent) {
     event.preventDefault();
@@ -59,10 +76,11 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
       <Popover.Anchor virtualRef={anchor} />
       <Popover.Portal>
         <Popover.Content
-          side="right"
+          side={side}
           align="start"
           sideOffset={8}
-          collisionPadding={12}
+          collisionPadding={16}
+          sticky="always"
           aria-label="Quick add"
           onInteractOutside={() => {
             clickedAway.current = true;
@@ -70,7 +88,7 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
           onCloseAutoFocus={(event) => {
             event.preventDefault();
           }}
-          className="z-50 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border bg-card p-3 shadow-2xl"
+          className="z-50 max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border bg-card p-3 shadow-2xl"
         >
           <form onSubmit={submit} className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -78,6 +96,8 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
                 aria-label="Title"
                 placeholder="Add title"
                 maxLength={120}
+                required={draft.kind === 'TASK'}
+                readOnly={draft.kind === 'TASK' && draft.milestoneId !== null}
                 value={draft.title}
                 onChange={(event) => {
                   onChange({ ...draft, title: event.target.value });
@@ -108,6 +128,20 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
             <p className="text-sm text-muted-foreground">
               {dayFormat.format(date)}, {timeRange(startMinute, durationMin)}
             </p>
+            {draft.kind === 'TASK' && (
+              <GoalFields
+                values={draft}
+                onChange={(changes) => {
+                  onChange({ ...draft, ...changes });
+                }}
+              />
+            )}
+            <ColorPicker
+              value={draft.color}
+              onChange={(color) => {
+                onChange({ ...draft, color });
+              }}
+            />
             {change.error && (
               <p role="alert" className="text-sm">
                 {change.error.message}

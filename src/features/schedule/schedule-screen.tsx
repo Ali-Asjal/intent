@@ -17,7 +17,7 @@ import { emptyValues, newBlock, type BlockValues } from './block-form';
 import { untitled } from './block-style';
 import { CalendarSidebar } from './calendar-sidebar';
 import { dayFormat, rangeFormat, timeRange } from './format';
-import { editRequest, type BlockRequest } from './requests';
+import { editRequest, toggleRequest, type BlockRequest } from './requests';
 import { GridElements } from './grid-elements';
 import { QuickAdd } from './quick-add';
 import { TimeGrid, type Preview, type Slot } from './time-grid';
@@ -101,6 +101,7 @@ export function ScheduleScreen() {
         body: newBlock({
           ...emptyValues(slot.date, slot.startMinute, slot.durationMin),
           title: milestone.title,
+          kind: 'TASK',
           goalId: milestone.goalId,
           milestoneId: milestone.id,
         }),
@@ -236,7 +237,7 @@ export function ScheduleScreen() {
               onOpen={setEditing}
               onCreate={startBlock}
               onToggle={(block) => {
-                save(editRequest(block, { completed: !block.completed }, 'day'));
+                save(toggleRequest(block));
               }}
               onAdjust={(block, slot) => {
                 setPlaced({ block, slot });

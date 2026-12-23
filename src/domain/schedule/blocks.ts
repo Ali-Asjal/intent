@@ -3,6 +3,21 @@ import { addDays, type LocalDate } from './calendar';
 export const blockKinds = ['EVENT', 'TASK', 'DEEP_WORK'] as const;
 export type BlockKind = (typeof blockKinds)[number];
 
+/** Colours a block can be given by hand. They include every goal colour. */
+export const blockColors = [
+  'rose',
+  'red',
+  'orange',
+  'amber',
+  'green',
+  'teal',
+  'sky',
+  'indigo',
+  'violet',
+  'slate',
+] as const;
+export type BlockColor = (typeof blockColors)[number];
+
 export const repeats = ['none', 'daily', 'weekdays', 'weekly'] as const;
 export type Repeat = (typeof repeats)[number];
 

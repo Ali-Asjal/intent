@@ -8,7 +8,7 @@ import type { HorizonItem } from '@/contracts/horizon';
 import { formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { useGoals } from '../goals/api';
-import { goalColorClasses } from '../goals/colors';
+import { colorFills } from './block-style';
 import { AddToCalendar } from './add-to-calendar';
 import { useHorizon } from './api';
 import { dayFormat } from './format';
@@ -76,7 +76,7 @@ export function CalendarSidebar({
                         aria-hidden
                         className={cn(
                           'w-1 shrink-0 rounded-full',
-                          item.color ? goalColorClasses[item.color] : 'bg-primary',
+                          item.color ? colorFills[item.color][0] : 'bg-primary',
                         )}
                       />
                       <span className="min-w-0">

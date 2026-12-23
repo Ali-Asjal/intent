@@ -137,6 +137,7 @@ model TimeBlock {
   title          String
   notes          String?
   kind           BlockKind    @default(DEEP_WORK)
+  color          String? // chosen by hand, otherwise the goal or type decides
   localDate      DateTime     @db.Date
   startMinute    Int? // empty means all day
   durationMin    Int?
@@ -148,7 +149,6 @@ model TimeBlock {
   // replaces, which stays the same when the block moves.
   seriesId       String?
   occurrenceDate DateTime?    @db.Date
-  completedAt    DateTime? // tasks only
   isSkipped      Boolean      @default(false)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   goal           Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)
@@ -167,6 +167,7 @@ model BlockSeries {
   title       String
   notes       String?
   kind        BlockKind   @default(DEEP_WORK)
+  color       String? // chosen by hand, otherwise the goal or type decides
   weekdays    Int[] // 1 = Monday, 7 = Sunday
   startMinute Int? // empty means all day
   durationMin Int?

@@ -67,19 +67,26 @@ test('events and tasks can be added straight from the grid, and tasks ticked off
   await page.keyboard.press('Enter');
   await expect(blockNamed(page, 'Standup')).toHaveAccessibleName(/Event/);
 
-  // A click gives an hour, and the title can be left out.
+  // A click gives an hour. A task is a new milestone on the chosen goal.
   const spot = await pointAt(day, 13.1);
   await page.mouse.click(spot.x, spot.y);
   await quickAdd.getByRole('button', { name: 'Task' }).click();
+  await quickAdd.getByLabel('Title').fill('Write the docs');
+  await quickAdd.getByLabel('Goal').selectOption('Ship a portfolio project');
+  await quickAdd.getByRole('radio', { name: 'Orange' }).check();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await quickAdd.getByRole('button', { name: 'Save' }).click();
   await expect(quickAdd).toHaveCount(0);
+  await expect(blockNamed(page, 'Write the docs')).toHaveClass(/bg-orange-400/);
 
-  const done = page.getByRole('button', { name: /^Done: \(No title\)/ });
+  const done = page.getByRole('button', { name: /^Done: Write the docs/ });
   await done.click();
   await expect(done).toHaveAttribute('aria-pressed', 'true');
-  await page.reload();
-  await expect(done).toHaveAttribute('aria-pressed', 'true');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.getByRole('link', { name: 'Goals' }).click();
+  await expect(page.getByRole('checkbox', { name: /Write the docs/ })).toBeChecked();
+  await page.getByRole('link', { name: 'Calendar' }).click();
 
   // Escape leaves nothing behind.
   await page.getByRole('button', { name: 'Add an all-day block on Tue 22 Dec' }).click();
@@ -87,6 +94,45 @@ test('events and tasks can be added straight from the grid, and tasks ticked off
   await page.keyboard.press('Escape');
   await expect(quickAdd).toHaveCount(0);
   await expect(page.getByTestId('preview')).toHaveCount(0);
+});
+
+test('the quick add card stays on screen in both views', async ({ page }) => {
+  const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
+  for (const [width, height] of [
+    [1280, 720],
+    [800, 600],
+    [390, 700],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const view of ['Day', 'Week']) {
+      await page.getByRole('button', { name: view, exact: true }).click();
+      const day = column(page, 'Tue 22 Dec');
+      // A click near the top of what is showing, and one near the bottom.
+      // The header wraps on narrow windows, so measure where the hours begin.
+      const allDay = await page.getByRole('group', { name: 'All day, Tue 22 Dec' }).boundingBox();
+      if (!allDay) throw new Error('No all-day row');
+      for (const y of [allDay.y + allDay.height + 20, height - 130]) {
+        const box = await day.boundingBox();
+        if (!box) throw new Error('The day is not on screen');
+        await page.mouse.click(box.x + box.width / 2, y);
+        await quickAdd.getByRole('button', { name: 'Task' }).click();
+        await expect
+          .poll(async () => {
+            const card = await quickAdd.boundingBox();
+            if (!card) return 'missing';
+            const inside =
+              card.x >= 0 &&
+              card.y >= 0 &&
+              card.x + card.width <= width &&
+              card.y + card.height <= height;
+            return inside ? 'inside' : JSON.stringify(card);
+          })
+          .toBe('inside');
+        await page.keyboard.press('Escape');
+        await expect(quickAdd).toHaveCount(0);
+      }
+    }
+  }
 });
 
 test('a block can be dragged out, moved and resized', async ({ page }) => {

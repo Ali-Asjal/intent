@@ -31,6 +31,7 @@ export function AddToCalendar({
           setInitial({
             ...emptyValues(toLocalDate(now), start, defaultLength),
             title: milestone.title,
+            kind: 'TASK',
             goalId,
             milestoneId: milestone.id,
           });
