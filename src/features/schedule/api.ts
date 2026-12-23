@@ -2,11 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccount } from '@/components/layout/account';
-import { blockListSchema } from '@/contracts/blocks';
+import { blockListSchema, type Block } from '@/contracts/blocks';
 import { horizonSchema } from '@/contracts/horizon';
-import type { LocalDate } from '@/domain/schedule/calendar';
+import { toLocalDate, type LocalDate } from '@/domain/schedule/calendar';
+import { isAfterDone } from '@/domain/schedule/recurrence';
 import { refresh, send } from '../api-client';
 import type { BlockRequest } from './requests';
+
+// Decided here because only the browser knows which local day the task was finished on.
+const withoutDoneRepeats = (blocks: Block[]) =>
+  blocks.filter(
+    (block) => !isAfterDone(block, block.completedAt && toLocalDate(new Date(block.completedAt))),
+  );
 
 export function useBlocks(from: LocalDate | null, to: LocalDate | null) {
   const { id } = useAccount();
@@ -17,6 +24,7 @@ export function useBlocks(from: LocalDate | null, to: LocalDate | null) {
       const response = await send(`/blocks?from=${String(from)}&to=${String(to)}`);
       return blockListSchema.parse(await response.json()).blocks;
     },
+    select: withoutDoneRepeats,
   });
 }
 

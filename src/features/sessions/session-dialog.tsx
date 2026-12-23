@@ -12,7 +12,7 @@ import { activeMs, formatDuration } from '@/domain/sessions/time';
 import { useGoals } from '../goals/api';
 import { DeleteButton } from '../goals/controls';
 import { segmentsOf, useSessionEdit } from './api';
-import { startFormat } from './format';
+import { formatStart } from './format';
 import { StartButton } from './start-button';
 
 type SessionDialogProps = { session: Session | null; now: number; onClose: () => void };
@@ -52,7 +52,7 @@ function SessionForm({
   const [copied, setCopied] = useState(false);
   const live = isLive(session.status);
   const focused = formatDuration(activeMs(segmentsOf(session), now));
-  const started = startFormat.format(new Date(session.startedAt));
+  const started = formatStart(session);
 
   function save() {
     // Only what changed, so a session keeps its milestone unless its goal moves.
@@ -142,7 +142,11 @@ function SessionForm({
           <StartButton
             variant="outline"
             size="sm"
-            sessionOn={{ title: session.title, goalId: session.goalId }}
+            sessionOn={{
+              title: session.title,
+              goalId: session.goalId,
+              milestoneId: session.milestoneId,
+            }}
             onStarted={onClose}
           >
             Start again

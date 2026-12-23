@@ -30,6 +30,18 @@ export function occursOn(rule: SeriesRule, date: LocalDate): boolean {
 }
 
 /**
+ * Whether one day of a repeat can take the rest to another weekday with it. On several weekdays it
+ * can't: moving Monday to Tuesday would turn Monday to Friday into Tuesday to Saturday.
+ */
+export const canMoveDay = (weekdays: readonly number[]) => weekdays.length === 1;
+
+/** Whether a repeating task was finished before this day, so there is nothing left to do on it. */
+export const isAfterDone = (
+  task: { seriesId: string | null; date: LocalDate },
+  doneOn: LocalDate | null,
+) => task.seriesId !== null && doneOn !== null && task.date > doneOn;
+
+/**
  * Everything on the calendar from `from` to `to`, inclusive.
  *
  * `stored` must include each changed day whose old or new date is in the range: one moved out of

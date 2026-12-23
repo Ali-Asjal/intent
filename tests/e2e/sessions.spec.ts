@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { z } from 'zod';
+import { sessionListSchema } from '../../src/contracts/sessions';
 import { continueAsGuest } from './guest';
 
 // Each test starts sessions, and a guest can only run one at a time.
@@ -64,6 +66,68 @@ test('the session keeps running when minimised and after a reload', async ({ pag
   await page.reload();
   const view = focusView(page, 'Long read');
   await expect(view.getByLabel('Reflection note')).toHaveValue('Chapter two');
+});
+
+test('a forgotten session can be ended when the work stopped', async ({ page }) => {
+  await startUnscheduled(page, 'Left running');
+
+  // The server's record can't be aged from here, so its replies are.
+  const aged = Date.now() - 5 * 60 * 60_000;
+  await page.route(/\/api\/v1\/sessions(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const body = sessionListSchema.parse(await response.json());
+    for (const session of body.sessions) {
+      session.plannedMinutes = 60;
+      session.startedAt = new Date(aged).toISOString();
+      session.segments = [{ startedAt: session.startedAt, endedAt: null }];
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await page.reload();
+
+  const question = page.getByRole('dialog', { name: 'Still working?' });
+  await expect(question).toContainText('has been running for 5h, 4h past its plan');
+  await expect(question).toContainText('Keeps 1h of focus.');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Escape keeps going, and the question isn't put again at once.
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(focusView(page, 'Left running')).toBeVisible();
+
+  await page.reload();
+  let sent: unknown;
+  await page.route(/\/complete$/, async (route) => {
+    sent = route.request().postDataJSON();
+    await page.unroute(/\/api\/v1\/sessions(\?.*)?$/);
+    await route.continue({ postData: '{}' });
+  });
+  await question.getByRole('button', { name: 'Finish then' }).click();
+  await expect(question).toBeHidden();
+  const { endedAt } = z.object({ endedAt: z.string() }).parse(sent);
+  expect(Date.parse(endedAt)).toBe(aged + 60 * 60_000);
+});
+
+test('a finished repeating task leaves the days after it', async ({ page }) => {
+  await page.getByRole('complementary').getByRole('button', { name: 'New block' }).click();
+  const form = page.getByRole('dialog', { name: 'New block' });
+  await form.getByLabel('Type').selectOption('TASK');
+  await form.getByLabel('Title').fill('Read a chapter');
+  await form.getByRole('combobox', { name: 'Goal' }).selectOption({ label: 'Run a 10K' });
+  await form.getByLabel('Repeat').selectOption('daily');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toBeHidden();
+
+  const task = page.getByRole('main').getByRole('button', { name: /^Read a chapter,/ });
+  const next = page.getByRole('button', { name: 'Next day' });
+  await next.click();
+  await expect(task).toBeVisible();
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await page.getByRole('button', { name: /^Done: Read a chapter/ }).click();
+  await expect(task).toHaveAccessibleName(/, done/);
+
+  await next.click();
+  await expect(task).toHaveCount(0);
 });
 
 test('a discarded session is not kept', async ({ page }) => {

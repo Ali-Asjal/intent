@@ -2,14 +2,15 @@ import type { z } from 'zod';
 import type { Session, startSessionSchema, UpdateSession } from '@/contracts/sessions';
 import { toColor } from '@/domain/goals/goal';
 import {
+  endTime,
   isLive,
   startSession as newState,
   transition,
   type SessionAction,
   type SessionState,
 } from '@/domain/sessions/session';
-import { db } from '../db/client';
-import { Prisma } from '../db/generated/prisma/client';
+import { db, isDuplicate } from '../db/client';
+import type { Prisma } from '../db/generated/prisma/client';
 import { ensureOccurrenceBlock } from './blocks';
 import { ConflictError, InvalidRequestError, NotFoundError } from './errors';
 import { resolveLinks } from './links';
@@ -32,6 +33,7 @@ function toSession(row: Row): Session {
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt?.toISOString() ?? null,
     plannedMinutes: row.plannedMinutes,
+    timeZone: row.timeZone,
     reflection: row.reflection,
     timeBlockId: row.timeBlockId,
     goalId: row.goalId,
@@ -101,6 +103,7 @@ async function describe(userId: string, input: StartInput) {
   }
 
   const links = await resolveLinks(
+    db(),
     userId,
     { goalId: null, milestoneId: null },
     { goalId: input.goalId ?? undefined, milestoneId: input.milestoneId ?? undefined },
@@ -128,9 +131,6 @@ async function nameOf(
   return named?.title ?? 'Focus session';
 }
 
-const isDuplicate = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-
 /** Starts a session, or returns the one already started by this request. */
 export async function startSession(
   userId: string,
@@ -151,6 +151,7 @@ export async function startSession(
         ...about,
         id: input.id,
         userId,
+        timeZone: input.timeZone,
         status: state.status,
         startedAt: now,
         segments: { create: { startedAt: now } },
@@ -183,11 +184,17 @@ export async function changeSession(
   userId: string,
   id: string,
   action: SessionAction,
-  reflection?: string | null,
+  { reflection, endedAt }: { reflection?: string | null; endedAt?: string } = {},
 ): Promise<Session> {
   const row = await requireSession(userId, id);
   const current = stateOf(row);
-  const next = transition(current, action, Date.now());
+  const now = Date.now();
+  // The browser may say when the work stopped, but only between its last start and now.
+  const at = endedAt === undefined ? now : endTime(current.segments, Date.parse(endedAt), now);
+  if (at === null && isLive(row.status)) {
+    throw new InvalidRequestError('A session cannot end before its last work began.');
+  }
+  const next = transition(current, action, at ?? now);
   if (!next) throw new ConflictError('This session has already moved on. Reload to see it.');
   if (next === current) return toSession(row);
 
@@ -219,24 +226,47 @@ export async function changeSession(
   return toSession(await requireSession(userId, id));
 }
 
-/** Renames a session, moves it to another goal or rewrites its note. */
+/** Renames a session, moves it to another goal or block, or rewrites its note. */
 export async function updateSession(
   userId: string,
   id: string,
-  { title, goalId, reflection }: UpdateSession,
+  { title, goalId, reflection, timeBlockId, occurrence }: UpdateSession,
 ): Promise<Session> {
   const row = await requireSession(userId, id);
   if (row.status === 'DISCARDED') throw new InvalidRequestError('This session was discarded.');
-  const links = await resolveLinks(userId, row, { goalId });
+  const block = await blockFor(userId, { timeBlockId, occurrence });
+  // A session without a goal takes the one of the block it is put on.
+  const links =
+    block && goalId === undefined && row.goalId === null
+      ? { goalId: block.goalId, milestoneId: block.milestoneId }
+      : await resolveLinks(db(), userId, row, { goalId });
   await db().focusSession.updateMany({
     where: { id, userId },
     data: {
       ...links,
+      timeBlockId: block === null ? null : block?.id,
       title,
       reflection: reflection === undefined ? undefined : reflection || null,
     },
   });
   return toSession(await requireSession(userId, id));
+}
+
+/** The block a change names: `null` for none, `undefined` if it doesn't say. */
+async function blockFor(
+  userId: string,
+  { timeBlockId, occurrence }: Pick<UpdateSession, 'timeBlockId' | 'occurrence'>,
+) {
+  const id = occurrence
+    ? (await ensureOccurrenceBlock(userId, occurrence.seriesId, occurrence.date)).id
+    : timeBlockId;
+  if (id === undefined || id === null) return id;
+  const block = await db().timeBlock.findFirst({
+    where: { id, userId, isSkipped: false },
+    select: { id: true, goalId: true, milestoneId: true },
+  });
+  if (!block) throw new NotFoundError();
+  return block;
 }
 
 /** Removes a finished session for good, with its segments. */

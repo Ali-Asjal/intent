@@ -5,7 +5,7 @@ import { changeSession } from '@/server/services/sessions';
 type Params = { sessionId: string };
 
 export const POST = apiRoute<Params>(async ({ userId, request, params }) => {
-  const { reflection } = await readBody(request, completeSessionSchema);
-  const session = await changeSession(userId, params.sessionId, 'complete', reflection);
+  const details = await readBody(request, completeSessionSchema);
+  const session = await changeSession(userId, params.sessionId, 'complete', details);
   return Response.json({ session });
 });

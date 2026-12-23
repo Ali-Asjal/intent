@@ -62,7 +62,10 @@ const readSession = async (response: Response) =>
 export function useStartMutation(onStarted: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: StartSession) => readSession(await send('/sessions', 'POST', input)),
+    mutationFn: async (input: StartSession) => {
+      const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+      return readSession(await send('/sessions', 'POST', { ...input, timeZone }));
+    },
     retry,
     onSuccess: onStarted,
     // Blocks too, because a day of a repeat becomes a block of its own.
@@ -72,7 +75,8 @@ export function useStartMutation(onStarted: () => void) {
 
 export type SessionChange =
   | { action: 'pause' | 'resume' | 'discard' }
-  | { action: 'complete'; reflection: string }
+  /** `endedAt` is when the work stopped, if that was before now. */
+  | { action: 'complete'; reflection?: string; endedAt?: string }
   | { action: 'note'; reflection: string };
 
 export function useSessionChange(sessionId: string) {
@@ -86,7 +90,10 @@ export function useSessionChange(sessionId: string) {
         const body = { reflection: change.reflection };
         return readSession(await send(path, 'PATCH', body, { keepalive: true }));
       }
-      const body = change.action === 'complete' ? { reflection: change.reflection } : undefined;
+      const body =
+        change.action === 'complete'
+          ? { reflection: change.reflection, endedAt: change.endedAt }
+          : undefined;
       return readSession(await send(`${path}/${change.action}`, 'POST', body));
     },
     retry,

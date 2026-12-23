@@ -39,6 +39,16 @@ export const isLive = (status: SessionStatus) => status === 'ACTIVE' || status =
 export const isFinished = (status: SessionStatus) =>
   status === 'COMPLETED' || status === 'RECOVERED';
 
+/**
+ * When a session asked to end at `at` really ends, or `null` if that is before its last work
+ * began, or for a paused one, ended. Never later than `now`.
+ */
+export function endTime(segments: readonly Segment[], at: number, now: number): number | null {
+  const last = segments.at(-1);
+  const earliest = last?.endedAt ?? last?.startedAt ?? now;
+  return at < earliest ? null : Math.min(at, now);
+}
+
 export function startSession(at: number): SessionState {
   return {
     status: 'ACTIVE',

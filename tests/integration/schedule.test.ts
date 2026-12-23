@@ -433,6 +433,41 @@ describe('every day of a repeat', () => {
   });
 });
 
+describe('a repeat on several weekdays', () => {
+  it('says which, and only lets one day move at a time', async () => {
+    const guest = await newGuest();
+    await add(guest, { ...weekly, repeat: 'weekdays' });
+    const [first] = await blocksOf(guest);
+    if (!first) throw new Error('Expected a block');
+    expect(first.weekdays).toEqual([1, 2, 3, 4, 5]);
+
+    for (const all of [undefined, true]) {
+      const response = await editFrom(guest, first, { all, date: '2026-12-23' });
+      expect(response.status).toBe(400);
+    }
+    expect((await editDay(guest, first, { date: '2026-12-26' })).status).toBe(204);
+  });
+});
+
+describe('two edits of the same day at once', () => {
+  it('both succeed and add only one milestone', async () => {
+    const { guest, second } = await guestWithSeries();
+    const goalOf = async () =>
+      goalListSchema.parse(await (await read(getGoals, guest, '/goals')).json()).goals[0];
+    const goal = await goalOf();
+
+    const change = { kind: 'TASK', goalId: goal?.id };
+    const responses = await Promise.all([
+      editDay(guest, second, change),
+      editDay(guest, second, change),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([204, 204]);
+    const after = await goalOf();
+    expect(after?.milestones).toHaveLength((goal?.milestones.length ?? 0) + 1);
+  });
+});
+
 describe('ownership and validation', () => {
   it('refuses another user’s blocks, days, series and links', async () => {
     const { guest, first, second } = await guestWithSeries();

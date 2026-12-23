@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import type { Block, UpdateBlock } from '@/contracts/blocks';
+import { canMoveDay } from '@/domain/schedule/recurrence';
 import { StartButton } from '../sessions/start-button';
 import { useBlockChange } from './api';
 import { BlockForm, changesTo, newBlock, valuesOf, type BlockValues } from './block-form';
@@ -14,6 +15,15 @@ import {
   type BlockRequest,
   type Scope,
 } from './requests';
+
+/** Why a change to a repeat can only be made to one day of it, or `null` if it needn't be. */
+export function onlyThisDay({ weekdays }: Block, changes: UpdateBlock): string | null {
+  if (changes.date !== undefined && !canMoveDay(weekdays)) {
+    return 'It repeats on several weekdays, so only this event can move to another day.';
+  }
+  if (changes.isImportant !== undefined) return 'Horizon is chosen for single days only.';
+  return null;
+}
 
 // The forms are mounted each time a dialog opens, so they start from fresh values.
 
@@ -150,8 +160,7 @@ function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) 
       {edits ? (
         <ScopeChoice
           pending={change.isPending}
-          // Importance is kept for single days only.
-          dayOnly={edits.isImportant !== undefined}
+          dayOnly={onlyThisDay(block, edits)}
           onChoose={(scope) => {
             run(editRequest(block, edits, scope));
           }}
@@ -190,20 +199,21 @@ function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) 
 
 export function ScopeChoice({
   pending,
-  dayOnly = false,
+  dayOnly = null,
   error,
   onChoose,
   onBack,
 }: Readonly<{
   pending: boolean;
-  dayOnly?: boolean;
+  /** Why the change is for this event only, if it is. */
+  dayOnly?: string | null;
   error?: Error | null;
   onChoose: (scope: Scope) => void;
   onBack: () => void;
 }>) {
   return (
     <div role="group" aria-label="Apply to" className="flex flex-col gap-2">
-      <p className="text-sm">This block repeats. Which events should change?</p>
+      <p className="text-sm">This block repeats. {dayOnly ?? 'Which events should change?'}</p>
       <Button
         autoFocus
         disabled={pending}
@@ -215,7 +225,7 @@ export function ScopeChoice({
       </Button>
       <Button
         variant="outline"
-        disabled={pending || dayOnly}
+        disabled={pending || dayOnly !== null}
         onClick={() => {
           onChoose('future');
         }}
@@ -224,7 +234,7 @@ export function ScopeChoice({
       </Button>
       <Button
         variant="outline"
-        disabled={pending || dayOnly}
+        disabled={pending || dayOnly !== null}
         onClick={() => {
           onChoose('all');
         }}
