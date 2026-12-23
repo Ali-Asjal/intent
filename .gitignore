@@ -1,0 +1,38 @@
+# dependencies and build output
+node_modules/
+.next/
+out/
+build/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+
+# environment
+.env*
+!.env.example
+
+# local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# recordings and video
+recordings/
+*.mp4
+*.webm
+*.mkv
+*.mov
+*.avi
+
+# test reports
+test-results/
+playwright-report/
+blob-report/
+
+# editors, OS and logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

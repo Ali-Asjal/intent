@@ -1,0 +1,7 @@
+# The very first commit has to create main, so only later commits are refused there.
+if [ "$(git symbolic-ref --short -q HEAD)" = "main" ] && git rev-parse -q --verify HEAD >/dev/null; then
+  echo "Commit on a branch, not on main." >&2
+  exit 1
+fi
+
+npx --no-install lint-staged
