@@ -117,19 +117,10 @@ type BlockFormProps = {
   repeatable: boolean;
   /** A day of an existing repeat. */
   repeating?: boolean;
-  pending: boolean;
-  error: Error | null;
   onSubmit: (values: BlockValues) => void;
 };
 
-export function BlockForm({
-  initial,
-  repeatable,
-  repeating = false,
-  pending,
-  error,
-  onSubmit,
-}: BlockFormProps) {
+export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: BlockFormProps) {
   const id = useId();
   const [values, setValues] = useState(initial);
   const set = (changes: Partial<BlockValues>) => {
@@ -334,13 +325,8 @@ export function BlockForm({
           }}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-sm">
-          {error.message}
-        </p>
-      )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button type="submit" disabled={pending || endsTooLate}>
+        <Button type="submit" disabled={endsTooLate}>
           Save
         </Button>
       </div>

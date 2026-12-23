@@ -2,12 +2,12 @@
 
 import { useDraggable } from '@dnd-kit/core';
 import { Circle, CircleCheck, Plus, Repeat as RepeatIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useLayoutEffect, useState, type KeyboardEvent } from 'react';
 import { cn } from '@/components/ui/cn';
 import type { Block } from '@/contracts/blocks';
 import { formatMinute } from '@/domain/schedule/blocks';
 import { addDays, type LocalDate } from '@/domain/schedule/calendar';
-import { defaultLength, placeAt, resizeTo, selectionBetween, step } from '@/domain/schedule/grid';
+import { defaultLength, placeAt, resizeTo, step } from '@/domain/schedule/grid';
 import { dayMinutes, layoutDay, shortestShown, type Timed } from '@/domain/schedule/layout';
 import { coversDay, layoutSpans } from '@/domain/schedule/spans';
 import { fillOf, kindLabels, type CalendarBlock } from './block-style';
@@ -15,6 +15,7 @@ import type { GridElements } from './grid-elements';
 import { dayFormat, daySpan, timeRange } from './format';
 import { keyOf } from './requests';
 import { useDaySelection } from './use-day-selection';
+import { useTimeSelection } from './use-time-selection';
 
 const hourHeight = 48;
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
@@ -30,7 +31,7 @@ export type Slot = {
 };
 
 /** Where a block is about to go, shown before it is saved. */
-export type Preview = Slot & { title: string };
+export type Preview = Slot & { title: string; fill: string };
 
 type TimeGridProps = {
   days: LocalDate[];
@@ -39,7 +40,9 @@ type TimeGridProps = {
   blocks: CalendarBlock[];
   preview: Preview | null;
   elements: GridElements;
-  onOpen: (block: Block) => void;
+  /** A card is open, so pressing the grid only closes it. */
+  busy: boolean;
+  onOpen: (block: Block, element: HTMLElement) => void;
   onCreate: (slot: Slot) => void;
   onShowDay: (date: LocalDate) => void;
   onToggle: (block: Block) => void;
@@ -49,10 +52,10 @@ type TimeGridProps = {
   onCancel: () => void;
 };
 
-const minuteAt = (event: PointerEvent<HTMLElement>) => {
-  const box = event.currentTarget.getBoundingClientRect();
-  return ((event.clientY - box.top) / box.height) * dayMinutes;
-};
+/** Where to scroll to, in pixels, to show the current time with some room above it. */
+export const scrollFor = (nowMinute: number) => (Math.max(0, nowMinute - 90) / 60) * hourHeight;
+
+const newBlockFill = fillOf({ color: null, goalColor: null, kind: 'EVENT', completed: false });
 
 export function TimeGrid(props: Readonly<TimeGridProps>) {
   const { days, today, nowMinute, blocks, preview, elements } = props;
@@ -62,14 +65,11 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
   };
 
   // Opens near the current time, or at the start of a working day.
-  const showsToday = days.includes(today);
-  const firstDay = days[0];
   useLayoutEffect(() => {
-    const minute = showsToday ? Math.max(0, nowMinute - 90) : 7 * 60;
-    elements.scrollTo((minute / 60) * hourHeight);
-    // Only when the days on screen change: the clock must not move the view while reading.
+    elements.scrollTo(days.includes(today) ? scrollFor(nowMinute) : 7 * hourHeight);
+    // Only once: moving to another day or week stays at the same time of day.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstDay, days.length]);
+  }, []);
 
   return (
     <div
@@ -167,7 +167,7 @@ function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: s
   // One line more than the bars need, to leave room for adding.
   const lines = Math.max(0, ...bars.map((bar) => bar.lane + 1)) + 1;
   const planned = preview?.startMinute === null ? preview : null;
-  const selection = useDaySelection(props.elements.allDay, (first, last) => {
+  const selection = useDaySelection(props.elements.allDay, props.busy, (first, last) => {
     props.onCreate({
       date: first,
       endDate: last > first ? last : null,
@@ -248,18 +248,18 @@ function DayColumn({
   elements,
   ...props
 }: DayColumnProps) {
-  // Where a drag across empty time began, and the range it covers so far.
-  const [anchor, setAnchor] = useState<number | null>(null);
-  const [selection, setSelection] = useState<Timed | null>(null);
+  const { selection, surfaceProps } = useTimeSelection({
+    day,
+    elements,
+    busy: props.busy,
+    onSelect: (slot) => {
+      props.onCreate({ date: day, ...slot });
+    },
+  });
   // The keyboard's equivalent: a range moved with the arrow keys.
   const [cursor, setCursor] = useState<Timed>({ startMinute: 9 * 60, durationMin: defaultLength });
   const [focused, setFocused] = useState(false);
   const shown = selection ?? (focused ? cursor : null);
-
-  function clear() {
-    setAnchor(null);
-    setSelection(null);
-  }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const direction = { ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -326,30 +326,11 @@ function DayColumn({
           setFocused(false);
         }}
         onKeyDown={(event) => {
-          setFocused(true);
+          // Escape puts the cursor away.
+          setFocused(event.key !== 'Escape');
           onKeyDown(event);
         }}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          const minute = minuteAt(event);
-          setAnchor(minute);
-          // Touch scrolls the grid instead, and a tap adds a block.
-          if (event.pointerType !== 'touch') {
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }
-        }}
-        onPointerMove={(event) => {
-          if (anchor === null || event.pointerType === 'touch') return;
-          const minute = minuteAt(event);
-          if (Math.abs(minute - anchor) >= step / 2) setSelection(selectionBetween(anchor, minute));
-        }}
-        onPointerUp={() => {
-          if (anchor === null) return;
-          const start = Math.floor(anchor / 30) * 30;
-          props.onCreate({ date: day, ...(selection ?? placeAt(start, defaultLength)) });
-          clear();
-        }}
-        onPointerCancel={clear}
+        {...surfaceProps}
       />
 
       {layoutDay(timed).map(({ item, column, columns, span, endMinute }) => (
@@ -368,11 +349,12 @@ function DayColumn({
         />
       ))}
 
-      {shown && <Ghost slot={shown} title={formatMinute(shown.startMinute)} />}
+      {shown && <Ghost slot={shown} title="New block" fill={newBlockFill} />}
       {preview?.startMinute != null && preview.durationMin !== null && (
         <Ghost
           slot={{ startMinute: preview.startMinute, durationMin: preview.durationMin }}
           title={preview.title}
+          fill={preview.fill}
         />
       )}
 
@@ -390,19 +372,27 @@ function DayColumn({
   );
 }
 
-function Ghost({ slot, title }: { slot: Timed; title: string }) {
+/** Where a block is about to go. It looks like the block, lifted off the page. */
+function Ghost({ slot, title, fill }: { slot: Timed; title: string; fill: string }) {
+  // Too short for two lines. The time comes first, because it is what is being chosen.
+  const short = slot.durationMin < 45;
+  const time = timeRange(slot.startMinute, slot.durationMin);
   return (
     <div
       aria-hidden
       data-testid="preview"
-      className="pointer-events-none absolute inset-x-0.5 z-10 overflow-hidden rounded-md border-2 border-dashed border-primary bg-card/80 px-1.5 text-xs"
+      className={cn(
+        'pointer-events-none absolute inset-x-px z-10 flex overflow-hidden rounded-md px-1.5 text-xs shadow-xl ring-2 ring-ring',
+        short ? 'items-center gap-2 leading-none whitespace-nowrap' : 'flex-col',
+        fill,
+      )}
       style={{
         top: percent(slot.startMinute),
         height: percent(Math.max(slot.durationMin, shortestShown)),
       }}
     >
-      <span className="block truncate font-medium">{title}</span>
-      {timeRange(slot.startMinute, slot.durationMin)}
+      <span className={cn('truncate font-medium', short && 'order-last')}>{title}</span>
+      <span className="shrink-0 tabular-nums">{time}</span>
     </div>
   );
 }
@@ -504,9 +494,9 @@ function BlockCard({
           setAdjusted(null);
           onCancel();
         }}
-        onClick={() => {
+        onClick={(event) => {
           if (!adjusted) {
-            onOpen(block);
+            onOpen(block, event.currentTarget);
             return;
           }
           setAdjusted(null);
@@ -534,6 +524,7 @@ function BlockCard({
           type="button"
           aria-pressed={block.completed}
           aria-label={`Done: ${block.title}, ${dayFormat.format(block.date)}`}
+          disabled={block.milestoneId === null}
           className="absolute top-0.5 left-1 flex size-5 cursor-pointer items-center justify-center rounded-full text-neutral-950 hover:bg-black/15"
           onClick={() => {
             onToggle(block);

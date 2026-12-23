@@ -14,6 +14,7 @@ import { blockSchema, type Block } from '@/contracts/blocks';
 import { addDays, daysBetween } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, resizeTo } from '@/domain/schedule/grid';
 import { dayMinutes } from '@/domain/schedule/layout';
+import { fillOf } from './block-style';
 import type { GridElements } from './grid-elements';
 import type { Preview, Slot } from './time-grid';
 
@@ -49,6 +50,14 @@ function pointedAt(elements: GridElements, { x, y }: { x: number; y: number }) {
   }
   return null;
 }
+
+const isSameSlot = (a: Slot | null, b: Slot | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.date === b.date &&
+    a.startMinute === b.startMinute &&
+    a.durationMin === b.durationMin);
 
 type Options = {
   elements: GridElements;
@@ -141,7 +150,13 @@ export function useCalendarDrag({ elements, onMoved }: Options) {
     onDragMove: () => {
       if (!dragged) return;
       const slot = slotFor(dragged);
-      setPreview(slot && { ...slot, title: dragged.block.title });
+      const { block } = dragged;
+      // Only when it reaches another place, to draw no more than needed.
+      setPreview((shown) =>
+        isSameSlot(shown, slot)
+          ? shown
+          : slot && { ...slot, title: block.title, fill: fillOf(block) },
+      );
     },
     onDragEnd: () => {
       const slot = dragged && slotFor(dragged);

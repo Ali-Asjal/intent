@@ -29,5 +29,5 @@ day and week grid that works with a pointer and a keyboard.
 - Skipped days are stored as rows, and every query for blocks has to leave them out.
 - An edit that also adds a milestone happens in one transaction, so neither is left without the
   other.
-- "All future days" gives the series a new ID.
+- "All future days" gives the series a new ID, which the browser chooses.
 - Times are local, so a repeat keeps its clock time across daylight saving changes.

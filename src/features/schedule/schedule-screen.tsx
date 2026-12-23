@@ -18,14 +18,16 @@ import {
   type LocalDate,
 } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
+import { useGoals } from '../goals/api';
 import { useSessions } from '../sessions/api';
 import { useShowSessions } from '../settings/preferences';
 import { calendarEntries } from '../sessions/calendar-entries';
 import { SessionDialog } from '../sessions/session-dialog';
-import { useBlockChange, useBlocks } from './api';
+import { useBlocks } from './api';
+import { BlockDetails } from './block-details';
 import { EditBlockDialog, NewBlockDialog, onlyThisDay, ScopeChoice } from './block-dialogs';
 import { emptyValues, type BlockValues } from './block-form';
-import { untitled, type CalendarBlock } from './block-style';
+import { fillOf, untitled, type CalendarBlock } from './block-style';
 import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
 import {
   dayFormat,
@@ -36,10 +38,11 @@ import {
   shortRangeFormat,
   timeRange,
 } from './format';
-import { editRequest, toggleRequest, type BlockRequest } from './requests';
+import { useCalendarChanges } from './changes';
+import { keyOf } from './requests';
 import { GridElements } from './grid-elements';
 import { QuickAdd } from './quick-add';
-import { TimeGrid, type Preview, type Slot } from './time-grid';
+import { scrollFor, TimeGrid, type Preview, type Slot } from './time-grid';
 import { useCalendarDrag } from './use-calendar-drag';
 import { useNow } from './use-now';
 import { MonthView } from './month-view';
@@ -68,17 +71,20 @@ export function ScheduleScreen() {
   const [selected, setSelected] = useState<LocalDate | null>(null);
   const [editing, setEditing] = useState<Block | null>(null);
   const [creating, setCreating] = useState<BlockValues | null>(null);
+  /** The block whose card is open, and its place on screen. */
+  const [details, setDetails] = useState<{ key: string; anchor: HTMLElement } | null>(null);
   /** The session being looked at. */
   const [viewing, setViewing] = useState<string | null>(null);
   /** A block being added from the grid, before it is saved. */
   const [quick, setQuick] = useState<BlockValues | null>(null);
   /** What had focus when quick add opened. */
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  /** A new position that is being chosen by keyboard, asked about or saved. */
+  /** A new position that is being chosen by keyboard or asked about. */
   const [placed, setPlaced] = useState<{ block: Block; slot: Slot } | null>(null);
   const [asking, setAsking] = useState(false);
   const [elements] = useState(() => new GridElements());
-  const change = useBlockChange();
+  const { move: moveBlock, toggle } = useCalendarChanges();
+  const goals = useGoals();
   const dndId = useId();
 
   const date = selected ?? today;
@@ -87,8 +93,9 @@ export function ScheduleScreen() {
   const showsToday =
     today !== null &&
     (view === 'month' ? date?.slice(0, 7) === today.slice(0, 7) : days.includes(today));
-  const blocks = useBlocks(days[0] ?? null, days.at(-1) ?? null);
-  const firstDay = days[0];
+  const { blocks, isPending, error } = useBlocks(date);
+  // The same weeks as the blocks, so changing view asks for nothing new.
+  const firstDay = date && monthGrid(date)[0];
   // A day more, for work done in a time zone where the first day began earlier.
   const sessions = useSessions(
     firstDay ? new Date(`${addDays(firstDay, -1)}T00:00:00`).toISOString() : null,
@@ -100,20 +107,10 @@ export function ScheduleScreen() {
     days.includes(entry.date),
   );
   const [hidden, toggleHidden] = useStoredSet('intent:hidden');
-  const visible = [...(blocks.data ?? []), ...recorded].filter(
+  const visible = [...blocks, ...recorded].filter(
     (block) =>
       !hidden.has(kindKey(block.kind)) && !(block.goalId && hidden.has(goalKey(block.goalId))),
   );
-
-  function save(request: BlockRequest) {
-    change.mutate(request, {
-      // The preview stays until the saved block has been fetched.
-      onSettled: () => {
-        setPlaced(null);
-        setAsking(false);
-      },
-    });
-  }
 
   function place(block: Block, slot: Slot) {
     const changes = moveChanges(block, slot);
@@ -121,17 +118,35 @@ export function ScheduleScreen() {
       setPlaced(null);
       return;
     }
-    setPlaced({ block, slot });
-    if (block.seriesId) setAsking(true);
-    else save(editRequest(block, changes, 'day'));
+    if (block.seriesId) {
+      setPlaced({ block, slot });
+      setAsking(true);
+    } else {
+      setPlaced(null);
+      moveBlock(block, changes, 'day');
+    }
   }
 
   const drag = useCalendarDrag({ elements, onMoved: place });
 
   const preview: Preview | null =
     drag.preview ??
-    (placed && { ...placed.slot, title: placed.block.title }) ??
-    (quick && { ...quick, title: quick.title || untitled });
+    (placed && {
+      ...placed.slot,
+      title: placed.block.title,
+      fill: fillOf({ ...placed.block, completed: false }),
+    }) ??
+    (quick && {
+      ...quick,
+      title: quick.title || untitled,
+      fill: fillOf({
+        ...quick,
+        goalColor: goals.data?.find((goal) => goal.id === quick.goalId)?.color ?? null,
+        completed: false,
+      }),
+    });
+  const detailed = details && (blocks.find((block) => keyOf(block) === details.key) ?? null);
+  const busy = quick !== null || detailed !== null;
 
   function move(by: 1 | -1) {
     if (!date) return;
@@ -146,9 +161,11 @@ export function ScheduleScreen() {
     }
   }
 
-  function open(block: CalendarBlock) {
+  function open(block: CalendarBlock, anchor: HTMLElement) {
     if (block.sessionId) setViewing(block.sessionId);
-    else setEditing(block);
+    // Pressing the same block again closes its card.
+    else if (details?.key === keyOf(block)) setDetails(null);
+    else setDetails({ key: keyOf(block), anchor });
   }
 
   function showDay(day: LocalDate) {
@@ -190,6 +207,7 @@ export function ScheduleScreen() {
                 size="sm"
                 onClick={() => {
                   setSelected(null);
+                  if (now) elements.scrollTo(scrollFor(now.getHours() * 60 + now.getMinutes()));
                 }}
               >
                 Today
@@ -245,10 +263,18 @@ export function ScheduleScreen() {
           />
         }
       >
-        <Canvas className="h-full min-h-0 pb-0">
-          {(blocks.error ?? change.error) && (
+        <Canvas className="relative h-full min-h-0 pb-0">
+          {error && (
             <p role="alert" className="border-b p-2 text-sm">
-              {(blocks.error ?? change.error)?.message}
+              {error.message}
+            </p>
+          )}
+          {isPending && (
+            <p
+              role="status"
+              className="animate-late-in pointer-events-none absolute top-28 left-1/2 z-30 -translate-x-1/2 rounded-full border bg-raised px-3 py-1 text-sm text-muted-foreground shadow-lg"
+            >
+              Loading…
             </p>
           )}
           {now && today && view === 'month' && date && (
@@ -259,6 +285,7 @@ export function ScheduleScreen() {
               blocks={visible}
               preview={preview}
               elements={elements}
+              busy={busy}
               onOpen={open}
               onCreate={startBlock}
               onShowDay={showDay}
@@ -272,12 +299,11 @@ export function ScheduleScreen() {
               blocks={visible}
               preview={preview}
               elements={elements}
+              busy={busy}
               onOpen={open}
               onCreate={startBlock}
               onShowDay={showDay}
-              onToggle={(block) => {
-                save(toggleRequest(block));
-              }}
+              onToggle={toggle}
               onAdjust={(block, slot) => {
                 setPlaced({ block, slot });
               }}
@@ -285,8 +311,8 @@ export function ScheduleScreen() {
                 if (placed) place(placed.block, placed.slot);
               }}
               onCancel={() => {
-                // A position that is being asked about or saved is no longer the keyboard's.
-                if (!asking && !change.isPending) setPlaced(null);
+                // A position that is being asked about is no longer the keyboard's.
+                if (!asking) setPlaced(null);
               }}
             />
           )}
@@ -329,6 +355,20 @@ export function ScheduleScreen() {
           setViewing(null);
         }}
       />
+      {details && detailed && (
+        <BlockDetails
+          key={details.key}
+          block={detailed}
+          anchor={details.anchor}
+          onEdit={() => {
+            setDetails(null);
+            setEditing(detailed);
+          }}
+          onClose={() => {
+            setDetails(null);
+          }}
+        />
+      )}
       <EditBlockDialog
         block={editing}
         onClose={() => {
@@ -346,10 +386,11 @@ export function ScheduleScreen() {
       >
         {placed && (
           <ScopeChoice
-            pending={change.isPending}
             dayOnly={onlyThisDay(placed.block, moveChanges(placed.block, placed.slot))}
             onChoose={(scope) => {
-              save(editRequest(placed.block, moveChanges(placed.block, placed.slot), scope));
+              moveBlock(placed.block, moveChanges(placed.block, placed.slot), scope);
+              setAsking(false);
+              setPlaced(null);
             }}
             onBack={() => {
               setAsking(false);

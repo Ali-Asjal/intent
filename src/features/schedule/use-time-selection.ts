@@ -1,0 +1,106 @@
+'use client';
+
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react';
+import type { LocalDate } from '@/domain/schedule/calendar';
+import { defaultLength, placeAt, selectionBetween, step } from '@/domain/schedule/grid';
+import { dayMinutes, type Timed } from '@/domain/schedule/layout';
+import type { GridElements } from './grid-elements';
+
+/** How near the top or bottom of the view a drag has to be to scroll it, and how fast. */
+const edge = 32;
+const speed = 8;
+
+type Options = {
+  day: LocalDate;
+  elements: GridElements;
+  /** A card is open, so a press only closes it. */
+  busy: boolean;
+  onSelect: (slot: Timed) => void;
+};
+
+/** Dragging across empty time in one day's column. A press without a drag picks an hour. */
+export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [selection, setSelection] = useState<Timed | null>(null);
+  const pointerY = useRef(0);
+  const byTouch = useRef(false);
+  const pressed = anchor !== null;
+
+  function minuteUnder(y: number) {
+    const box = elements.columns.get(day)?.getBoundingClientRect();
+    return box ? ((y - box.top) / box.height) * dayMinutes : 0;
+  }
+
+  function clear() {
+    setAnchor(null);
+    setSelection(null);
+  }
+
+  function extend() {
+    if (anchor === null) return;
+    const minute = minuteUnder(pointerY.current);
+    if (selection === null && Math.abs(minute - anchor) < step / 2) return;
+    const next = selectionBetween(anchor, minute);
+    // Only when it reaches another quarter hour, to draw no more than needed.
+    if (next.startMinute !== selection?.startMinute || next.durationMin !== selection.durationMin) {
+      setSelection(next);
+    }
+  }
+
+  const onFrame = useEffectEvent(() => {
+    const view = elements.scroller;
+    if (!view || selection === null) return;
+    const { bottom } = view.getBoundingClientRect();
+    const top = elements.header?.getBoundingClientRect().bottom ?? 0;
+    const y = pointerY.current;
+    const by = y < top + edge ? -speed : y > bottom - edge ? speed : 0;
+    if (by === 0) return;
+    view.scrollTop += by;
+    extend();
+  });
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape') clear();
+  });
+
+  useEffect(() => {
+    if (!pressed) return;
+    let frame = requestAnimationFrame(function next() {
+      onFrame();
+      frame = requestAnimationFrame(next);
+    });
+    const key = (event: KeyboardEvent) => {
+      onKey(event);
+    };
+    window.addEventListener('keydown', key);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', key);
+    };
+  }, [pressed]);
+
+  return {
+    selection,
+    /** For the empty part of the column. */
+    surfaceProps: {
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        if (event.button !== 0 || busy) return;
+        pointerY.current = event.clientY;
+        byTouch.current = event.pointerType === 'touch';
+        setAnchor(minuteUnder(event.clientY));
+        // Touch scrolls the grid instead, and a tap adds a block.
+        if (!byTouch.current) event.currentTarget.setPointerCapture(event.pointerId);
+      },
+      onPointerMove: (event: PointerEvent<HTMLElement>) => {
+        if (anchor === null || byTouch.current) return;
+        pointerY.current = event.clientY;
+        extend();
+      },
+      onPointerUp: () => {
+        if (anchor === null) return;
+        onSelect(selection ?? placeAt(Math.floor(anchor / 30) * 30, defaultLength));
+        clear();
+      },
+      onPointerCancel: clear,
+    },
+  };
+}

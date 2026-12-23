@@ -49,12 +49,24 @@ export const kindColors: Record<BlockKind, GoalColor> = {
   DEEP_WORK: 'violet',
 };
 
+/** The colour chosen for a block, else its goal's, else its type's. */
+export const shownColor = ({
+  color,
+  goalColor,
+  kind,
+}: Pick<Block, 'color' | 'goalColor' | 'kind'>): GoalColor =>
+  color ?? goalColor ?? kindColors[kind];
+
 /**
  * The background and text classes of a block: the colour chosen for it, else its goal's, else its
  * type's. A finished task is paler and struck through.
  */
-export function fillOf({ color, goalColor, kind, completed, sessionId }: CalendarBlock) {
-  const shown = color ?? goalColor ?? kindColors[kind];
+export function fillOf({
+  completed,
+  sessionId,
+  ...block
+}: Pick<CalendarBlock, 'color' | 'goalColor' | 'kind' | 'completed' | 'sessionId'>) {
+  const shown = shownColor(block);
   if (sessionId) return `border border-l-4 text-foreground ${recordedFills[shown]}`;
   return completed
     ? `${paleFills[shown]} text-neutral-700 line-through`
