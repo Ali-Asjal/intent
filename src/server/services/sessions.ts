@@ -98,7 +98,7 @@ async function describe(userId: string, input: StartInput) {
       timeBlockId,
       goalId: row.goalId,
       milestoneId: row.milestoneId,
-      plannedMinutes: row.durationMin ?? input.plannedMinutes,
+      plannedMinutes: input.plannedMinutes ?? row.durationMin,
     };
   }
 

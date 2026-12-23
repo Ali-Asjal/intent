@@ -8,8 +8,28 @@ export async function chooseView(page: Page, view: 'Day' | 'Week' | 'Month') {
   await expect(page.getByRole('button', { name: `${view} view` })).toBeFocused();
 }
 
-export async function continueAsGuest(page: Page) {
+/**
+ * Signs in as a new guest, with an empty calendar unless `week` is set. Without knowing where they
+ * are, the server gives a guest sample goals but no sample week.
+ */
+export async function continueAsGuest(page: Page, { week = false } = {}) {
+  const signIn = '**/api/auth/sign-in/anonymous';
+  if (!week) {
+    await page.route(signIn, async (route) => {
+      const headers = await route.request().allHeaders();
+      await route.continue({ headers: { ...headers, 'x-time-zone': '' } });
+    });
+  }
   await page.goto('/');
   await page.getByRole('button', { name: 'Continue as guest' }).click();
   await expect(page).toHaveURL('/today');
+  await page.unroute(signIn);
+}
+
+/** Finishes the running session and closes the look back at it. */
+export async function finish(page: Page) {
+  await page.getByRole('button', { name: 'Finish session' }).click();
+  const wrapUp = page.getByRole('dialog', { name: 'Session finished' });
+  await wrapUp.getByRole('button', { name: 'Done' }).click();
+  await expect(wrapUp).toBeHidden();
 }

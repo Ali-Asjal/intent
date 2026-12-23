@@ -26,7 +26,7 @@ export const startSessionSchema = z
     milestoneId: id.nullable().default(null),
     timeBlockId: id.nullable().default(null),
     occurrence: occurrence.nullable().default(null),
-    /** How long the session is meant to last. A block with a length supplies its own. */
+    /** How long the session is meant to last. Without it, as long as its block. */
     plannedMinutes: z.number().int().min(1).max(1440).nullable().default(null),
     /** Where the visitor is, such as `Europe/London`. */
     timeZone: timeZone.default(null),

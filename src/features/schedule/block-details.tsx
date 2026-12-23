@@ -5,17 +5,21 @@ import { Popover } from 'radix-ui';
 import { useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
-import type { Block } from '@/contracts/blocks';
+import { dayMinutes } from '@/domain/schedule/layout';
+import type { LocalNow } from '@/domain/schedule/outcome';
+import { coversDay } from '@/domain/schedule/spans';
 import { useGoals } from '../goals/api';
 import { goalColorClasses } from '../goals/colors';
 import { StartButton } from '../sessions/start-button';
-import { kindLabels, shownColor } from './block-style';
+import { kindLabels, shownColor, type CalendarBlock } from './block-style';
 import { useCalendarChanges } from './changes';
 import { anchorRect, cardClasses, cardSide } from './card';
 import { daySpan, timeRange } from './format';
+import { sessionOnBlock } from './session-on-block';
 
 type BlockDetailsProps = {
-  block: Block;
+  block: CalendarBlock;
+  now: LocalNow;
   /** The block on the calendar, which the card sits beside. */
   anchor: HTMLElement;
   onEdit: () => void;
@@ -28,9 +32,16 @@ const removals = [
   ['all', 'Delete all events'],
 ] as const;
 
+/** The next full hour, unless its own time is still to come or the day is too short. */
+function laterToday({ startMinute, durationMin }: CalendarBlock, now: LocalNow) {
+  if (startMinute === null || durationMin === null || startMinute > now.minute) return {};
+  const nextHour = Math.ceil((now.minute + 1) / 60) * 60;
+  return { startMinute: Math.min(nextHour, dayMinutes - durationMin), durationMin };
+}
+
 /** The small card beside a block: what it is, and the few things done with it most. */
-export function BlockDetails({ block, anchor, onEdit, onClose }: Readonly<BlockDetailsProps>) {
-  const { toggle, remove } = useCalendarChanges();
+export function BlockDetails({ block, now, anchor, onEdit, onClose }: Readonly<BlockDetailsProps>) {
+  const { toggle, remove, move } = useCalendarChanges();
   const goals = useGoals();
   const goal = goals.data?.find((one) => one.id === block.goalId);
   const milestone = goal?.milestones.find((one) => one.id === block.milestoneId);
@@ -87,6 +98,12 @@ export function BlockDetails({ block, anchor, onEdit, onClose }: Readonly<BlockD
                 {kindLabels[block.kind]}
                 {block.seriesId && ', repeats'}
               </p>
+              {block.result?.label && (
+                <p className="text-sm font-medium">
+                  {block.result.state === 'worked' && 'Worked '}
+                  {block.result.label}
+                </p>
+              )}
             </div>
             <div className="flex">
               <Button
@@ -154,18 +171,24 @@ export function BlockDetails({ block, anchor, onEdit, onClose }: Readonly<BlockD
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <StartButton
-                  size="sm"
-                  // An unchanged day of a repeat has no block of its own yet.
-                  sessionOn={
-                    block.seriesId && block.occurrenceDate && block.id === block.seriesId
-                      ? { occurrence: { seriesId: block.seriesId, date: block.occurrenceDate } }
-                      : { timeBlockId: block.id }
-                  }
-                  onStarted={onClose}
-                >
-                  Start session
-                </StartButton>
+                {/* Only today's plan: work on another day would count towards the wrong one. */}
+                {coversDay(block, now.date) && (
+                  <StartButton size="sm" sessionOn={sessionOnBlock(block, now)} onStarted={onClose}>
+                    Start session
+                  </StartButton>
+                )}
+                {block.result?.state === 'missed' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      move(block, { date: now.date, ...laterToday(block, now) }, 'day');
+                      onClose();
+                    }}
+                  >
+                    {block.date === now.date ? 'Move to later today' : 'Move to today'}
+                  </Button>
+                )}
                 {block.kind === 'TASK' && (
                   <Button
                     variant="outline"

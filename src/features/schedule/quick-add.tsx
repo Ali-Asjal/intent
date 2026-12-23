@@ -119,8 +119,8 @@ export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }
                   aria-pressed={draft.kind === kind}
                   className={segmentedItem(draft.kind === kind)}
                   onClick={() => {
-                    // The goal fields are only here for tasks, so don't keep a hidden link.
-                    const links = kind === 'TASK' ? {} : { goalId: null, milestoneId: null };
+                    // An event has no goal fields here, so don't keep a hidden link.
+                    const links = kind === 'EVENT' ? { goalId: null, milestoneId: null } : {};
                     onChange({ ...draft, ...links, kind });
                   }}
                 >
@@ -131,7 +131,7 @@ export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }
             <p className="text-sm text-muted-foreground">
               {daySpan(date, endDate)}, {timeRange(startMinute, durationMin)}
             </p>
-            {draft.kind === 'TASK' && (
+            {draft.kind !== 'EVENT' && (
               <GoalFields
                 values={draft}
                 onChange={(changes) => {

@@ -7,11 +7,13 @@ import { blockListSchema, type Block } from '@/contracts/blocks';
 import { horizonSchema } from '@/contracts/horizon';
 import { addMonths, monthGrid, toLocalDate, type LocalDate } from '@/domain/schedule/calendar';
 import { isAfterDone } from '@/domain/schedule/recurrence';
+import { coversDay } from '@/domain/schedule/spans';
 import { send } from '../api-client';
 import { useCalendarChanges } from './changes';
+import { useNow } from './use-now';
 
 /** The whole weeks around a month. They hold every day and week that can be shown for it. */
-function monthRange(date: LocalDate) {
+export function monthRange(date: LocalDate) {
   const days = monthGrid(date);
   return { from: days[0] ?? date, to: days.at(-1) ?? date };
 }
@@ -36,9 +38,9 @@ const isLeftOver = (block: Block) =>
 
 /**
  * The blocks of the month around `date`, with changes that are still being saved. The day, week
- * and month views share them, and the months either side are fetched ahead.
+ * and month views share them. With `ahead`, the months either side are fetched too.
  */
-export function useBlocks(date: LocalDate | null) {
+export function useBlocks(date: LocalDate | null, { ahead = false } = {}) {
   const { id } = useAccount();
   const { pending } = useCalendarChanges();
   const queryClient = useQueryClient();
@@ -46,12 +48,12 @@ export function useBlocks(date: LocalDate | null) {
   const month = date?.slice(0, 7);
 
   useEffect(() => {
-    if (!month) return;
+    if (!month || !ahead) return;
     for (const by of [1, -1]) {
       // A month that can't be fetched ahead is asked for again when it is shown.
       queryClient.query(monthOfBlocks(id, addMonths(`${month}-01`, by))).catch(() => undefined);
     }
-  }, [queryClient, id, month]);
+  }, [queryClient, id, month, ahead]);
 
   const blocks = useMemo(() => {
     if (!month) return [];
@@ -62,6 +64,18 @@ export function useBlocks(date: LocalDate | null) {
   }, [query.data, pending, month]);
 
   return { blocks, isPending: query.isPending, error: query.error };
+}
+
+/** Today's blocks and the time, for what is planned now. `null` until the browser says. */
+export function useToday() {
+  const now = useNow();
+  const date = now && toLocalDate(now);
+  const { blocks } = useBlocks(date);
+  if (!now || !date) return null;
+  return {
+    now: { date, minute: now.getHours() * 60 + now.getMinutes() },
+    blocks: blocks.filter((block) => coversDay(block, date)),
+  };
 }
 
 export function useHorizon(today: LocalDate | null) {

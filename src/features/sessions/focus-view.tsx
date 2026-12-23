@@ -17,11 +17,13 @@ type FocusViewProps = {
   /** How far the browser's clock is behind the server's. */
   offset: number;
   onMinimise: () => void;
+  onFinished: (session: Session) => void;
 };
 
 /** The running session and nothing else. */
-export function FocusView({ session, offset, onMinimise }: Readonly<FocusViewProps>) {
+export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<FocusViewProps>) {
   const change = useSessionChange(session.id);
+  const finish = useSessionChange(session.id, onFinished);
   // Saved apart from the buttons: leaving the note to press one must not disable it mid-press.
   const noteChange = useSessionChange(session.id);
   const noteId = useId();
@@ -146,9 +148,9 @@ export function FocusView({ session, offset, onMinimise }: Readonly<FocusViewPro
               </Button>
               <Button
                 className="rounded-full px-6"
-                disabled={change.isPending}
+                disabled={finish.isPending}
                 onClick={() => {
-                  change.mutate({ action: 'complete', reflection: note });
+                  finish.mutate({ action: 'complete', reflection: note });
                 }}
               >
                 <Square aria-hidden />
@@ -173,9 +175,9 @@ export function FocusView({ session, offset, onMinimise }: Readonly<FocusViewPro
               />
             </div>
 
-            {(change.error ?? noteChange.error) && (
+            {(change.error ?? finish.error ?? noteChange.error) && (
               <p role="alert" className="text-sm">
-                {(change.error ?? noteChange.error)?.message}
+                {(change.error ?? finish.error ?? noteChange.error)?.message}
               </p>
             )}
 

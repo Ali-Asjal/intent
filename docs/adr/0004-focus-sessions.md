@@ -14,6 +14,10 @@ when the things it is linked to change.
   the difference between the two clocks.
 - The browser makes the session ID, so a repeated start returns the same session. Repeating a
   pause, resume, finish or discard changes nothing.
+- What became of a plan is worked out in `src/domain/schedule/outcome.ts` and never stored. A block
+  is worked once a session on it finishes, and missed when timed deep work or a task ends without
+  one. The work is drawn on its block when it is within half an hour of it.
+- A session on a block lasts as long as is left of the block, unless told otherwise.
 - Two partial unique indexes allow one running or paused session per user and one open segment per
   session, so two tabs cannot race each other.
 - Starting on an unchanged day of a repeat saves that day as a block. A later edit to the series
@@ -27,6 +31,7 @@ when the things it is linked to change.
 
 ## Consequences
 
+- Work that was never timed counts as missed. A session can be put on its block afterwards.
 - Starting, pausing and finishing need a connection. The offline outbox comes with recording.
 - A forgotten session keeps counting until it is finished or discarded, but the extra time can be
   left out.

@@ -35,6 +35,22 @@ export function occursOn(rule: SeriesRule, date: LocalDate): boolean {
  */
 export const canMoveDay = (weekdays: readonly number[]) => weekdays.length === 1;
 
+/** How many days ahead to look. */
+const longestSearch = 366;
+
+/** The first day from `from` on which the series happens, passing over `without`. */
+export function nextOccurrence(
+  rule: SeriesRule,
+  from: LocalDate,
+  without: ReadonlySet<LocalDate>,
+): LocalDate | null {
+  const first = rule.startsOn > from ? rule.startsOn : from;
+  return (
+    datesInRange(rule, first, addDays(first, longestSearch)).find((date) => !without.has(date)) ??
+    null
+  );
+}
+
 /** Whether a repeating task was finished before this day, so there is nothing left to do on it. */
 export const isAfterDone = (
   task: { seriesId: string | null; date: LocalDate },
