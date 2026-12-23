@@ -8,7 +8,10 @@ import { segmentedGroup, segmentedItem } from '@/components/layout/segmented';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { addDays, weekOf, type LocalDate } from '@/domain/schedule/calendar';
+import { useBlocks } from './api';
+import { BlockItem } from './block-item';
 import { CalendarSidebar } from './calendar-sidebar';
+import { dayFormat, rangeFormat } from './format';
 import { useToday } from './use-today';
 
 type View = 'day' | 'week';
@@ -17,19 +20,6 @@ const views: { value: View; label: string; step: number }[] = [
   { value: 'day', label: 'Day', step: 1 },
   { value: 'week', label: 'Week', step: 7 },
 ];
-
-// The dates carry no time zone, so format them in the zone they are parsed in.
-function formatter(options: Intl.DateTimeFormatOptions) {
-  const format = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
-  return {
-    format: (date: LocalDate) => format.format(new Date(`${date}T00:00:00Z`)),
-    range: (from: LocalDate, to: LocalDate) =>
-      format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`)),
-  };
-}
-
-const dayFormat = formatter({ weekday: 'short', day: 'numeric', month: 'short' });
-const rangeFormat = formatter({ day: 'numeric', month: 'short', year: 'numeric' });
 
 export function ScheduleScreen() {
   const today = useToday();
@@ -42,6 +32,13 @@ export function ScheduleScreen() {
   const step = view === 'day' ? 1 : 7;
   const unit = view === 'day' ? 'day' : 'week';
   const showsToday = view === 'day' ? date === today : today !== null && week.includes(today);
+
+  const blocks = useBlocks(
+    view === 'day' ? date : (week[0] ?? null),
+    view === 'day' ? date : (week[6] ?? null),
+  );
+  const blocksOn = (day: LocalDate) => blocks.data?.filter((block) => block.date === day) ?? [];
+  const todaysBlocks = date ? blocksOn(date) : [];
 
   function move(days: number) {
     if (date) setSelected(addDays(date, days));
@@ -122,10 +119,25 @@ export function ScheduleScreen() {
       }
       sidebar={<CalendarSidebar />}
     >
+      {blocks.error && (
+        <p role="alert" className="p-2 text-sm">
+          {blocks.error.message}
+        </p>
+      )}
       {view === 'day' ? (
-        <Canvas className="items-center justify-center pt-28">
-          <EmptyState>Nothing planned yet.</EmptyState>
-        </Canvas>
+        todaysBlocks.length === 0 ? (
+          <Canvas className="items-center justify-center pt-28">
+            <EmptyState>Nothing planned yet.</EmptyState>
+          </Canvas>
+        ) : (
+          <Canvas className="px-3 pt-3">
+            <ul aria-label="Planned" className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+              {todaysBlocks.map((block) => (
+                <BlockItem key={block.id} block={block} />
+              ))}
+            </ul>
+          </Canvas>
+        )
       ) : (
         <Canvas className="@container pb-0">
           <ol className="grid flex-1 divide-y @2xl:grid-cols-7 @2xl:divide-x @2xl:divide-y-0">
@@ -143,6 +155,13 @@ export function ScheduleScreen() {
                 >
                   {dayFormat.format(day)}
                 </h2>
+                {blocksOn(day).length > 0 && (
+                  <ul className="flex flex-col gap-1">
+                    {blocksOn(day).map((block) => (
+                      <BlockItem key={block.id} block={block} />
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ol>

@@ -3,6 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 const port = 3100;
 const baseURL = `http://localhost:${String(port)}`;
 const isCI = Boolean(process.env.CI);
+const guestState = 'test-results/.auth/guest.json';
+
+// CI installs Playwright's own Chromium. Locally, the installed Chrome saves a download.
+const chrome = { ...devices['Desktop Chrome'], ...(isCI ? {} : { channel: 'chrome' }) };
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -11,10 +15,12 @@ export default defineConfig({
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL, trace: 'on-first-retry' },
   projects: [
+    // Signs in once. Tests that change data sign in as a guest of their own.
+    { name: 'setup', testMatch: /.*\.setup\.ts/, use: chrome },
     {
       name: 'chromium',
-      // CI installs Playwright's own Chromium. Locally, the installed Chrome saves a download.
-      use: { ...devices['Desktop Chrome'], ...(isCI ? {} : { channel: 'chrome' }) },
+      dependencies: ['setup'],
+      use: { ...chrome, storageState: guestState },
     },
   ],
   webServer: {
@@ -22,5 +28,8 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 180_000,
+    // The database and secret come from `.env`, or from the environment in CI.
+    // The guest limit is raised because every test signs in from the same address.
+    env: { BETTER_AUTH_URL: baseURL, AUTH_GUEST_LIMIT: '1000' },
   },
 });

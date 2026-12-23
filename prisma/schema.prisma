@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/server/db/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Better Auth tables. Their shape is set by the library.
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  isAnonymous   Boolean? @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  goals         Goal[]
+  timeBlocks    TimeBlock[]
+  blockSeries   BlockSeries[]
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}
+
+// Application tables.
+
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  ACHIEVED
+  ARCHIVED
+}
+
+model Goal {
+  id         String      @id @default(uuid())
+  userId     String
+  title      String
+  why        String?
+  status     GoalStatus  @default(ACTIVE)
+  color      String
+  targetDate DateTime?   @db.Date
+  position   Int
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones  Milestone[]
+  timeBlocks  TimeBlock[]
+  blockSeries BlockSeries[]
+
+  @@unique([id, userId])
+  @@index([userId, status, position])
+}
+
+model Milestone {
+  id          String    @id @default(uuid())
+  userId      String
+  goalId      String
+  title       String
+  position    Int
+  dueDate     DateTime? @db.Date
+  completedAt DateTime?
+  // Both columns, so the database itself refuses a milestone on another user's goal.
+  goal        Goal      @relation(fields: [goalId, userId], references: [id, userId], onDelete: Cascade)
+  timeBlocks  TimeBlock[]
+  blockSeries BlockSeries[]
+
+  @@index([userId, dueDate])
+  @@index([goalId, position])
+}
+
+enum BlockKind {
+  DEEP_WORK
+  EVENT
+}
+
+// Times are a local date plus minutes after midnight, so 9:00 stays 9:00 wherever you are.
+// Deleting a goal or milestone keeps its blocks and clears the link.
+
+model TimeBlock {
+  id          String     @id @default(uuid())
+  userId      String
+  title       String
+  notes       String?
+  kind        BlockKind  @default(DEEP_WORK)
+  localDate   DateTime   @db.Date
+  startMinute Int? // empty means all day
+  durationMin Int?
+  goalId      String?
+  milestoneId String?
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal        Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  @@index([userId, localDate])
+  @@index([milestoneId])
+}
+
+model BlockSeries { // a weekly repeat
+  id          String     @id @default(uuid())
+  userId      String
+  title       String
+  notes       String?
+  kind        BlockKind  @default(DEEP_WORK)
+  weekdays    Int[] // 1 = Monday, 7 = Sunday
+  startMinute Int? // empty means all day
+  durationMin Int?
+  startsOn    DateTime   @db.Date
+  endsOn      DateTime?  @db.Date
+  goalId      String?
+  milestoneId String?
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal        Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startsOn])
+  @@index([milestoneId])
+}

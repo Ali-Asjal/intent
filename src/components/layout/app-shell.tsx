@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
+import { AccountSection } from './account';
 import { segmentedGroup, segmentedItem } from './segmented';
 import { SessionDock } from './session-dock';
 import { sidebarId, sidebarToggleId, useSidebar } from './use-sidebar';
@@ -80,16 +81,18 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        {/* Below 60rem the dock reaches under the sidebar, so it needs room to scroll clear. */}
         <aside
           id={sidebarId}
           aria-label="Sidebar"
           className={cn(
-            'flex shrink-0 flex-col gap-6 overflow-y-auto px-4 transition-[max-height,padding,margin,visibility] duration-200 motion-reduce:transition-none md:w-64 md:pt-3 md:pb-28',
+            'flex shrink-0 flex-col gap-6 overflow-y-auto px-4 transition-[max-height,padding,margin,visibility] duration-200 motion-reduce:transition-none md:w-64 md:pt-3 md:pb-28 min-[60rem]:pb-3',
             narrowOpen ? 'max-md:max-h-[45dvh] max-md:py-3' : 'max-md:invisible max-md:max-h-0',
             !wideOpen && 'md:invisible md:-ml-64',
           )}
         >
           {sidebar}
+          <AccountSection />
         </aside>
         <main
           id="main"
