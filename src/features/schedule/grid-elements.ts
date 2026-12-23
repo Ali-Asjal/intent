@@ -1,4 +1,5 @@
 import type { LocalDate } from '@/domain/schedule/calendar';
+import { dayMinutes } from '@/domain/schedule/layout';
 
 /**
  * The parts of the time grid on screen, so that dragging and the keyboard can measure and scroll
@@ -23,6 +24,31 @@ export class GridElements {
   setColumn(date: LocalDate, element: HTMLElement | null) {
     if (element) this.columns.set(date, element);
     else this.columns.delete(date);
+  }
+
+  /** Where a time, or a day's all-day cell, is in the window. */
+  rectOf({
+    date,
+    startMinute,
+    durationMin,
+  }: {
+    date: LocalDate;
+    startMinute: number | null;
+    durationMin: number | null;
+  }): DOMRect {
+    const column = this.columns.get(date)?.getBoundingClientRect();
+    if (!column) return new DOMRect();
+    if (startMinute === null) {
+      const bottom = this.header?.getBoundingClientRect().bottom ?? column.top;
+      return new DOMRect(column.left, bottom - 36, column.width, 36);
+    }
+    const perMinute = column.height / dayMinutes;
+    return new DOMRect(
+      column.left,
+      column.top + startMinute * perMinute,
+      column.width,
+      (durationMin ?? 0) * perMinute,
+    );
   }
 
   scrollTo(top: number) {

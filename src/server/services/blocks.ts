@@ -71,6 +71,10 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
       return {
         ...contentOf(row),
         id: row.id,
+        completed:
+          occurrence.source === 'stored' &&
+          row.kind === 'TASK' &&
+          occurrence.block.row.completedAt !== null,
         date: occurrence.date,
         color: colorOf(row.goal),
         ...(occurrence.source === 'stored'
@@ -124,6 +128,10 @@ async function merge(
   return next;
 }
 
+/** Ticking twice keeps the first time. `undefined` leaves it as it is. */
+const completion = (completed: boolean | undefined, current: Date | null = null) =>
+  completed === undefined ? undefined : completed ? (current ?? new Date()) : null;
+
 async function requireBlock(userId: string, id: string) {
   const block = await db().timeBlock.findFirst({ where: { id, userId, isSkipped: false } });
   if (!block) throw new NotFoundError();
@@ -138,6 +146,7 @@ export async function updateBlock(userId: string, id: string, changes: UpdateBlo
       ...(await merge(userId, contentOf(block), changes)),
       localDate: changes.date && toDate(changes.date),
       isImportant: changes.isImportant,
+      completedAt: completion(changes.completed, block.completedAt),
     },
   });
 }
@@ -180,6 +189,7 @@ export async function updateOccurrence(
       occurrenceDate: toDate(date),
       localDate: toDate(changes.date ?? date),
       isImportant: changes.isImportant,
+      completedAt: completion(changes.completed),
     },
   });
 }
@@ -215,9 +225,11 @@ export async function updateSeries(
     select: { id: true, occurrenceDate: true },
   });
   const nextId = crypto.randomUUID();
-  // A day already moved on its own, or marked as important, has to stay a record of its own.
+  // A day already moved on its own, ticked off or marked as important, has to stay a record of its own.
   const keep =
-    stored && (stored.isImportant || toLocalDate(stored.localDate) !== from) ? stored : null;
+    stored && (stored.isImportant || stored.completedAt || toLocalDate(stored.localDate) !== from)
+      ? stored
+      : null;
 
   await db().$transaction([
     db().blockSeries.create({

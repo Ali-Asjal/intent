@@ -1,7 +1,7 @@
 'use client';
 
 import { useDraggable } from '@dnd-kit/core';
-import { Plus, Repeat as RepeatIcon } from 'lucide-react';
+import { Circle, CircleCheck, Plus, Repeat as RepeatIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { cn } from '@/components/ui/cn';
 import type { Block } from '@/contracts/blocks';
@@ -9,7 +9,7 @@ import { formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, resizeTo, selectionBetween, step } from '@/domain/schedule/grid';
 import { dayMinutes, layoutDay, shortestShown, type Timed } from '@/domain/schedule/layout';
-import { goalColorClasses } from '../goals/colors';
+import { fillOf, kindLabels } from './block-style';
 import type { GridElements } from './grid-elements';
 import { dayFormat, timeRange } from './format';
 import { keyOf } from './requests';
@@ -33,6 +33,7 @@ type TimeGridProps = {
   elements: GridElements;
   onOpen: (block: Block) => void;
   onCreate: (slot: Slot) => void;
+  onToggle: (block: Block) => void;
   /** Keyboard moving and resizing: each call shows a new position. */
   onAdjust: (block: Block, slot: Slot) => void;
   onCommit: () => void;
@@ -339,7 +340,7 @@ function Ghost({ slot, title }: { slot: Timed; title: string }) {
 
 type BlockCardProps = Pick<
   TimeGridProps,
-  'onOpen' | 'onAdjust' | 'onCommit' | 'onCancel' | 'days'
+  'onOpen' | 'onAdjust' | 'onCommit' | 'onCancel' | 'onToggle' | 'days'
 > & {
   block: Block;
   instructions: string;
@@ -356,6 +357,7 @@ function BlockCard({
   onAdjust,
   onCommit,
   onCancel,
+  onToggle,
 }: BlockCardProps) {
   const key = keyOf(block);
   const {
@@ -401,11 +403,14 @@ function BlockCard({
   }
 
   return (
-    <div className={cn(style && 'absolute p-px', isDragging && 'opacity-40')} style={style}>
+    <div
+      className={cn(style ? 'absolute p-px' : 'relative', isDragging && 'opacity-40')}
+      style={style}
+    >
       <button
         ref={setMoveRef}
         type="button"
-        aria-label={`${block.title}, ${time}, ${dayFormat.format(block.date)}${block.seriesId ? ', repeats' : ''}`}
+        aria-label={`${block.title}, ${time}, ${dayFormat.format(block.date)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}`}
         aria-describedby={instructions}
         {...moveListeners}
         onKeyDown={onKeyDown}
@@ -423,25 +428,37 @@ function BlockCard({
           onCommit();
         }}
         className={cn(
-          'flex w-full cursor-pointer touch-none gap-1.5 overflow-hidden rounded-md border bg-muted px-1.5 text-left text-xs hover:border-input',
-          style ? 'h-full' : 'items-center py-0.5',
+          'flex w-full cursor-pointer touch-none overflow-hidden rounded-md px-1.5 text-left text-xs hover:brightness-110',
+          style ? 'h-full flex-col' : 'items-center py-0.5',
+          block.kind === 'TASK' && 'pl-6',
+          fillOf(block),
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            'my-0.5 w-1 shrink-0 self-stretch rounded-full',
-            block.color ? goalColorClasses[block.color] : 'bg-primary',
-          )}
-        />
-        <span className="min-w-0">
-          <span className="block truncate font-medium">
-            {block.seriesId && <RepeatIcon aria-hidden className="mr-1 inline size-3" />}
-            {block.title}
-          </span>
-          {style && <span className="block truncate text-muted-foreground">{time}</span>}
+        <span className="block max-w-full truncate font-medium">
+          {block.seriesId && <RepeatIcon aria-hidden className="mr-1 inline size-3" />}
+          {block.title}
         </span>
+        {/* The space keeps the title and time apart in the text that the label is checked against. */}{' '}
+        {style && <span className="block max-w-full truncate">{time}</span>}
       </button>
+      {block.kind === 'TASK' && (
+        // Beside the block, not inside it: a button cannot hold another.
+        <button
+          type="button"
+          aria-pressed={block.completed}
+          aria-label={`Done: ${block.title}, ${dayFormat.format(block.date)}`}
+          className="absolute top-0.5 left-1 flex size-5 cursor-pointer items-center justify-center rounded-full text-neutral-950 hover:bg-black/15"
+          onClick={() => {
+            onToggle(block);
+          }}
+        >
+          {block.completed ? (
+            <CircleCheck aria-hidden className="size-3.5" />
+          ) : (
+            <Circle aria-hidden className="size-3.5" />
+          )}
+        </button>
+      )}
       {style && (
         // For the pointer only: Shift with the arrow keys does the same.
         <span

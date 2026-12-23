@@ -74,6 +74,19 @@ function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) 
 
   return (
     <div className="flex flex-col gap-3">
+      {block.kind === 'TASK' && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={change.isPending}
+          onClick={() => {
+            run(editRequest(block, { completed: !block.completed }, 'day'));
+          }}
+        >
+          {block.completed ? 'Mark not done' : 'Mark complete'}
+        </Button>
+      )}
       {/* Kept mounted while the question shows, so nothing typed is lost. */}
       <div hidden={edits !== null}>
         <BlockForm

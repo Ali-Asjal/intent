@@ -14,10 +14,12 @@ import { defaultLength } from '@/domain/schedule/grid';
 import { useBlockChange, useBlocks } from './api';
 import { EditBlockDialog, NewBlockDialog, ScopeChoice } from './block-dialogs';
 import { emptyValues, newBlock, type BlockValues } from './block-form';
+import { untitled } from './block-style';
 import { CalendarSidebar } from './calendar-sidebar';
 import { dayFormat, rangeFormat, timeRange } from './format';
 import { editRequest, type BlockRequest } from './requests';
 import { GridElements } from './grid-elements';
+import { QuickAdd } from './quick-add';
 import { TimeGrid, type Preview, type Slot } from './time-grid';
 import { useCalendarDrag } from './use-calendar-drag';
 import { useNow } from './use-now';
@@ -48,6 +50,10 @@ export function ScheduleScreen() {
   const [selected, setSelected] = useState<LocalDate | null>(null);
   const [editing, setEditing] = useState<Block | null>(null);
   const [creating, setCreating] = useState<BlockValues | null>(null);
+  /** A block being added from the grid, before it is saved. */
+  const [quick, setQuick] = useState<BlockValues | null>(null);
+  /** What had focus when quick add opened. */
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   /** A new position that is being chosen by keyboard, asked about or saved. */
   const [placed, setPlaced] = useState<{ block: Block; slot: Slot } | null>(null);
   const [asking, setAsking] = useState(false);
@@ -103,14 +109,17 @@ export function ScheduleScreen() {
   });
 
   const preview: Preview | null =
-    drag.preview ?? (placed && { ...placed.slot, title: placed.block.title });
+    drag.preview ??
+    (placed && { ...placed.slot, title: placed.block.title }) ??
+    (quick && { ...quick, title: quick.title || untitled });
 
   function move(by: number) {
     if (date) setSelected(addDays(date, by));
   }
 
   function startBlock(slot: Slot) {
-    setCreating(emptyValues(slot.date, slot.startMinute, slot.durationMin));
+    setOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setQuick(emptyValues(slot.date, slot.startMinute, slot.durationMin));
   }
 
   return (
@@ -184,7 +193,7 @@ export function ScheduleScreen() {
               aria-label="New block"
               disabled={!date}
               onClick={() => {
-                if (date) startBlock({ date, startMinute: 9 * 60, durationMin: defaultLength });
+                if (date) setCreating(emptyValues(date, 9 * 60, defaultLength));
               }}
             >
               <Plus aria-hidden />
@@ -226,6 +235,9 @@ export function ScheduleScreen() {
               elements={elements}
               onOpen={setEditing}
               onCreate={startBlock}
+              onToggle={(block) => {
+                save(editRequest(block, { completed: !block.completed }, 'day'));
+              }}
               onAdjust={(block, slot) => {
                 setPlaced({ block, slot });
               }}
@@ -252,6 +264,23 @@ export function ScheduleScreen() {
           </div>
         )}
       </DragOverlay>
+
+      {quick && (
+        <QuickAdd
+          key={`${quick.date}:${String(quick.startMinute)}:${String(quick.durationMin)}`}
+          draft={quick}
+          elements={elements}
+          onChange={setQuick}
+          onMore={() => {
+            setCreating(quick);
+            setQuick(null);
+          }}
+          onClose={(restoreFocus) => {
+            setQuick(null);
+            if (restoreFocus) opener?.focus();
+          }}
+        />
+      )}
 
       <NewBlockDialog
         initial={creating}

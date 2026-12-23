@@ -11,7 +11,7 @@ export async function getHorizon(userId: string, today: string): Promise<Horizon
 
   const [blocks, milestones, goals] = await Promise.all([
     db().timeBlock.findMany({
-      where: { userId, isImportant: true, isSkipped: false, localDate: after },
+      where: { userId, isImportant: true, isSkipped: false, completedAt: null, localDate: after },
       include: { goal: goalFields },
     }),
     db().milestone.findMany({

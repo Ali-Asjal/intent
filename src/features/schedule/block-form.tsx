@@ -17,6 +17,7 @@ import type { LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
 import { dayMinutes } from '@/domain/schedule/layout';
 import { useGoals } from '../goals/api';
+import { kindLabels, untitled } from './block-style';
 import { weekdayName } from './format';
 
 export type BlockValues = {
@@ -43,7 +44,7 @@ export const emptyValues = (
   startMinute,
   durationMin,
   repeat: 'none',
-  kind: 'DEEP_WORK',
+  kind: 'EVENT',
   goalId: null,
   milestoneId: null,
   isImportant: false,
@@ -62,6 +63,7 @@ export const valuesOf = (block: Block): BlockValues => ({
 
 export const newBlock = ({ notes, ...values }: BlockValues): CreateBlock => ({
   ...values,
+  title: values.title.trim() || untitled,
   notes: notes.trim() || null,
 });
 
@@ -69,7 +71,8 @@ export const newBlock = ({ notes, ...values }: BlockValues): CreateBlock => ({
 export function changesTo(block: Block, values: BlockValues): UpdateBlock {
   const before = valuesOf(block);
   const changes: UpdateBlock = {};
-  if (values.title.trim() !== before.title) changes.title = values.title;
+  const title = values.title.trim() || untitled;
+  if (title !== before.title) changes.title = title;
   if (values.notes.trim() !== before.notes) changes.notes = values.notes.trim() || null;
   if (values.date !== before.date) changes.date = values.date;
   if (values.startMinute !== before.startMinute || values.durationMin !== before.durationMin) {
@@ -90,8 +93,6 @@ function lengthLabel(minutes: number) {
   if (minutes % 30 === 0) return `${String(minutes / 60)} hour${minutes === 60 ? '' : 's'}`;
   return `${String(Math.floor(minutes / 60))} h ${String(minutes % 60)} min`;
 }
-
-const kindLabels: Record<BlockKind, string> = { DEEP_WORK: 'Deep work', EVENT: 'Event' };
 
 const fieldClasses = 'rounded-md border border-input bg-card px-3 text-sm disabled:opacity-50';
 
@@ -159,7 +160,7 @@ export function BlockForm({
         <Label htmlFor={`${id}-title`}>Title</Label>
         <Input
           id={`${id}-title`}
-          required
+          placeholder="Add title"
           maxLength={120}
           value={values.title}
           onChange={(event) => {
@@ -295,7 +296,7 @@ export function BlockForm({
           className={`h-9 ${fieldClasses}`}
           value={values.kind}
           onChange={(event) => {
-            set({ kind: blockKinds.find((kind) => kind === event.target.value) ?? 'DEEP_WORK' });
+            set({ kind: blockKinds.find((kind) => kind === event.target.value) ?? 'EVENT' });
           }}
         >
           {blockKinds.map((kind) => (

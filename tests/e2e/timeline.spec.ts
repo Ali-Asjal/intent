@@ -37,6 +37,7 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
 async function createByDragging(page: Page, title: string, from: number, to: number) {
   const day = column(page, 'Tue 22 Dec');
   await drag(page, await pointAt(day, from), await pointAt(day, to));
+  await page.getByRole('button', { name: 'More options' }).click();
   const dialog = page.getByRole('dialog', { name: 'New block' });
   await dialog.getByLabel('Title').fill(title);
   return dialog;
@@ -47,6 +48,45 @@ test('the current time is marked on today only', async ({ page }) => {
   await expect(line).toContainText('Current time 09:30');
   await page.getByRole('button', { name: 'Next day' }).click();
   await expect(line).toHaveCount(0);
+});
+
+test('events and tasks can be added straight from the grid, and tasks ticked off', async ({
+  page,
+}) => {
+  const day = column(page, 'Tue 22 Dec');
+  await drag(page, await pointAt(day, 10), await pointAt(day, 11));
+  const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
+  await expect(quickAdd.getByLabel('Title')).toBeFocused();
+  await expect(quickAdd).toContainText('10:00 – 11:00');
+  await expect(quickAdd.getByRole('button', { name: 'Event' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await quickAdd.getByLabel('Title').fill('Standup');
+  await page.keyboard.press('Enter');
+  await expect(blockNamed(page, 'Standup')).toHaveAccessibleName(/Event/);
+
+  // A click gives an hour, and the title can be left out.
+  const spot = await pointAt(day, 13.1);
+  await page.mouse.click(spot.x, spot.y);
+  await quickAdd.getByRole('button', { name: 'Task' }).click();
+  await quickAdd.getByRole('button', { name: 'Save' }).click();
+  await expect(quickAdd).toHaveCount(0);
+
+  const done = page.getByRole('button', { name: /^Done: \(No title\)/ });
+  await done.click();
+  await expect(done).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(done).toHaveAttribute('aria-pressed', 'true');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Escape leaves nothing behind.
+  await page.getByRole('button', { name: 'Add an all-day block on Tue 22 Dec' }).click();
+  await expect(quickAdd).toContainText('All day');
+  await page.keyboard.press('Escape');
+  await expect(quickAdd).toHaveCount(0);
+  await expect(page.getByTestId('preview')).toHaveCount(0);
 });
 
 test('a block can be dragged out, moved and resized', async ({ page }) => {
@@ -83,6 +123,7 @@ test('blocks can be added, moved and resized with the keyboard', async ({ page }
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Shift+ArrowDown');
   await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'More options' }).click();
   const dialog = page.getByRole('dialog', { name: 'New block' });
   await expect(dialog.getByLabel('Time')).toHaveValue('09:15');
   await expect(dialog.getByLabel('Length')).toHaveValue('75');

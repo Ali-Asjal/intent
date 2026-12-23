@@ -62,7 +62,7 @@ export const createBlockSchema = z
 
 /** Changes to a one-off block, or to one day of a repeat. */
 export const updateBlockSchema = z
-  .strictObject({ ...fields, isImportant: z.boolean() })
+  .strictObject({ ...fields, isImportant: z.boolean(), completed: z.boolean() })
   .partial()
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay);
@@ -99,6 +99,8 @@ export const blockSchema = z.object({
   startMinute: startMinute.nullable(),
   durationMin: durationMin.nullable(),
   isImportant: z.boolean(),
+  /** A task that has been ticked off. */
+  completed: z.boolean(),
   goalId: z.string().nullable(),
   milestoneId: z.string().nullable(),
   color: z.enum(goalColors).nullable(),

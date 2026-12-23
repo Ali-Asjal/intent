@@ -196,6 +196,21 @@ describe('a day and all that follow', () => {
   });
 });
 
+describe('tasks', () => {
+  it('are ticked off one day at a time, and stay ticked', async () => {
+    const guest = await newGuest();
+    await add(guest, { ...weekly, kind: 'TASK' });
+    const [, second] = await blocksOf(guest);
+    if (!second) throw new Error('Expected a second week');
+
+    expect((await editDay(guest, second, { completed: true })).status).toBe(204);
+    await editFrom(guest, second, { startMinute: 600, durationMin: 60 });
+
+    const done = (await blocksOf(guest)).filter((block) => block.completed);
+    expect(done.map((block) => block.date)).toEqual(['2026-12-29']);
+  });
+});
+
 describe('ownership and validation', () => {
   it('refuses another user’s blocks, days, series and links', async () => {
     const { guest, first, second } = await guestWithSeries();

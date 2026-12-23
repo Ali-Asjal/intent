@@ -125,6 +125,7 @@ model Milestone {
 enum BlockKind {
   DEEP_WORK
   EVENT
+  TASK
 }
 
 // Times are a local date plus minutes after midnight, so 9:00 stays 9:00 wherever you are.
@@ -147,6 +148,7 @@ model TimeBlock {
   // replaces, which stays the same when the block moves.
   seriesId       String?
   occurrenceDate DateTime?    @db.Date
+  completedAt    DateTime? // tasks only
   isSkipped      Boolean      @default(false)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   goal           Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)

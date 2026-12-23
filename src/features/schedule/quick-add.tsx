@@ -1,0 +1,129 @@
+'use client';
+
+import { X } from 'lucide-react';
+import { Popover } from 'radix-ui';
+import { useMemo, useRef, type SyntheticEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { segmentedGroup, segmentedItem } from '@/components/layout/segmented';
+import { blockKinds } from '@/domain/schedule/blocks';
+import { useBlockChange } from './api';
+import { newBlock, type BlockValues } from './block-form';
+import { kindLabels } from './block-style';
+import { dayFormat, timeRange } from './format';
+import type { GridElements } from './grid-elements';
+
+type QuickAddProps = {
+  draft: BlockValues;
+  elements: GridElements;
+  onChange: (draft: BlockValues) => void;
+  /** Opens the full form with what has been entered so far. */
+  onMore: () => void;
+  /** `restoreFocus` is false when the visitor has clicked somewhere else. */
+  onClose: (restoreFocus: boolean) => void;
+};
+
+/** The small card beside a new block: a title, what it is, and Save. */
+export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAddProps) {
+  const change = useBlockChange();
+  const clickedAway = useRef(false);
+  const { date, startMinute, durationMin } = draft;
+  const anchor = useMemo(
+    () => ({
+      current: {
+        getBoundingClientRect: () => elements.rectOf({ date, startMinute, durationMin }),
+      },
+    }),
+    [elements, date, startMinute, durationMin],
+  );
+
+  function submit(event: SyntheticEvent) {
+    event.preventDefault();
+    change.mutate(
+      { method: 'POST', path: '/blocks', body: newBlock(draft) },
+      {
+        onSuccess: () => {
+          onClose(true);
+        },
+      },
+    );
+  }
+
+  return (
+    <Popover.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose(!clickedAway.current);
+      }}
+    >
+      <Popover.Anchor virtualRef={anchor} />
+      <Popover.Portal>
+        <Popover.Content
+          side="right"
+          align="start"
+          sideOffset={8}
+          collisionPadding={12}
+          aria-label="Quick add"
+          onInteractOutside={() => {
+            clickedAway.current = true;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          className="z-50 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border bg-card p-3 shadow-2xl"
+        >
+          <form onSubmit={submit} className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Input
+                aria-label="Title"
+                placeholder="Add title"
+                maxLength={120}
+                value={draft.title}
+                onChange={(event) => {
+                  onChange({ ...draft, title: event.target.value });
+                }}
+              />
+              <Popover.Close asChild>
+                <Button variant="ghost" size="icon" aria-label="Close" className="size-8">
+                  <X aria-hidden />
+                </Button>
+              </Popover.Close>
+            </div>
+            <div role="group" aria-label="Type" className={`self-start ${segmentedGroup}`}>
+              {blockKinds.map((kind) => (
+                <Button
+                  key={kind}
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={draft.kind === kind}
+                  className={segmentedItem(draft.kind === kind)}
+                  onClick={() => {
+                    onChange({ ...draft, kind });
+                  }}
+                >
+                  {kindLabels[kind]}
+                </Button>
+              ))}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {dayFormat.format(date)}, {timeRange(startMinute, durationMin)}
+            </p>
+            {change.error && (
+              <p role="alert" className="text-sm">
+                {change.error.message}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={onMore}>
+                More options
+              </Button>
+              <Button type="submit" size="sm" disabled={change.isPending}>
+                Save
+              </Button>
+            </div>
+          </form>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
