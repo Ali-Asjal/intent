@@ -1,0 +1,110 @@
+'use client';
+
+import { PanelLeft } from 'lucide-react';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/components/ui/cn';
+import { segmentedGroup, segmentedItem } from './segmented';
+import { SessionDock } from './session-dock';
+import { sidebarId, sidebarToggleId, useSidebar } from './use-sidebar';
+
+export type Workspace = 'calendar' | 'goals' | 'sessions';
+
+// Sessions is reached from the dock, so it is not part of the switcher.
+const modes = [
+  { workspace: 'calendar', label: 'Calendar', href: '/today' },
+  { workspace: 'goals', label: 'Goals', href: '/goals' },
+] as const;
+
+type AppShellProps = {
+  workspace: Workspace;
+  /** The page title and controls on the left of the header. */
+  toolbar: ReactNode;
+  /** Page controls on the right, before the workspace switcher. */
+  actions?: ReactNode;
+  sidebar: ReactNode;
+  children: ReactNode;
+};
+
+/** The frame around every workspace: header, sidebar, main area and floating dock. */
+export function AppShell({ workspace, toolbar, actions, sidebar, children }: AppShellProps) {
+  const { open, wideOpen, narrowOpen, toggle } = useSidebar();
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <Button
+          id={sidebarToggleId}
+          variant="ghost"
+          size="icon"
+          aria-label="Sidebar"
+          aria-expanded={open}
+          aria-controls={sidebarId}
+          aria-keyshortcuts="Control+B Meta+B"
+          title="Show or hide the sidebar (Ctrl+B)"
+          onClick={toggle}
+        >
+          <PanelLeft aria-hidden />
+        </Button>
+        <span className="hidden text-lg font-semibold sm:inline">Intent</span>
+        {toolbar}
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          {actions}
+          <nav aria-label="Workspace" className={segmentedGroup}>
+            {modes.map((mode) => {
+              const current = workspace === mode.workspace;
+              return (
+                <Button
+                  key={mode.href}
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className={segmentedItem(current)}
+                >
+                  <Link href={mode.href} aria-current={current ? 'page' : undefined}>
+                    {mode.label}
+                  </Link>
+                </Button>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        <aside
+          id={sidebarId}
+          aria-label="Sidebar"
+          className={cn(
+            'flex shrink-0 flex-col gap-6 overflow-y-auto px-4 transition-[max-height,padding,margin,visibility] duration-200 motion-reduce:transition-none md:w-64 md:pt-3 md:pb-28',
+            narrowOpen ? 'max-md:max-h-[45dvh] max-md:py-3' : 'max-md:invisible max-md:max-h-0',
+            !wideOpen && 'md:invisible md:-ml-64',
+          )}
+        >
+          {sidebar}
+        </aside>
+        <main
+          id="main"
+          tabIndex={-1}
+          // The sidebar provides the left gap while it is showing.
+          className={cn(
+            'min-h-0 min-w-0 flex-1 scroll-pb-28 overflow-y-auto px-2',
+            wideOpen && 'md:pl-0',
+          )}
+        >
+          {children}
+        </main>
+      </div>
+
+      <SessionDock onSessions={workspace === 'sessions'} />
+    </div>
+  );
+}
