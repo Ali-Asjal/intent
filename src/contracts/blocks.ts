@@ -62,6 +62,10 @@ const inOneDay = { error: 'A block must end by midnight.' };
 export const createBlockSchema = z
   .strictObject({
     ...fields,
+    /** Made in the browser, so the block can be changed before the reply arrives. */
+    id: z.uuid().optional(),
+    /** The ID for the milestone that a new task adds to its goal. */
+    newMilestoneId: z.uuid().optional(),
     notes: notes.default(null),
     kind: fields.kind.default('DEEP_WORK'),
     color: fields.color.default(null),
@@ -101,7 +105,12 @@ export const updateBlockSchema = z
 export const updateSeriesSchema = z
   .strictObject(fields)
   .partial()
-  .extend({ from: localDate, all: z.boolean().optional() })
+  .extend({
+    from: localDate,
+    all: z.boolean().optional(),
+    /** The ID for the series that the following days move to. */
+    nextId: z.uuid().optional(),
+  })
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay);
 

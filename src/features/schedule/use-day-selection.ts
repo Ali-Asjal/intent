@@ -18,6 +18,8 @@ const inOrder = ({ from, to }: Range): [LocalDate, LocalDate] =>
 /** Dragging with a mouse or pen across a row or month of day cells. */
 export function useDaySelection(
   cells: ReadonlyMap<LocalDate, HTMLElement>,
+  /** A card is open, so a press only closes it. */
+  busy: boolean,
   onSelect: (first: LocalDate, last: LocalDate) => void,
 ) {
   const [range, setRange] = useState<Range | null>(null);
@@ -96,11 +98,12 @@ export function useDaySelection(
       onPointerDown: (event: PointerEvent) => {
         pointer.current = event.pointerType;
         // Touch scrolls instead, and a tap picks one day.
-        if (event.button === 0 && event.pointerType !== 'touch') update({ from: day, to: day });
+        if (event.button === 0 && event.pointerType !== 'touch' && !busy)
+          update({ from: day, to: day });
       },
       onClick: (event: MouseEvent) => {
         // A mouse or pen is handled when released, after any drag.
-        if (event.detail === 0 || pointer.current === 'touch') onSelect(day, day);
+        if (event.detail === 0 || (pointer.current === 'touch' && !busy)) onSelect(day, day);
       },
     }),
   };

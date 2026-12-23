@@ -28,7 +28,8 @@ type MonthViewProps = {
   blocks: CalendarBlock[];
   preview: Preview | null;
   elements: GridElements;
-  onOpen: (block: Block) => void;
+  busy: boolean;
+  onOpen: (block: Block, element: HTMLElement) => void;
   onCreate: (slot: Slot) => void;
   onShowDay: (date: LocalDate) => void;
 };
@@ -40,6 +41,7 @@ export function MonthView({
   blocks,
   preview,
   elements,
+  busy,
   onOpen,
   onCreate,
   onShowDay,
@@ -52,7 +54,7 @@ export function MonthView({
       durationMin: null,
     });
   };
-  const selection = useDaySelection(elements.cells, create);
+  const selection = useDaySelection(elements.cells, busy, create);
   const weeks = Array.from({ length: days.length / 7 }, (_, index) =>
     days.slice(index * 7, index * 7 + 7),
   );
@@ -162,7 +164,7 @@ function Bar({
 }: {
   bar: Segment<CalendarBlock>;
   week: LocalDate;
-  onOpen: (block: Block) => void;
+  onOpen: (block: Block, element: HTMLElement) => void;
 }) {
   // A block running over two weeks has a bar in each.
   const { setNodeRef, listeners, isDragging } = useDraggable({
@@ -186,8 +188,8 @@ function Bar({
         isDragging && 'opacity-40',
       )}
       style={{ gridColumn: `${String(start + 1)} / span ${String(length)}`, gridRow: lane + 2 }}
-      onClick={() => {
-        onOpen(block);
+      onClick={(event) => {
+        onOpen(block, event.currentTarget);
       }}
     >
       {block.kind === 'TASK' && <Tick aria-hidden className="size-3 shrink-0" />}

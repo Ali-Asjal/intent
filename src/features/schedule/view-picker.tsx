@@ -92,7 +92,7 @@ export function ViewPicker({
           onCloseAutoFocus={(event) => {
             if (hovered.current) event.preventDefault();
           }}
-          className="z-50 min-w-32 rounded-lg border bg-raised p-1 shadow-xl"
+          className="animate-pop-in z-50 min-w-32 rounded-lg border bg-raised p-1 shadow-xl"
         >
           <DropdownMenu.RadioGroup
             value={view}

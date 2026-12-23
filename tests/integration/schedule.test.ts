@@ -468,6 +468,50 @@ describe('two edits of the same day at once', () => {
   });
 });
 
+describe('IDs made in the browser', () => {
+  it('are used for a block and its new milestone, and are safe to send again', async () => {
+    const guest = await newGuest();
+    const goals = goalListSchema.parse(await (await read(getGoals, guest, '/goals')).json()).goals;
+    const task: CreateBlock = {
+      id: crypto.randomUUID(),
+      newMilestoneId: crypto.randomUUID(),
+      title: 'Write',
+      kind: 'TASK',
+      goalId: goals[0]?.id,
+      date: '2026-12-22',
+      startMinute: 540,
+      durationMin: 60,
+    };
+    expect((await add(guest, task)).status).toBe(204);
+    expect((await add(guest, task)).status).toBe(204);
+    expect(await blocksOf(guest)).toMatchObject([
+      { id: task.id, milestoneId: task.newMilestoneId },
+    ]);
+
+    // Someone else's ID is neither shown nor overwritten.
+    expect((await add(other, { ...task, kind: 'EVENT', goalId: null })).status).toBe(404);
+    expect((await blocksOf(guest))[0]?.title).toBe('Write');
+  });
+
+  it('name the series that following events move to', async () => {
+    const { guest, first, second } = await guestWithSeries();
+    const nextId = crypto.randomUUID();
+    const change = { startMinute: 600, durationMin: 60 };
+    expect((await editFrom(guest, second, { ...change, nextId })).status).toBe(204);
+    expect((await blocksOf(guest)).map((block) => block.seriesId)).toEqual([
+      first.seriesId,
+      nextId,
+      nextId,
+      nextId,
+    ]);
+
+    const taken = await editFrom(guest, first, { title: 'No', nextId });
+    expect(taken.status).toBe(404);
+    // Nothing of the refused change is left.
+    expect((await blocksOf(guest)).every((block) => block.title === 'Practise')).toBe(true);
+  });
+});
+
 describe('ownership and validation', () => {
   it('refuses another user’s blocks, days, series and links', async () => {
     const { guest, first, second } = await guestWithSeries();
