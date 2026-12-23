@@ -139,6 +139,7 @@ model TimeBlock {
   kind           BlockKind    @default(DEEP_WORK)
   color          String? // chosen by hand, otherwise the goal or type decides
   localDate      DateTime     @db.Date
+  endDate        DateTime?    @db.Date // the last day of an all-day block that covers several
   startMinute    Int? // empty means all day
   durationMin    Int?
   isImportant    Boolean      @default(false) // shown in the horizon

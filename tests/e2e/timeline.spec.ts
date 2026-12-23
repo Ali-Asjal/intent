@@ -245,8 +245,8 @@ test('the view menu opens on hover and offers a month', async ({ page }) => {
   const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
   await quickAdd.getByLabel('Title').fill('Wrap presents');
   await page.keyboard.press('Enter');
-  const chip = column(page, 'Thu 24 Dec').getByRole('button', { name: /^Wrap presents, All day/ });
-  await expect(chip).toBeVisible();
+  const chip = blockNamed(page, 'Wrap presents');
+  await expect(chip).toHaveAccessibleName(/All day, Thu 24 Dec, Event/);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   const from = await chip.boundingBox();
@@ -257,14 +257,51 @@ test('the view menu opens on hover and offers a month', async ({ page }) => {
     { x: from.x + 10, y: from.y + from.height / 2 },
     { x: to.x + to.width / 2, y: to.y + 60 },
   );
-  await expect(
-    column(page, 'Tue 29 Dec').getByRole('button', { name: /^Wrap presents/ }),
-  ).toBeVisible();
+  await expect(chip).toHaveAccessibleName(/Tue 29 Dec/);
 
   await page.getByRole('button', { name: 'Next month' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('January 2027');
   await page.getByRole('button', { name: 'Show Friday 1 January' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Fri 1 Jan');
+});
+
+test('several days can be selected in the month, giving one block', async ({ page }) => {
+  await chooseView(page, 'Month');
+  const middle = async (day: string) => {
+    const box = await column(page, day).boundingBox();
+    if (!box) throw new Error('The day is not on screen');
+    return { x: box.x + box.width / 2, y: box.y + box.height - 8 };
+  };
+
+  // Backwards and across two weeks, which must work the same.
+  await drag(page, await middle('Tue 29 Dec'), await middle('Fri 25 Dec'));
+  const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
+  await expect(quickAdd).toContainText('Fri 25 Dec to Tue 29 Dec, All day');
+  await quickAdd.getByLabel('Title').fill('Holiday');
+  await page.keyboard.press('Enter');
+
+  // One block, drawn as a bar in each week it touches.
+  const bars = blockNamed(page, 'Holiday');
+  await expect(bars).toHaveCount(2);
+  await expect(bars.first()).toHaveAccessibleName(/Fri 25 Dec to Tue 29 Dec/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Picked up by its second day and moved a week earlier, it keeps its length.
+  const box = await bars.first().boundingBox();
+  const saturday = await middle('Sat 26 Dec');
+  if (!box) throw new Error('No bar');
+  await drag(page, { x: saturday.x, y: box.y + box.height / 2 }, await middle('Sat 19 Dec'));
+  // Friday to Tuesday again, so still a bar in two weeks.
+  await expect(bars.first()).toHaveAccessibleName(/Fri 18 Dec to Tue 22 Dec/);
+  await expect(bars).toHaveCount(2);
+
+  await chooseView(page, 'Week');
+  await expect(bars).toHaveAccessibleName(/Fri 18 Dec to Tue 22 Dec/);
+  await bars.click();
+  const dialog = page.getByRole('dialog', { name: 'Holiday' });
+  await dialog.getByLabel('Ends on').fill('2026-12-23');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(bars).toHaveAccessibleName(/Fri 18 Dec to Wed 23 Dec/);
 });
 
 test('calendars can be switched off, and the choice is remembered', async ({ page }) => {

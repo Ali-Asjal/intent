@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { blockSchema, type Block } from '@/contracts/blocks';
+import { addDays, daysBetween } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, resizeTo } from '@/domain/schedule/grid';
 import { dayMinutes } from '@/domain/schedule/layout';
 import type { GridElements } from './grid-elements';
@@ -62,6 +63,8 @@ export function useCalendarDrag({ elements, onMoved }: Options) {
   const pointer = useRef({ x: 0, y: 0 });
   /** How far down a moved block it was picked up, so it doesn't jump to the pointer. */
   const grabbedAt = useRef(0);
+  /** Which day of a block covering several was picked up, counted from its first. */
+  const grabbedDay = useRef(0);
 
   useEffect(() => {
     const track = (event: globalThis.PointerEvent) => {
@@ -83,14 +86,17 @@ export function useCalendarDrag({ elements, onMoved }: Options) {
       return { date, ...resizeTo(startMinute, at.minute) };
     }
     if (!at) return null;
+    const { block } = item;
+    const date = addDays(at.date, -grabbedDay.current);
+    const endDate = block.endDate && addDays(date, daysBetween(block.date, block.endDate));
     // Moving to another day of the month keeps the time.
     if (at.month) {
-      const { startMinute, durationMin } = item.block;
-      return { date: at.date, startMinute, durationMin };
+      const { startMinute, durationMin } = block;
+      return { date, endDate, startMinute, durationMin };
     }
-    if (at.minute === null) return { date: at.date, startMinute: null, durationMin: null };
-    const length = item.block.durationMin ?? defaultLength;
-    return { date: at.date, ...placeAt(at.minute - grabbedAt.current, length) };
+    if (at.minute === null) return { date, endDate, startMinute: null, durationMin: null };
+    const length = block.durationMin ?? defaultLength;
+    return { date: at.date, endDate: null, ...placeAt(at.minute - grabbedAt.current, length) };
   }
 
   function reset() {
@@ -106,11 +112,14 @@ export function useCalendarDrag({ elements, onMoved }: Options) {
       if (!item) return;
       setDragged(item);
       grabbedAt.current = 0;
-      if (item.type === 'move' && item.block.startMinute !== null && elements.cells.size === 0) {
-        const press = activatorEvent as globalThis.PointerEvent;
-        const at = pointedAt(elements, { x: press.clientX, y: press.clientY });
-        if (at?.minute != null) grabbedAt.current = at.minute - item.block.startMinute;
-      }
+      grabbedDay.current = 0;
+      if (item.type !== 'move') return;
+      const press = activatorEvent as globalThis.PointerEvent;
+      const at = pointedAt(elements, { x: press.clientX, y: press.clientY });
+      if (!at) return;
+      const { startMinute, date } = item.block;
+      if (at.minute !== null && startMinute !== null) grabbedAt.current = at.minute - startMinute;
+      else grabbedDay.current = daysBetween(date, at.date);
     },
     onDragMove: () => {
       if (!dragged) return;

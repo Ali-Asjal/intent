@@ -16,6 +16,8 @@ export type StoredBlock = {
   seriesId: string | null;
   occurrenceDate: LocalDate | null;
   date: LocalDate;
+  /** The last day, for a block covering more than one. */
+  endDate?: LocalDate | null;
   isSkipped: boolean;
 };
 
@@ -52,7 +54,9 @@ export function expandSchedule<
 
   return [
     ...stored
-      .filter((block) => !block.isSkipped && block.date >= from && block.date <= to)
+      .filter(
+        (block) => !block.isSkipped && (block.endDate ?? block.date) >= from && block.date <= to,
+      )
       .map((block) => ({ source: 'stored' as const, block, date: block.date })),
     ...series.flatMap((one) =>
       datesInRange(one, from, to)

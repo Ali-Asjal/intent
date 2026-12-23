@@ -197,6 +197,64 @@ describe('a day and all that follow', () => {
   });
 });
 
+describe('blocks covering several days', () => {
+  const trip: CreateBlock = {
+    title: 'Trip',
+    date: '2026-12-22',
+    endDate: '2026-12-24',
+    startMinute: null,
+    durationMin: null,
+  };
+
+  async function guestWithTrip() {
+    const guest = await newGuest();
+    await add(guest, trip);
+    const [block] = await blocksOf(guest);
+    if (!block) throw new Error('Expected a block');
+    const patch = (body: unknown) =>
+      call(patchBlock, {
+        cookie: guest.cookie,
+        method: 'PATCH',
+        body,
+        params: { blockId: block.id },
+      });
+    return { guest, patch };
+  }
+
+  it('is found on every day it covers', async () => {
+    const { guest } = await guestWithTrip();
+
+    expect(await blocksOf(guest, '2026-12-24', '2026-12-24')).toMatchObject([
+      { date: '2026-12-22', endDate: '2026-12-24' },
+    ]);
+    expect(await blocksOf(guest, '2026-12-25', '2026-12-25')).toEqual([]);
+  });
+
+  it('keeps its length when moved, and becomes one day when given a time', async () => {
+    const { guest, patch } = await guestWithTrip();
+
+    await patch({ date: '2026-12-29' });
+    expect(await blocksOf(guest)).toMatchObject([{ date: '2026-12-29', endDate: '2026-12-31' }]);
+
+    await patch({ startMinute: 540, durationMin: 60 });
+    expect(await blocksOf(guest)).toMatchObject([{ date: '2026-12-29', endDate: null }]);
+  });
+
+  it.each([
+    ['ends before it starts', { endDate: '2026-12-21' }],
+    ['has a time', { startMinute: 540, durationMin: 60 }],
+    ['repeats', { repeat: 'daily' }],
+  ])('is refused when it %s', async (_name, change) => {
+    const response = await call(postBlock, {
+      cookie: other.cookie,
+      method: 'POST',
+      body: { ...trip, ...change },
+    });
+
+    expect(response.status).toBe(400);
+  });
+});
+
 describe('tasks', () => {
   async function goalsOf({ cookie }: Guest) {
     return goalListSchema.parse(await (await call(getGoals, { cookie })).json()).goals;

@@ -10,7 +10,8 @@ import { blockKinds, formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { useGoals } from '../goals/api';
 import { useHorizon } from './api';
-import { colorFills, kindColors, kindLabels } from './block-style';
+import { goalColorClasses } from '../goals/colors';
+import { kindColors, kindLabels } from './block-style';
 import { dayFormat } from './format';
 import { MiniMonth } from './mini-month';
 
@@ -73,7 +74,7 @@ export function CalendarSidebar({
             <CalendarToggle
               key={kind}
               label={kind === 'DEEP_WORK' ? kindLabels[kind] : `${kindLabels[kind]}s`}
-              fill={colorFills[kindColors[kind]][0]}
+              fill={goalColorClasses[kindColors[kind]]}
               checked={!hidden.has(kindKey(kind))}
               onChange={() => {
                 onToggle(kindKey(kind));
@@ -89,7 +90,7 @@ export function CalendarSidebar({
               <CalendarToggle
                 key={goal.id}
                 label={goal.title}
-                fill={colorFills[goal.color][0]}
+                fill={goalColorClasses[goal.color]}
                 checked={!hidden.has(goalKey(goal.id))}
                 onChange={() => {
                   onToggle(goalKey(goal.id));
@@ -180,7 +181,7 @@ function Horizon({
                       aria-hidden
                       className={cn(
                         'size-2 shrink-0 rounded-full',
-                        item.color ? colorFills[item.color][0] : 'bg-primary',
+                        item.color ? goalColorClasses[item.color] : 'bg-primary',
                       )}
                     />
                     <span className="min-w-0 flex-1 truncate">

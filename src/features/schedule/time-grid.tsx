@@ -6,12 +6,13 @@ import { useId, useLayoutEffect, useState, type KeyboardEvent, type PointerEvent
 import { cn } from '@/components/ui/cn';
 import type { Block } from '@/contracts/blocks';
 import { formatMinute } from '@/domain/schedule/blocks';
-import type { LocalDate } from '@/domain/schedule/calendar';
+import { addDays, type LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, resizeTo, selectionBetween, step } from '@/domain/schedule/grid';
 import { dayMinutes, layoutDay, shortestShown, type Timed } from '@/domain/schedule/layout';
+import { coversDay, layoutSpans } from '@/domain/schedule/spans';
 import { fillOf, kindLabels } from './block-style';
 import type { GridElements } from './grid-elements';
-import { dayFormat, timeRange } from './format';
+import { dayFormat, daySpan, timeRange } from './format';
 import { keyOf } from './requests';
 
 const hourHeight = 48;
@@ -19,7 +20,13 @@ const hours = Array.from({ length: 24 }, (_, hour) => hour);
 const percent = (minutes: number) => `${String((minutes / dayMinutes) * 100)}%`;
 
 /** A place on the calendar. Both times are `null` for all day. */
-export type Slot = { date: LocalDate; startMinute: number | null; durationMin: number | null };
+export type Slot = {
+  date: LocalDate;
+  /** The last day, for a block covering more than one. */
+  endDate?: LocalDate | null;
+  startMinute: number | null;
+  durationMin: number | null;
+};
 
 /** Where a block is about to go, shown before it is saved. */
 export type Preview = Slot & { title: string };
@@ -93,9 +100,7 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
             </h2>
           ))}
           <span className="self-center pr-2 text-right text-xs text-muted-foreground">All day</span>
-          {days.map((day) => (
-            <AllDayCell key={day} day={day} instructions={instructions} {...props} />
-          ))}
+          <AllDayRow instructions={instructions} {...props} />
         </div>
 
         <div className="grid" style={{ ...columns, height: 24 * hourHeight }}>
@@ -135,38 +140,61 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
   );
 }
 
-function AllDayCell({
-  day,
-  instructions,
-  blocks,
-  preview,
-  ...props
-}: TimeGridProps & { day: LocalDate; instructions: string }) {
-  const found = blocks.filter((block) => block.date === day && block.startMinute === null);
+/** Blocks with no time, drawn as bars across the days they cover. */
+function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: string }) {
+  const { days, blocks, preview } = props;
+  const bars = layoutSpans(
+    blocks.filter((block) => block.startMinute === null),
+    days,
+  );
+  // One line more than the bars need, to leave room for adding.
+  const lines = Math.max(0, ...bars.map((bar) => bar.lane + 1)) + 1;
+  const planned = preview?.startMinute === null ? preview : null;
+
   return (
     <div
-      role="group"
-      aria-label={`All day, ${dayFormat.format(day)}`}
-      className="flex max-h-28 min-h-9 min-w-0 flex-col gap-1 overflow-y-auto border-t border-l p-1"
+      className="grid max-h-32 overflow-y-auto border-t"
+      style={{
+        gridColumn: '2 / -1',
+        gridTemplateColumns: `repeat(${String(days.length)}, minmax(0, 1fr))`,
+        gridAutoRows: 'minmax(1.5rem, auto)',
+      }}
     >
-      {found.map((block) => (
-        <BlockCard key={keyOf(block)} block={block} instructions={instructions} {...props} />
-      ))}
-      {preview?.date === day && preview.startMinute === null && (
-        <div className="rounded-md border-2 border-dashed border-primary px-2 text-xs">
-          {preview.title}
+      {days.map((day, index) => (
+        <div
+          key={day}
+          role="group"
+          aria-label={`All day, ${dayFormat.format(day)}`}
+          className={cn(
+            'flex min-h-9 flex-col justify-end border-l',
+            planned && coversDay(planned, day) && 'bg-muted',
+          )}
+          style={{ gridColumn: index + 1, gridRow: `1 / span ${String(lines)}` }}
+        >
+          <button
+            type="button"
+            aria-label={`Add an all-day block on ${dayFormat.format(day)}`}
+            className="flex flex-1 cursor-pointer items-end justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-100"
+            onClick={() => {
+              props.onCreate({ date: day, startMinute: null, durationMin: null });
+            }}
+          >
+            <Plus aria-hidden className="mb-1 size-4" />
+          </button>
         </div>
-      )}
-      <button
-        type="button"
-        aria-label={`Add an all-day block on ${dayFormat.format(day)}`}
-        className="flex min-h-6 flex-1 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-100"
-        onClick={() => {
-          props.onCreate({ date: day, startMinute: null, durationMin: null });
-        }}
-      >
-        <Plus aria-hidden className="size-4" />
-      </button>
+      ))}
+      {bars.map((bar) => (
+        <BlockCard
+          key={keyOf(bar.item)}
+          block={bar.item}
+          instructions={instructions}
+          {...props}
+          place={{
+            gridColumn: `${String(bar.start + 1)} / span ${String(bar.length)}`,
+            gridRow: bar.lane + 1,
+          }}
+        />
+      ))}
     </div>
   );
 }
@@ -346,12 +374,15 @@ type BlockCardProps = Pick<
   instructions: string;
   /** Position within a day's hours. All-day blocks have none. */
   style?: { top: string; height: string; left: string; width: string };
+  /** Position of an all-day bar in its row. */
+  place?: { gridColumn: string; gridRow: number };
 };
 
 function BlockCard({
   block,
   instructions,
   style,
+  place,
   days,
   onOpen,
   onAdjust,
@@ -388,8 +419,12 @@ function BlockCard({
     const current: Slot = adjusted ?? block;
     let next = current;
     if (across !== undefined) {
-      const day = days[days.indexOf(current.date) + across];
-      if (day) next = { ...current, date: day };
+      const date = addDays(current.date, across);
+      const endDate = current.endDate && addDays(current.endDate, across);
+      // As long as some of it stays on screen.
+      if (days.some((day) => coversDay({ date, endDate }, day))) {
+        next = { ...current, date, endDate };
+      }
     } else if (vertical !== undefined && current.startMinute !== null) {
       const length = current.durationMin ?? defaultLength;
       const times = event.shiftKey
@@ -404,13 +439,16 @@ function BlockCard({
 
   return (
     <div
-      className={cn(style ? 'absolute p-px' : 'relative', isDragging && 'opacity-40')}
-      style={style}
+      className={cn(
+        style ? 'absolute p-px' : 'relative z-10 min-w-0 p-px',
+        isDragging && 'opacity-40',
+      )}
+      style={style ?? place}
     >
       <button
         ref={setMoveRef}
         type="button"
-        aria-label={`${block.title}, ${time}, ${dayFormat.format(block.date)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}`}
+        aria-label={`${block.title}, ${time}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}`}
         aria-describedby={instructions}
         {...moveListeners}
         onKeyDown={onKeyDown}

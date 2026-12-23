@@ -23,7 +23,7 @@ import { EditBlockDialog, NewBlockDialog, ScopeChoice } from './block-dialogs';
 import { emptyValues, type BlockValues } from './block-form';
 import { untitled } from './block-style';
 import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
-import { dayFormat, monthFormat, rangeFormat, timeRange } from './format';
+import { dayFormat, daySpan, monthFormat, rangeFormat, timeRange } from './format';
 import { editRequest, toggleRequest, type BlockRequest } from './requests';
 import { GridElements } from './grid-elements';
 import { QuickAdd } from './quick-add';
@@ -112,7 +112,7 @@ export function ScheduleScreen() {
 
   function startBlock(slot: Slot) {
     setOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    setQuick(emptyValues(slot.date, slot.startMinute, slot.durationMin));
+    setQuick(emptyValues(slot.date, slot.startMinute, slot.durationMin, slot.endDate));
   }
 
   return (
@@ -240,13 +240,13 @@ export function ScheduleScreen() {
         </Canvas>
         <p role="status" className="sr-only">
           {placed &&
-            `${placed.block.title}: ${dayFormat.format(placed.slot.date)}, ${timeRange(placed.slot.startMinute, placed.slot.durationMin)}`}
+            `${placed.block.title}: ${daySpan(placed.slot.date, placed.slot.endDate)}, ${timeRange(placed.slot.startMinute, placed.slot.durationMin)}`}
         </p>
       </AppShell>
 
       {quick && (
         <QuickAdd
-          key={`${quick.date}:${String(quick.startMinute)}:${String(quick.durationMin)}`}
+          key={`${quick.date}:${String(quick.endDate)}:${String(quick.startMinute)}:${String(quick.durationMin)}`}
           draft={quick}
           elements={elements}
           onChange={setQuick}

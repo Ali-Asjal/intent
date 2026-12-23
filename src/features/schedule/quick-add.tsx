@@ -12,7 +12,7 @@ import { newBlock, type BlockValues } from './block-form';
 import { kindLabels } from './block-style';
 import { ColorPicker } from './color-picker';
 import { GoalFields } from './goal-fields';
-import { dayFormat, timeRange } from './format';
+import { daySpan, timeRange } from './format';
 import type { GridElements } from './grid-elements';
 
 // The card and the gap beside it.
@@ -33,7 +33,7 @@ type QuickAddProps = {
 export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAddProps) {
   const change = useBlockChange();
   const clickedAway = useRef(false);
-  const { date, startMinute, durationMin } = draft;
+  const { date, endDate, startMinute, durationMin } = draft;
   const anchor = useMemo(
     () => ({
       current: {
@@ -126,7 +126,7 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
               ))}
             </div>
             <p className="text-sm text-muted-foreground">
-              {dayFormat.format(date)}, {timeRange(startMinute, durationMin)}
+              {daySpan(date, endDate)}, {timeRange(startMinute, durationMin)}
             </p>
             {draft.kind === 'TASK' && (
               <GoalFields

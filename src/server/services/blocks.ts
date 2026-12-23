@@ -1,7 +1,13 @@
 import type { z } from 'zod';
-import type { Block, createBlockSchema, UpdateBlock, UpdateSeries } from '@/contracts/blocks';
+import {
+  longestSpan,
+  type Block,
+  type createBlockSchema,
+  type UpdateBlock,
+  type UpdateSeries,
+} from '@/contracts/blocks';
 import { blockColors, byStartTime, weekdaysFor } from '@/domain/schedule/blocks';
-import { addDays } from '@/domain/schedule/calendar';
+import { addDays, daysBetween } from '@/domain/schedule/calendar';
 import { dayMinutes } from '@/domain/schedule/layout';
 import { expandSchedule, occursOn, splitSeries } from '@/domain/schedule/recurrence';
 import { db } from '../db/client';
@@ -45,7 +51,15 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
   const [stored, series] = await Promise.all([
     db().timeBlock.findMany({
       // A changed day matters if it is in the range now, or was before it moved.
-      where: { userId, OR: [{ localDate: inRange }, { occurrenceDate: inRange }] },
+      where: {
+        userId,
+        OR: [
+          { localDate: inRange },
+          { occurrenceDate: inRange },
+          // Covering several days, having started before the range.
+          { localDate: { lt: toDate(from) }, endDate: { gte: toDate(from) } },
+        ],
+      },
       include: withLinks,
     }),
     db().blockSeries.findMany({
@@ -64,6 +78,7 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
       seriesId: row.seriesId,
       occurrenceDate: row.occurrenceDate && toLocalDate(row.occurrenceDate),
       date: toLocalDate(row.localDate),
+      endDate: row.endDate && toLocalDate(row.endDate),
       isSkipped: row.isSkipped,
       row,
     })),
@@ -86,17 +101,23 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
         ...(occurrence.source === 'stored'
           ? {
               seriesId: occurrence.block.seriesId,
+              endDate: occurrence.block.endDate ?? null,
               occurrenceDate: occurrence.block.occurrenceDate,
               isImportant: occurrence.block.row.isImportant,
             }
-          : { seriesId: row.id, occurrenceDate: occurrence.date, isImportant: false }),
+          : {
+              seriesId: row.id,
+              occurrenceDate: occurrence.date,
+              endDate: null,
+              isImportant: false,
+            }),
       };
     })
     .sort(byStartTime);
 }
 
 export async function createBlock(userId: string, input: z.output<typeof createBlockSchema>) {
-  const { date, repeat, isImportant, goalId, milestoneId, ...fields } = input;
+  const { date, endDate, repeat, isImportant, goalId, milestoneId, ...fields } = input;
   const links = await resolveLinks(
     userId,
     { goalId: null, milestoneId: null },
@@ -109,7 +130,14 @@ export async function createBlock(userId: string, input: z.output<typeof createB
   }
 
   if (repeat === 'none') {
-    await db().timeBlock.create({ data: { ...data, isImportant, localDate: toDate(date) } });
+    await db().timeBlock.create({
+      data: {
+        ...data,
+        isImportant,
+        localDate: toDate(date),
+        endDate: endDate !== null && endDate > date ? toDate(endDate) : null,
+      },
+    });
   } else {
     await db().blockSeries.create({
       data: { ...data, startsOn: toDate(date), weekdays: weekdaysFor(repeat, date) },
@@ -207,12 +235,37 @@ async function requireBlock(userId: string, id: string) {
   return block;
 }
 
+/** The last day after `changes`. A block that moves takes its length with it. */
+function endAfter(block: BlockRow, changes: UpdateBlock, startMinute: number | null) {
+  const before = toLocalDate(block.localDate);
+  const date = changes.date ?? before;
+  if (startMinute !== null || block.seriesId) {
+    if (changes.endDate) {
+      throw new InvalidRequestError('Only a single all-day block can cover several days.');
+    }
+    return null;
+  }
+  const end =
+    changes.endDate !== undefined
+      ? changes.endDate
+      : block.endDate && addDays(toLocalDate(block.endDate), daysBetween(before, date));
+  if (!end || end === date) return null;
+  if (end < date || daysBetween(date, end) > longestSpan) {
+    throw new InvalidRequestError('The last day must be within a year after the first.');
+  }
+  return toDate(end);
+}
+
 export async function updateBlock(userId: string, id: string, changes: UpdateBlock) {
   const block = await requireBlock(userId, id);
+  // Checked before `merge`, which can add or rename a milestone.
+  const startMinute = changes.startMinute === undefined ? block.startMinute : changes.startMinute;
+  const endDate = endAfter(block, changes, startMinute);
   await db().timeBlock.updateMany({
     where: { id, userId },
     data: {
       ...(await merge(userId, contentOf(block), changes)),
+      endDate,
       localDate: changes.date && toDate(changes.date),
       isImportant: changes.isImportant,
     },
@@ -248,6 +301,7 @@ export async function updateOccurrence(
 ) {
   const { series, stored } = await requireOccurrence(userId, seriesId, date);
   if (stored) return updateBlock(userId, stored.id, changes);
+  if (changes.endDate) throw new InvalidRequestError('A repeating block covers one day.');
 
   await db().timeBlock.create({
     data: {

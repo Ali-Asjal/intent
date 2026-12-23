@@ -15,6 +15,10 @@ export const dayFormat = formatter({ weekday: 'short', day: 'numeric', month: 's
 export const rangeFormat = formatter({ day: 'numeric', month: 'short', year: 'numeric' });
 export const weekdayName = formatter({ weekday: 'long' });
 
+/** A day, or the first and last of several. */
+export const daySpan = (date: LocalDate, endDate?: LocalDate | null) =>
+  endDate ? `${dayFormat.format(date)} to ${dayFormat.format(endDate)}` : dayFormat.format(date);
+
 export function timeRange(startMinute: number | null, durationMin: number | null) {
   if (startMinute === null || durationMin === null) return 'All day';
   return `${formatMinute(startMinute)} – ${formatMinute(startMinute + durationMin)}`;

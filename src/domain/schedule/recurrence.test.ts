@@ -48,6 +48,18 @@ describe('expandSchedule', () => {
     expect(dates([moved], '2026-12-31', '2026-12-31')).toEqual(['2026-12-31 stored']);
   });
 
+  it('includes a block covering several days that reaches into the range', () => {
+    const trip = stored({
+      seriesId: null,
+      occurrenceDate: null,
+      date: '2026-12-18',
+      endDate: '2026-12-23',
+    });
+
+    expect(dates([trip], '2026-12-23', '2026-12-23')).toEqual(['2026-12-18 stored']);
+    expect(dates([trip], '2026-12-24', '2026-12-24')).toEqual([]);
+  });
+
   it('includes one-off blocks', () => {
     const once = stored({ seriesId: null, occurrenceDate: null, date: '2026-12-23' });
 

@@ -21,7 +21,9 @@ export function AddToCalendar({
     <>
       <Button
         variant="ghost"
-        size="sm"
+        size="icon"
+        className="size-8"
+        title="Add to calendar"
         aria-label={`Add to calendar: ${milestone.title}`}
         onClick={() => {
           const now = new Date();
@@ -36,7 +38,6 @@ export function AddToCalendar({
         }}
       >
         <CalendarPlus aria-hidden />
-        Add to calendar
       </Button>
       <NewBlockDialog
         initial={initial}

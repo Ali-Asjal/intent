@@ -14,7 +14,7 @@ import {
   type BlockKind,
   type Repeat,
 } from '@/domain/schedule/blocks';
-import type { LocalDate } from '@/domain/schedule/calendar';
+import { addDays, daysBetween, type LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
 import { dayMinutes } from '@/domain/schedule/layout';
 import { kindLabels, untitled } from './block-style';
@@ -25,6 +25,8 @@ import { weekdayName } from './format';
 export type BlockValues = {
   title: string;
   date: LocalDate;
+  /** The last day of an all-day block covering several. */
+  endDate: LocalDate | null;
   /** `null` for an all-day block. */
   startMinute: number | null;
   durationMin: number | null;
@@ -41,9 +43,11 @@ export const emptyValues = (
   date: LocalDate,
   startMinute: number | null,
   durationMin: number | null,
+  endDate: LocalDate | null = null,
 ): BlockValues => ({
   title: '',
   date,
+  endDate,
   startMinute,
   durationMin,
   repeat: 'none',
@@ -56,7 +60,7 @@ export const emptyValues = (
 });
 
 export const valuesOf = (block: Block): BlockValues => ({
-  ...emptyValues(block.date, block.startMinute, block.durationMin),
+  ...emptyValues(block.date, block.startMinute, block.durationMin, block.endDate),
   title: block.title,
   kind: block.kind,
   color: block.color,
@@ -80,6 +84,10 @@ export function changesTo(block: Block, values: BlockValues): UpdateBlock {
   if (title !== before.title) changes.title = title;
   if (values.notes.trim() !== before.notes) changes.notes = values.notes.trim() || null;
   if (values.date !== before.date) changes.date = values.date;
+  // Sent with a new date too, so the server doesn't move the end a second time.
+  if (values.endDate !== before.endDate || (changes.date && values.endDate)) {
+    changes.endDate = values.endDate;
+  }
   if (values.startMinute !== before.startMinute || values.durationMin !== before.durationMin) {
     changes.startMinute = values.startMinute;
     changes.durationMin = values.durationMin;
@@ -150,9 +158,12 @@ export function BlockForm({
       startMinute,
       durationMin: startMinute === null ? null : length,
       isImportant: values.repeat === 'none' && values.isImportant,
+      endDate:
+        severalDays && values.endDate && values.endDate > values.date ? values.endDate : null,
     });
   }
 
+  const severalDays = allDay && !repeating && values.repeat === 'none';
   const endsTooLate = !allDay && (parseTime(time) ?? 0) + length > dayMinutes;
 
   return (
@@ -182,10 +193,31 @@ export function BlockForm({
             className="w-40"
             value={values.date}
             onChange={(event) => {
-              set({ date: event.target.value });
+              const date = event.target.value;
+              // The last day moves with the first, keeping the length.
+              const endDate =
+                date && values.date && values.endDate
+                  ? addDays(date, daysBetween(values.date, values.endDate))
+                  : values.endDate;
+              set({ date, endDate });
             }}
           />
         </div>
+        {severalDays && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-end`}>Ends on</Label>
+            <Input
+              id={`${id}-end`}
+              type="date"
+              min={values.date}
+              className="w-40"
+              value={values.endDate ?? values.date}
+              onChange={(event) => {
+                set({ endDate: event.target.value || null });
+              }}
+            />
+          </div>
+        )}
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-time`}>Time</Label>
           <Input

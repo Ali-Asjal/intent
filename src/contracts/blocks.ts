@@ -43,6 +43,19 @@ function hasBothTimes({ startMinute, durationMin }: Times) {
 const fitsInDay = ({ startMinute, durationMin }: Times) =>
   (startMinute ?? 0) + (durationMin ?? 0) <= dayMinutes;
 
+/** The longest a block covering several days can be. */
+export const longestSpan = 366;
+
+type Span = { date?: string; endDate?: string | null };
+
+const endsAfterStart = ({ date, endDate }: Span) =>
+  !date ||
+  !endDate ||
+  (endDate >= date && Date.parse(endDate) - Date.parse(date) <= longestSpan * 86_400_000);
+
+const badEnd = { error: 'The last day must be within a year after the first.' };
+const onlyAllDay = { error: 'Only an all-day block can cover several days.' };
+
 const bothTimes = { error: 'A timed block needs both a start time and a length.' };
 const inOneDay = { error: 'A block must end by midnight.' };
 
@@ -55,6 +68,8 @@ export const createBlockSchema = z
     goalId: fields.goalId.default(null),
     milestoneId: fields.milestoneId.default(null),
     isImportant: z.boolean().default(false),
+    /** The last day of an all-day block covering several. */
+    endDate: localDate.nullable().default(null),
     repeat: z.enum(repeats).default('none'),
   })
   .refine(hasBothTimes, bothTimes)
@@ -63,13 +78,18 @@ export const createBlockSchema = z
   .refine((block) => block.kind !== 'TASK' || block.goalId !== null || block.milestoneId !== null, {
     error: 'Choose a goal for this task.',
   })
+  .refine(endsAfterStart, badEnd)
+  .refine((block) => block.endDate === null || block.startMinute === null, onlyAllDay)
+  .refine((block) => block.endDate === null || block.repeat === 'none', {
+    error: 'A block covering several days cannot repeat.',
+  })
   .refine((block) => block.repeat === 'none' || !block.isImportant, {
     error: 'Mark single days of a repeat as important, not the whole repeat.',
   });
 
 /** Changes to a one-off block, or to one day of a repeat. */
 export const updateBlockSchema = z
-  .strictObject({ ...fields, isImportant: z.boolean() })
+  .strictObject({ ...fields, isImportant: z.boolean(), endDate: localDate.nullable() })
   .partial()
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay);
@@ -103,6 +123,7 @@ export const blockSchema = z.object({
   notes: z.string().nullable(),
   kind: z.enum(blockKinds),
   date: localDate,
+  endDate: localDate.nullable(),
   startMinute: startMinute.nullable(),
   durationMin: durationMin.nullable(),
   isImportant: z.boolean(),
