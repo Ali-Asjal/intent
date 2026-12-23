@@ -118,7 +118,7 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
             </Button>
             <DeleteButton
               name={goal.title}
-              question="Delete this goal and its milestones?"
+              question="Delete this goal, its milestones and their calendar entries?"
               onDelete={() => {
                 change.mutate({ method: 'DELETE', path: `/goals/${goal.id}` });
               }}

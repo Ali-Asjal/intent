@@ -6,7 +6,8 @@ import {
   type UpdateBlock,
   type UpdateSeries,
 } from '@/contracts/blocks';
-import { blockColors, byStartTime, weekdaysFor } from '@/domain/schedule/blocks';
+import { toColor } from '@/domain/goals/goal';
+import { byStartTime, weekdaysFor } from '@/domain/schedule/blocks';
 import { addDays, daysBetween } from '@/domain/schedule/calendar';
 import { dayMinutes } from '@/domain/schedule/layout';
 import { expandSchedule, occursOn, splitSeries } from '@/domain/schedule/recurrence';
@@ -17,7 +18,7 @@ import type {
 } from '../db/generated/prisma/client';
 import { toDate, toLocalDate } from './dates';
 import { InvalidRequestError, NotFoundError } from './errors';
-import { colorOf, resolveLinks } from './links';
+import { resolveLinks } from './links';
 
 // Every function takes the signed-in user's ID and puts it in every query.
 
@@ -25,8 +26,6 @@ const withLinks = {
   goal: { select: { color: true } },
   milestone: { select: { title: true, completedAt: true } },
 } as const;
-
-const isBlockColor = (color: string | null) => blockColors.find((known) => known === color) ?? null;
 
 const ruleOf = (row: SeriesRow) => ({
   weekdays: row.weekdays,
@@ -96,8 +95,8 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
         title: row.kind === 'TASK' ? (row.milestone?.title ?? row.title) : row.title,
         completed: row.kind === 'TASK' && row.milestone?.completedAt != null,
         date: occurrence.date,
-        color: isBlockColor(row.color),
-        goalColor: colorOf(row.goal),
+        color: toColor(row.color),
+        goalColor: toColor(row.goal?.color),
         ...(occurrence.source === 'stored'
           ? {
               seriesId: occurrence.block.seriesId,
@@ -184,14 +183,7 @@ async function syncMilestone(
     return id;
   }
 
-  if (next.milestoneId === null) {
-    // A task whose milestone was deleted stays as it is until it is given a goal again.
-    const asked =
-      changes.kind !== undefined ||
-      changes.goalId !== undefined ||
-      changes.milestoneId !== undefined;
-    return asked ? addMilestone(userId, next.goalId, next.title) : null;
-  }
+  if (next.milestoneId === null) return addMilestone(userId, next.goalId, next.title);
 
   if (changes.title !== undefined && next.milestoneId === id) {
     await db().milestone.updateMany({
@@ -331,12 +323,69 @@ export async function skipOccurrence(userId: string, seriesId: string, date: str
   });
 }
 
+/** Applies `changes` to every day of a series, including those already changed on their own. */
+async function updateEveryDay(
+  userId: string,
+  series: SeriesRow,
+  from: string,
+  newDate: string | undefined,
+  changes: UpdateBlock,
+) {
+  const shift = daysBetween(from, newDate ?? from);
+  const start = toLocalDate(series.startsOn);
+  // Moving the whole series is a split at its first day, with nothing left behind.
+  const moved = splitSeries(ruleOf(series), start, addDays(start, shift)).next;
+  const next = await merge(userId, contentOf(series), changes);
+  const days = await db().timeBlock.findMany({
+    where: { userId, seriesId: series.id },
+    // Shifted one at a time, so the day furthest along the shift has to make room first.
+    orderBy: { occurrenceDate: shift > 0 ? 'desc' : 'asc' },
+  });
+
+  // Only what was edited, so a day keeps the other things changed on it.
+  const edited = {
+    title: changes.title === undefined ? undefined : next.title,
+    notes: changes.notes === undefined ? undefined : next.notes,
+    kind: changes.kind,
+    color: changes.color,
+    startMinute: changes.startMinute,
+    durationMin: changes.durationMin,
+    ...(changes.goalId === undefined && changes.milestoneId === undefined
+      ? {}
+      : { goalId: next.goalId, milestoneId: next.milestoneId }),
+  };
+
+  await db().$transaction([
+    db().blockSeries.updateMany({
+      where: { id: series.id, userId },
+      data: {
+        ...next,
+        weekdays: moved.weekdays,
+        startsOn: toDate(moved.startsOn),
+        endsOn: moved.endsOn === null ? null : toDate(moved.endsOn),
+      },
+    }),
+    ...days.flatMap((day) => {
+      if (!day.occurrenceDate) return [];
+      const was = toLocalDate(day.occurrenceDate);
+      const at = toLocalDate(day.localDate);
+      // A day moved on its own stays where it is, unless it is the one being moved.
+      const date = was === from && newDate ? newDate : at === was ? addDays(at, shift) : at;
+      return db().timeBlock.updateMany({
+        where: { id: day.id, userId },
+        data: { ...edited, occurrenceDate: toDate(addDays(was, shift)), localDate: toDate(date) },
+      });
+    }),
+  ]);
+}
+
 export async function updateSeries(
   userId: string,
   seriesId: string,
-  { from, date: newDate, ...changes }: UpdateSeries,
+  { from, all, date: newDate, ...changes }: UpdateSeries,
 ) {
   const { series, stored } = await requireOccurrence(userId, seriesId, from);
+  if (all) return updateEveryDay(userId, series, from, newDate, changes);
   const date = newDate ?? from;
   const split = splitSeries(ruleOf(series), from, date);
   const next = await merge(userId, contentOf(stored ?? series), changes);

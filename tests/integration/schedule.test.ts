@@ -11,7 +11,11 @@ import { DELETE as removeSeries, PATCH as patchSeries } from '@/app/api/v1/serie
 import { blockListSchema, type Block, type CreateBlock } from '@/contracts/blocks';
 import { goalListSchema } from '@/contracts/goals';
 import { horizonSchema } from '@/contracts/horizon';
-import { PATCH as patchMilestone } from '@/app/api/v1/milestones/[milestoneId]/route';
+import { DELETE as deleteGoal } from '@/app/api/v1/goals/[goalId]/route';
+import {
+  DELETE as deleteMilestone,
+  PATCH as patchMilestone,
+} from '@/app/api/v1/milestones/[milestoneId]/route';
 import { db } from '@/server/db/client';
 import { call, createGuest, deleteUsers, origin } from './helpers';
 
@@ -325,6 +329,107 @@ describe('tasks', () => {
     await patch(guest, task, { color: 'orange' });
 
     expect((await blocksOf(guest))[0]).toMatchObject({ color: 'orange', goalColor: 'indigo' });
+  });
+});
+
+describe('deleting goals and milestones', () => {
+  async function guestWithEntries() {
+    const guest = await newGuest();
+    const { goals } = goalListSchema.parse(
+      await (await call(getGoals, { cookie: guest.cookie })).json(),
+    );
+    const goal = goals[0];
+    const milestone = goal?.milestones[1];
+    if (!goal || !milestone) throw new Error('The sample data has changed');
+    const once: CreateBlock = { ...weekly, repeat: 'none' };
+    await add(guest, { ...once, title: 'Task', kind: 'TASK', milestoneId: milestone.id });
+    await add(guest, { ...weekly, title: 'Practice', milestoneId: milestone.id });
+    await add(guest, { ...once, title: 'Planning', goalId: goal.id });
+    return { guest, goal, milestone };
+  }
+
+  const titles = async (guest: Guest) => [
+    ...new Set((await blocksOf(guest)).map((block) => block.title)),
+  ];
+
+  it('takes a milestone’s entries off the calendar', async () => {
+    const { guest, milestone } = await guestWithEntries();
+
+    await call(deleteMilestone, {
+      cookie: guest.cookie,
+      method: 'DELETE',
+      params: { milestoneId: milestone.id },
+    });
+
+    expect(await titles(guest)).toEqual(['Planning']);
+  });
+
+  it('takes the entries of a goal’s milestones with the goal, and unlinks the rest', async () => {
+    const { guest, goal } = await guestWithEntries();
+
+    await call(deleteGoal, {
+      cookie: guest.cookie,
+      method: 'DELETE',
+      params: { goalId: goal.id },
+    });
+
+    expect(await blocksOf(guest)).toMatchObject([{ title: 'Planning', goalId: null }]);
+  });
+
+  it('does not bring back a skipped day of a repeat', async () => {
+    const { guest, first, second } = await guestWithSeries();
+    const { goals } = goalListSchema.parse(
+      await (await call(getGoals, { cookie: guest.cookie })).json(),
+    );
+    const milestone = goals[0]?.milestones[1];
+    await editDay(guest, first, { milestoneId: milestone?.id });
+    await editDay(guest, second, { milestoneId: milestone?.id });
+    await skip(guest, second);
+
+    await call(deleteMilestone, {
+      cookie: guest.cookie,
+      method: 'DELETE',
+      params: { milestoneId: milestone?.id ?? '' },
+    });
+
+    expect((await blocksOf(guest)).map((block) => block.date)).toEqual([
+      '2027-01-05',
+      '2027-01-12',
+    ]);
+  });
+});
+
+describe('every day of a repeat', () => {
+  it('changes past and later days alike, keeping skipped days skipped', async () => {
+    const { guest, first, second, third } = await guestWithSeries();
+    await skip(guest, third);
+    await editDay(guest, first, { title: 'Intro' });
+
+    const response = await editFrom(guest, second, {
+      all: true,
+      startMinute: 600,
+      durationMin: 60,
+    });
+
+    expect(response.status).toBe(204);
+    expect(summary(await blocksOf(guest))).toEqual([
+      '2026-12-22 600 Intro',
+      '2026-12-29 600 Practise',
+      '2027-01-12 600 Practise',
+    ]);
+  });
+
+  it('moves them all by the same number of days', async () => {
+    const { guest, second, third } = await guestWithSeries();
+    await skip(guest, third);
+
+    await editFrom(guest, second, { all: true, date: '2026-12-30' });
+
+    expect(summary(await blocksOf(guest))).toEqual([
+      '2026-12-23 540 Practise',
+      '2026-12-30 540 Practise',
+      '2027-01-13 540 Practise',
+    ]);
   });
 });
 

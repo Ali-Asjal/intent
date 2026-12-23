@@ -23,7 +23,7 @@ export function editRequest(block: Block, changes: UpdateBlock, scope: Scope): B
   return {
     method: 'PATCH',
     path: `/series/${block.seriesId}`,
-    body: { ...shared, from: block.occurrenceDate },
+    body: { ...shared, from: block.occurrenceDate, all: scope === 'all' || undefined },
   };
 }
 

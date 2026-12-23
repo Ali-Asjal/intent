@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { goalColors } from '@/domain/goals/goal';
-import { blockColors, blockKinds, repeats } from '@/domain/schedule/blocks';
+import { blockKinds, repeats } from '@/domain/schedule/blocks';
 import { dayMinutes } from '@/domain/schedule/layout';
 
 const localDate = z.iso.date();
@@ -24,7 +24,7 @@ const fields = {
   notes,
   kind: z.enum(blockKinds),
   /** `null` takes the colour of the goal, or of the type. */
-  color: z.enum(blockColors).nullable(),
+  color: z.enum(goalColors).nullable(),
   date: localDate,
   startMinute: startMinute.nullable(),
   durationMin: durationMin.nullable(),
@@ -94,11 +94,14 @@ export const updateBlockSchema = z
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay);
 
-/** Changes to the day `from` and every day after it. `date` is where `from` moves to. */
+/**
+ * Changes to the day `from` and every day after it, or with `all`, to every day. `date` is where
+ * `from` moves to.
+ */
 export const updateSeriesSchema = z
   .strictObject(fields)
   .partial()
-  .extend({ from: localDate })
+  .extend({ from: localDate, all: z.boolean().optional() })
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay);
 
@@ -131,7 +134,7 @@ export const blockSchema = z.object({
   completed: z.boolean(),
   goalId: z.string().nullable(),
   milestoneId: z.string().nullable(),
-  color: z.enum(blockColors).nullable(),
+  color: z.enum(goalColors).nullable(),
   goalColor: z.enum(goalColors).nullable(),
 });
 

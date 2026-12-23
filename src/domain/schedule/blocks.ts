@@ -1,12 +1,7 @@
-import { goalColors, type GoalColor } from '../goals/goal';
 import { addDays, type LocalDate } from './calendar';
 
 export const blockKinds = ['EVENT', 'TASK', 'DEEP_WORK'] as const;
 export type BlockKind = (typeof blockKinds)[number];
-
-/** A block can be given any goal colour by hand. */
-export const blockColors = goalColors;
-export type BlockColor = GoalColor;
 
 export const repeats = ['none', 'daily', 'weekdays', 'weekly'] as const;
 export type Repeat = (typeof repeats)[number];

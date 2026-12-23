@@ -115,7 +115,9 @@ test('goals can be reordered, edited and deleted by keyboard', async ({ page }) 
   await expect(edit).toBeFocused();
 
   await page.getByRole('button', { name: 'Delete Run a half marathon' }).press('Enter');
-  const confirm = page.getByRole('group', { name: 'Delete this goal and its milestones?' });
+  const confirm = page.getByRole('group', {
+    name: 'Delete this goal, its milestones and their calendar entries?',
+  });
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(goals).toHaveCount(1);

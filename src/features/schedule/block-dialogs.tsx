@@ -20,7 +20,13 @@ export function NewBlockDialog({
   initial,
   title = 'New block',
   onClose,
-}: Readonly<{ initial: BlockValues | null; title?: string; onClose: () => void }>) {
+  onSaved,
+}: Readonly<{
+  initial: BlockValues | null;
+  title?: string;
+  onClose: () => void;
+  onSaved?: (saved: BlockValues) => void;
+}>) {
   return (
     <Dialog
       open={initial !== null}
@@ -29,12 +35,26 @@ export function NewBlockDialog({
       }}
       title={title}
     >
-      {initial && <NewBlockForm initial={initial} onDone={onClose} />}
+      {initial && (
+        <NewBlockForm
+          initial={initial}
+          onDone={(saved) => {
+            onSaved?.(saved);
+            onClose();
+          }}
+        />
+      )}
     </Dialog>
   );
 }
 
-function NewBlockForm({ initial, onDone }: { initial: BlockValues; onDone: () => void }) {
+function NewBlockForm({
+  initial,
+  onDone,
+}: {
+  initial: BlockValues;
+  onDone: (saved: BlockValues) => void;
+}) {
   const change = useBlockChange();
   return (
     <BlockForm
@@ -45,7 +65,11 @@ function NewBlockForm({ initial, onDone }: { initial: BlockValues; onDone: () =>
       onSubmit={(values) => {
         change.mutate(
           { method: 'POST', path: '/blocks', body: newBlock(values) },
-          { onSuccess: onDone },
+          {
+            onSuccess: () => {
+              onDone(values);
+            },
+          },
         );
       }}
     />
@@ -80,7 +104,7 @@ function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) 
 
   return (
     <div className="flex flex-col gap-3">
-      {block.kind === 'TASK' && block.milestoneId && (
+      {block.kind === 'TASK' && (
         <Button
           variant="outline"
           size="sm"
@@ -126,11 +150,11 @@ function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) 
         <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
           {(repeating
             ? ([
-                ['day', 'Remove this day'],
-                ['future', 'Remove this and future days'],
-                ['all', 'Remove every repeat'],
+                ['day', 'Delete this event'],
+                ['future', 'Delete this and following events'],
+                ['all', 'Delete all events'],
               ] as const)
-            : ([['day', 'Remove from calendar']] as const)
+            : ([['day', 'Delete']] as const)
           ).map(([scope, label]) => (
             <Button
               key={scope}
@@ -165,7 +189,7 @@ export function ScopeChoice({
 }>) {
   return (
     <div role="group" aria-label="Apply to" className="flex flex-col gap-2">
-      <p className="text-sm">This block repeats. Which days should change?</p>
+      <p className="text-sm">This block repeats. Which events should change?</p>
       <Button
         autoFocus
         disabled={pending}
@@ -173,7 +197,7 @@ export function ScopeChoice({
           onChoose('day');
         }}
       >
-        This day only
+        This event
       </Button>
       <Button
         variant="outline"
@@ -182,7 +206,16 @@ export function ScopeChoice({
           onChoose('future');
         }}
       >
-        This and all future days
+        This and following events
+      </Button>
+      <Button
+        variant="outline"
+        disabled={pending || dayOnly}
+        onClick={() => {
+          onChoose('all');
+        }}
+      >
+        All events
       </Button>
       <Button variant="ghost" disabled={pending} onClick={onBack}>
         Back

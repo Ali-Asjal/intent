@@ -25,12 +25,13 @@ type QuickAddProps = {
   onChange: (draft: BlockValues) => void;
   /** Opens the full form with what has been entered so far. */
   onMore: () => void;
+  onSaved: (saved: BlockValues) => void;
   /** `restoreFocus` is false when the visitor has clicked somewhere else. */
   onClose: (restoreFocus: boolean) => void;
 };
 
 /** The small card beside a new block: a title, what it is, and Save. */
-export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAddProps) {
+export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }: QuickAddProps) {
   const change = useBlockChange();
   const clickedAway = useRef(false);
   const { date, endDate, startMinute, durationMin } = draft;
@@ -60,6 +61,7 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
       { method: 'POST', path: '/blocks', body: newBlock(draft) },
       {
         onSuccess: () => {
+          onSaved(draft);
           onClose(true);
         },
       },
@@ -118,7 +120,9 @@ export function QuickAdd({ draft, elements, onChange, onMore, onClose }: QuickAd
                   aria-pressed={draft.kind === kind}
                   className={segmentedItem(draft.kind === kind)}
                   onClick={() => {
-                    onChange({ ...draft, kind });
+                    // The goal fields are only here for tasks, so don't keep a hidden link.
+                    const links = kind === 'TASK' ? {} : { goalId: null, milestoneId: null };
+                    onChange({ ...draft, ...links, kind });
                   }}
                 >
                   {kindLabels[kind]}

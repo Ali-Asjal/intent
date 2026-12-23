@@ -313,7 +313,7 @@ function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: Milesto
         </Button>
         <DeleteButton
           name={milestone.title}
-          question="Delete this milestone?"
+          question="Delete this milestone and its calendar entries?"
           onDelete={onDelete}
         />
       </div>

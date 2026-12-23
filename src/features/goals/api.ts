@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccount } from '@/components/layout/account';
 import { goalListSchema, type Goal } from '@/contracts/goals';
-import { send } from '../api-client';
+import { refresh, send } from '../api-client';
 
 const goalsKey = (userId: string) => ['goals', userId] as const;
 
@@ -39,11 +39,6 @@ export function useGoalChange() {
       queryClient.setQueryData(queryKey, context?.previous);
     },
     // The calendar and horizon show goal colours, titles and dates.
-    onSettled: () =>
-      Promise.all(
-        [queryKey, ['blocks'], ['horizon']].map((key) =>
-          queryClient.invalidateQueries({ queryKey: key }),
-        ),
-      ),
+    onSettled: () => refresh(queryClient, ['goals', 'blocks', 'horizon']),
   });
 }

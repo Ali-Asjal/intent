@@ -21,7 +21,7 @@ const draggedSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('resize'), block: blockSchema }),
 ]);
 
-export type Dragged = z.infer<typeof draggedSchema>;
+type Dragged = z.infer<typeof draggedSchema>;
 
 const draggedOf = (active: Active) => draggedSchema.safeParse(active.data.current).data;
 

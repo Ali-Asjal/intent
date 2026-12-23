@@ -7,6 +7,7 @@ import { toLocalDate } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
 import { NewBlockDialog } from './block-dialogs';
 import { emptyValues, type BlockValues } from './block-form';
+import { nextHour } from './format';
 
 type Milestone = { id: string; title: string };
 
@@ -27,9 +28,8 @@ export function AddToCalendar({
         aria-label={`Add to calendar: ${milestone.title}`}
         onClick={() => {
           const now = new Date();
-          const start = Math.min(now.getHours() + 1, 23) * 60;
           setInitial({
-            ...emptyValues(toLocalDate(now), start, defaultLength),
+            ...emptyValues(toLocalDate(now), nextHour(now), defaultLength),
             title: milestone.title,
             kind: 'TASK',
             goalId,

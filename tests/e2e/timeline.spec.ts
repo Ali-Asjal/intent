@@ -206,18 +206,18 @@ test('a repeat can be changed for one day or from a day onwards', async ({ page 
 
   const wednesday = column(page, 'Wed 23 Dec');
   await drag(page, await pointAt(wednesday, 10.5), await pointAt(wednesday, 13.5));
-  await page.getByRole('button', { name: 'This day only' }).click();
+  await page.getByRole('button', { name: 'This event' }).click();
   await expect(blocks.filter({ hasText: '13:00 – 14:00' })).toHaveCount(1);
   await expect(blocks.filter({ hasText: '10:00 – 11:00' })).toHaveCount(5);
 
   const friday = column(page, 'Fri 25 Dec');
   await drag(page, await pointAt(friday, 10.5), await pointAt(friday, 15.5));
-  await page.getByRole('button', { name: 'This and all future days' }).click();
+  await page.getByRole('button', { name: 'This and following events' }).click();
   await expect(blocks.filter({ hasText: '15:00 – 16:00' })).toHaveCount(3);
   await expect(blocks.filter({ hasText: '10:00 – 11:00' })).toHaveCount(2);
 
   await column(page, 'Sat 26 Dec').getByRole('button', { name: /^Gym,/ }).click();
-  await page.getByRole('button', { name: 'Remove this day' }).click();
+  await page.getByRole('button', { name: 'Delete this event' }).click();
   await expect(blocks).toHaveCount(5);
 });
 
@@ -302,6 +302,58 @@ test('several days can be selected in the month, giving one block', async ({ pag
   await dialog.getByLabel('Ends on').fill('2026-12-23');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(bars).toHaveAccessibleName(/Fri 18 Dec to Wed 23 Dec/);
+});
+
+test('days can be dragged across in the week, and the view is remembered', async ({ page }) => {
+  await chooseView(page, 'Week');
+  const middle = async (day: string) => {
+    const box = await page.getByRole('group', { name: `All day, ${day}` }).boundingBox();
+    if (!box) throw new Error('No all-day cell');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  await drag(page, await middle('Wed 23 Dec'), await middle('Fri 25 Dec'));
+  const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
+  await expect(quickAdd).toContainText('Wed 23 Dec to Fri 25 Dec, All day');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: 'Goals' }).click();
+  await page.getByRole('link', { name: 'Calendar' }).click();
+  await expect(page.getByRole('button', { name: 'Week view' })).toBeVisible();
+
+  await page.getByRole('main').getByRole('button', { name: 'Thu 24 Dec', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Day Thu 24 Dec');
+});
+
+test('a goal leaves only its own entries behind when deleted', async ({ page }) => {
+  const day = column(page, 'Tue 22 Dec');
+  const spot = await pointAt(day, 10);
+  await page.mouse.click(spot.x, spot.y);
+  const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
+  await quickAdd.getByRole('button', { name: 'Task' }).click();
+  await quickAdd.getByLabel('Title').fill('Stretch');
+  await quickAdd.getByLabel('Goal').selectOption('Run a 10K');
+  await quickAdd.getByRole('button', { name: 'Save' }).click();
+  await expect(blockNamed(page, 'Stretch')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: 'Delete Run a 10K' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).last().click();
+  await expect(page.getByRole('article', { name: 'Run a 10K' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Calendar' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /\d/ })).toBeVisible();
+  await expect(blockNamed(page, 'Stretch')).toHaveCount(0);
+  await expect(page.getByRole('complementary')).not.toContainText('Run 5 km');
+});
+
+test('a new block shows even if its calendar was switched off', async ({ page }) => {
+  await page.getByRole('checkbox', { name: 'Events' }).uncheck();
+  const dialog = await createByDragging(page, 'Call', 10, 11);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  await expect(blockNamed(page, 'Call')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Events' })).toBeChecked();
 });
 
 test('calendars can be switched off, and the choice is remembered', async ({ page }) => {

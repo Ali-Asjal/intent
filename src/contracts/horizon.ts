@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { blockColors } from '@/domain/schedule/blocks';
+import { goalColors } from '@/domain/goals/goal';
 
 export const horizonQuerySchema = z.object({
   /** The visitor's local date, which the server can't know. */
@@ -14,7 +14,7 @@ export const horizonItemSchema = z.object({
   startMinute: z.number().int().nullable(),
   /** The goal a milestone or block belongs to. */
   goalTitle: z.string().nullable(),
-  color: z.enum(blockColors).nullable(),
+  color: z.enum(goalColors).nullable(),
 });
 
 const items = z.array(horizonItemSchema);

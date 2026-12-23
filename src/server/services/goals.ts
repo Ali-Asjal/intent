@@ -6,25 +6,22 @@ import type {
   createGoalSchema,
   createMilestoneSchema,
 } from '@/contracts/goals';
-import { goalColors, type GoalColor, type GoalStatus } from '@/domain/goals/goal';
+import { toColor, type GoalStatus } from '@/domain/goals/goal';
 import { isReordering } from '@/domain/goals/order';
 import type { z } from 'zod';
 import { db } from '../db/client';
 import type { Goal as GoalRow, Milestone as MilestoneRow } from '../db/generated/prisma/client';
+import { toDate, toLocalDate } from './dates';
 import { InvalidRequestError, NotFoundError } from './errors';
+import { removeMilestoneEntries } from './milestone-entries';
 
 // Every function takes the signed-in user's ID and puts it in every query.
 
 const inOrder = [{ position: 'asc' }, { id: 'asc' }] as const;
 
-const toDate = (date: string) => new Date(`${date}T00:00:00Z`);
-const toLocalDate = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 // Leaves out fields the caller didn't send.
 const optionalDate = (date: string | null | undefined) =>
   date === undefined ? undefined : date === null ? null : toDate(date);
-
-const isColor = (color: string): color is GoalColor =>
-  (goalColors as readonly string[]).includes(color);
 
 // A skipped day of a repeat is not on the calendar.
 const blockCounts = {
@@ -39,7 +36,7 @@ function toMilestone(row: CountedMilestone): Milestone {
   return {
     id: row.id,
     title: row.title,
-    dueDate: toLocalDate(row.dueDate),
+    dueDate: row.dueDate && toLocalDate(row.dueDate),
     completedAt: row.completedAt?.toISOString() ?? null,
     scheduled: (row._count?.timeBlocks ?? 0) + (row._count?.blockSeries ?? 0) > 0,
   };
@@ -51,8 +48,8 @@ function toGoal(row: GoalRow & { milestones: CountedMilestone[] }): Goal {
     title: row.title,
     why: row.why,
     status: row.status,
-    color: isColor(row.color) ? row.color : 'indigo',
-    targetDate: toLocalDate(row.targetDate),
+    color: toColor(row.color) ?? 'indigo',
+    targetDate: row.targetDate && toLocalDate(row.targetDate),
     milestones: row.milestones.map(toMilestone),
   };
 }
@@ -105,8 +102,18 @@ export async function updateGoal(userId: string, goalId: string, input: UpdateGo
 }
 
 export async function deleteGoal(userId: string, goalId: string) {
-  const { count } = await db().goal.deleteMany({ where: { id: goalId, userId } });
-  if (count === 0) throw new NotFoundError();
+  await requireGoal(userId, goalId);
+  const milestones = await db().milestone.findMany({
+    where: { userId, goalId },
+    select: { id: true },
+  });
+  await db().$transaction([
+    ...removeMilestoneEntries(
+      userId,
+      milestones.map((milestone) => milestone.id),
+    ),
+    db().goal.deleteMany({ where: { id: goalId, userId } }),
+  ]);
 }
 
 const staleOrder = 'The list has changed. Reload and try again.';
@@ -177,8 +184,12 @@ export async function updateMilestone(
 }
 
 export async function deleteMilestone(userId: string, milestoneId: string) {
-  const { count } = await db().milestone.deleteMany({ where: { id: milestoneId, userId } });
-  if (count === 0) throw new NotFoundError();
+  const milestone = await db().milestone.findFirst({ where: { id: milestoneId, userId } });
+  if (!milestone) throw new NotFoundError();
+  await db().$transaction([
+    ...removeMilestoneEntries(userId, [milestoneId]),
+    db().milestone.deleteMany({ where: { id: milestoneId, userId } }),
+  ]);
 }
 
 export async function reorderMilestones(userId: string, goalId: string, ids: string[]) {

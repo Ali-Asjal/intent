@@ -1,9 +1,8 @@
 import type { Horizon, HorizonItem } from '@/contracts/horizon';
-import { blockColors } from '@/domain/schedule/blocks';
+import { toColor } from '@/domain/goals/goal';
 import { groupHorizon } from '@/domain/schedule/horizon';
 import { db } from '../db/client';
 import { toDate, toLocalDate } from './dates';
-import { colorOf } from './links';
 
 /** Important blocks, milestone due dates and goal target dates after `today`. */
 export async function getHorizon(userId: string, today: string): Promise<Horizon> {
@@ -37,7 +36,7 @@ export async function getHorizon(userId: string, today: string): Promise<Horizon
       date: toLocalDate(block.localDate),
       startMinute: block.startMinute,
       goalTitle: block.goal?.title ?? null,
-      color: blockColors.find((color) => color === block.color) ?? colorOf(block.goal),
+      color: toColor(block.color) ?? toColor(block.goal?.color),
     })),
     ...milestones.flatMap((milestone) =>
       milestone.dueDate
@@ -48,7 +47,7 @@ export async function getHorizon(userId: string, today: string): Promise<Horizon
             date: toLocalDate(milestone.dueDate),
             startMinute: null,
             goalTitle: milestone.goal.title,
-            color: colorOf(milestone.goal),
+            color: toColor(milestone.goal.color),
           }
         : [],
     ),
@@ -61,7 +60,7 @@ export async function getHorizon(userId: string, today: string): Promise<Horizon
             date: toLocalDate(goal.targetDate),
             startMinute: null,
             goalTitle: null,
-            color: colorOf(goal),
+            color: toColor(goal.color),
           }
         : [],
     ),

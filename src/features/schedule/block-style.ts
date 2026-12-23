@@ -1,5 +1,6 @@
 import type { Block } from '@/contracts/blocks';
-import type { BlockColor, BlockKind } from '@/domain/schedule/blocks';
+import type { GoalColor } from '@/domain/goals/goal';
+import type { BlockKind } from '@/domain/schedule/blocks';
 import { goalColorClasses } from '../goals/colors';
 
 export const untitled = '(No title)';
@@ -12,7 +13,7 @@ export const kindLabels: Record<BlockKind, string> = {
 
 // Solid fills with near-black text, which stays readable in both themes. The pale ones are for
 // finished tasks.
-const paleFills: Record<BlockColor, string> = {
+const paleFills: Record<GoalColor, string> = {
   rose: 'bg-rose-200',
   red: 'bg-red-200',
   orange: 'bg-orange-200',
@@ -25,7 +26,7 @@ const paleFills: Record<BlockColor, string> = {
   slate: 'bg-slate-200',
 };
 
-export const kindColors: Record<BlockKind, BlockColor> = {
+export const kindColors: Record<BlockKind, GoalColor> = {
   EVENT: 'sky',
   TASK: 'indigo',
   DEEP_WORK: 'violet',

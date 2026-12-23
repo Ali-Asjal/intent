@@ -18,6 +18,18 @@ function readText(key: string) {
   return unsavedText.get(key) ?? '';
 }
 
+function writeText(key: string, value: string) {
+  unsavedText.set(key, value);
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Storage is blocked.
+  }
+  listeners.forEach((listener) => {
+    listener();
+  });
+}
+
 function subscribeToFlags(onChange: () => void) {
   listeners.add(onChange);
   window.addEventListener('storage', onChange);
@@ -95,18 +107,30 @@ export function useStoredSet(key: string) {
     (name: string) => {
       const next = new Set(readText(key).split('\n').filter(Boolean));
       if (!next.delete(name)) next.add(name);
-      unsavedText.set(key, [...next].join('\n'));
-      try {
-        window.localStorage.setItem(key, [...next].join('\n'));
-      } catch {
-        // Storage is blocked.
-      }
-      listeners.forEach((listener) => {
-        listener();
-      });
+      writeText(key, [...next].join('\n'));
     },
     [key],
   );
 
   return [values, toggle] as const;
+}
+
+/** One of a few choices, remembered by this browser. */
+export function useStoredChoice<Choice extends string>(
+  key: string,
+  choices: readonly Choice[],
+  fallback: Choice,
+) {
+  const stored = useSyncExternalStore(
+    subscribeToFlags,
+    () => readText(key),
+    () => '',
+  );
+  const setValue = useCallback(
+    (next: Choice) => {
+      writeText(key, next);
+    },
+    [key],
+  );
+  return [choices.find((choice) => choice === stored) ?? fallback, setValue] as const;
 }

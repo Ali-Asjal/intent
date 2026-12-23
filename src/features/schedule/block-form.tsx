@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useId, useState, type SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,10 +10,10 @@ import {
   formatMinute,
   parseTime,
   repeats,
-  type BlockColor,
   type BlockKind,
   type Repeat,
 } from '@/domain/schedule/blocks';
+import type { GoalColor } from '@/domain/goals/goal';
 import { addDays, daysBetween, type LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
 import { dayMinutes } from '@/domain/schedule/layout';
@@ -32,7 +32,7 @@ export type BlockValues = {
   durationMin: number | null;
   repeat: Repeat;
   kind: BlockKind;
-  color: BlockColor | null;
+  color: GoalColor | null;
   goalId: string | null;
   milestoneId: string | null;
   isImportant: boolean;
@@ -61,7 +61,8 @@ export const emptyValues = (
 
 export const valuesOf = (block: Block): BlockValues => ({
   ...emptyValues(block.date, block.startMinute, block.durationMin, block.endDate),
-  title: block.title,
+  // Shown as an empty field, as it was left.
+  title: block.title === untitled ? '' : block.title,
   kind: block.kind,
   color: block.color,
   goalId: block.goalId,
@@ -81,7 +82,7 @@ export function changesTo(block: Block, values: BlockValues): UpdateBlock {
   const before = valuesOf(block);
   const changes: UpdateBlock = {};
   const title = values.title.trim() || untitled;
-  if (title !== before.title) changes.title = title;
+  if (title !== block.title) changes.title = title;
   if (values.notes.trim() !== before.notes) changes.notes = values.notes.trim() || null;
   if (values.date !== before.date) changes.date = values.date;
   // Sent with a new date too, so the server doesn't move the end a second time.
@@ -119,8 +120,6 @@ type BlockFormProps = {
   pending: boolean;
   error: Error | null;
   onSubmit: (values: BlockValues) => void;
-  /** Extra buttons beside Save. */
-  children?: ReactNode;
 };
 
 export function BlockForm({
@@ -130,7 +129,6 @@ export function BlockForm({
   pending,
   error,
   onSubmit,
-  children,
 }: BlockFormProps) {
   const id = useId();
   const [values, setValues] = useState(initial);
@@ -342,7 +340,6 @@ export function BlockForm({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {children}
         <Button type="submit" disabled={pending || endsTooLate}>
           Save
         </Button>

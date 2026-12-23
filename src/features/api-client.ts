@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
 const problemSchema = z.object({ error: z.string() });
@@ -15,4 +16,15 @@ export async function send(path: string, method = 'GET', body?: unknown): Promis
   if (response.status === 401) window.location.assign('/');
   const problem = problemSchema.safeParse(await response.json().catch(() => null));
   throw new Error(problem.success ? problem.data.error : 'Something went wrong.');
+}
+
+/** Fetches these lists again after a change. */
+export function refresh(queryClient: QueryClient, keys: string[]) {
+  return Promise.all(
+    keys.map(async (key) => {
+      // A first load that began before the change would otherwise be kept as the answer.
+      await queryClient.cancelQueries({ queryKey: [key] });
+      await queryClient.invalidateQueries({ queryKey: [key] });
+    }),
+  );
 }

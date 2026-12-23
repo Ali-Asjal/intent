@@ -14,6 +14,7 @@ import { fillOf, kindLabels } from './block-style';
 import type { GridElements } from './grid-elements';
 import { dayFormat, daySpan, timeRange } from './format';
 import { keyOf } from './requests';
+import { useDaySelection } from './use-day-selection';
 
 const hourHeight = 48;
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
@@ -40,6 +41,7 @@ type TimeGridProps = {
   elements: GridElements;
   onOpen: (block: Block) => void;
   onCreate: (slot: Slot) => void;
+  onShowDay: (date: LocalDate) => void;
   onToggle: (block: Block) => void;
   /** Keyboard moving and resizing: each call shows a new position. */
   onAdjust: (block: Block, slot: Slot) => void;
@@ -96,7 +98,15 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
                 day === today ? 'text-primary' : 'text-muted-foreground',
               )}
             >
-              {dayFormat.format(day)}
+              <button
+                type="button"
+                className="cursor-pointer rounded-md px-2 hover:bg-muted"
+                onClick={() => {
+                  props.onShowDay(day);
+                }}
+              >
+                {dayFormat.format(day)}
+              </button>
             </h2>
           ))}
           <span className="self-center pr-2 text-right text-xs text-muted-foreground">All day</span>
@@ -150,6 +160,18 @@ function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: s
   // One line more than the bars need, to leave room for adding.
   const lines = Math.max(0, ...bars.map((bar) => bar.lane + 1)) + 1;
   const planned = preview?.startMinute === null ? preview : null;
+  const selection = useDaySelection(props.elements.allDay, (first, last) => {
+    props.onCreate({
+      date: first,
+      endDate: last > first ? last : null,
+      startMinute: null,
+      durationMin: null,
+    });
+  });
+  const marked = (day: LocalDate) =>
+    selection.selected
+      ? day >= selection.selected[0] && day <= selection.selected[1]
+      : planned !== null && coversDay(planned, day);
 
   return (
     <div
@@ -163,11 +185,14 @@ function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: s
       {days.map((day, index) => (
         <div
           key={day}
+          ref={(element) => {
+            props.elements.setAllDay(day, element);
+          }}
           role="group"
           aria-label={`All day, ${dayFormat.format(day)}`}
           className={cn(
             'flex min-h-9 flex-col justify-end border-l',
-            planned && coversDay(planned, day) && 'bg-muted',
+            marked(day) && 'bg-primary/15',
           )}
           style={{ gridColumn: index + 1, gridRow: `1 / span ${String(lines)}` }}
         >
@@ -175,9 +200,7 @@ function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: s
             type="button"
             aria-label={`Add an all-day block on ${dayFormat.format(day)}`}
             className="flex flex-1 cursor-pointer items-end justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-100"
-            onClick={() => {
-              props.onCreate({ date: day, startMinute: null, durationMin: null });
-            }}
+            {...selection.cellProps(day)}
           >
             <Plus aria-hidden className="mb-1 size-4" />
           </button>
@@ -479,7 +502,7 @@ function BlockCard({
         {/* The space keeps the title and time apart in the text that the label is checked against. */}{' '}
         {style && <span className="block max-w-full truncate">{time}</span>}
       </button>
-      {block.kind === 'TASK' && block.milestoneId && (
+      {block.kind === 'TASK' && (
         // Beside the block, not inside it: a button cannot hold another.
         <button
           type="button"

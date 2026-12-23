@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { Canvas } from '@/components/layout/canvas';
-import { useStoredSet } from '@/components/layout/browser-state';
+import { useStoredChoice, useStoredSet } from '@/components/layout/browser-state';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import type { Block, UpdateBlock } from '@/contracts/blocks';
@@ -23,7 +23,7 @@ import { EditBlockDialog, NewBlockDialog, ScopeChoice } from './block-dialogs';
 import { emptyValues, type BlockValues } from './block-form';
 import { untitled } from './block-style';
 import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
-import { dayFormat, daySpan, monthFormat, rangeFormat, timeRange } from './format';
+import { dayFormat, daySpan, monthFormat, nextHour, rangeFormat, timeRange } from './format';
 import { editRequest, toggleRequest, type BlockRequest } from './requests';
 import { GridElements } from './grid-elements';
 import { QuickAdd } from './quick-add';
@@ -31,7 +31,7 @@ import { TimeGrid, type Preview, type Slot } from './time-grid';
 import { useCalendarDrag } from './use-calendar-drag';
 import { useNow } from './use-now';
 import { MonthView } from './month-view';
-import { ViewPicker, type View } from './view-picker';
+import { ViewPicker, views, type View } from './view-picker';
 
 /** What has to change for `block` to be at `slot`. */
 function moveChanges(block: Block, slot: Slot): UpdateBlock {
@@ -47,7 +47,11 @@ function moveChanges(block: Block, slot: Slot): UpdateBlock {
 export function ScheduleScreen() {
   const now = useNow();
   const today = now && toLocalDate(now);
-  const [view, setView] = useState<View>('day');
+  const [view, setView] = useStoredChoice<View>(
+    'intent:view',
+    views.map((one) => one.value),
+    'day',
+  );
   // `null` follows today, including past midnight.
   const [selected, setSelected] = useState<LocalDate | null>(null);
   const [editing, setEditing] = useState<Block | null>(null);
@@ -108,6 +112,18 @@ export function ScheduleScreen() {
     if (!date) return;
     if (view === 'month') setSelected(addMonths(date, by));
     else setSelected(addDays(date, view === 'week' ? by * 7 : by));
+  }
+
+  // A new block in a calendar that is switched off would seem not to have saved.
+  function show({ kind, goalId }: BlockValues) {
+    for (const key of [kindKey(kind), ...(goalId ? [goalKey(goalId)] : [])]) {
+      if (hidden.has(key)) toggleHidden(key);
+    }
+  }
+
+  function showDay(day: LocalDate) {
+    setSelected(day);
+    setView('day');
   }
 
   function startBlock(slot: Slot) {
@@ -183,7 +199,7 @@ export function ScheduleScreen() {
             selected={date}
             onSelectDate={setSelected}
             onNew={() => {
-              if (date) setCreating(emptyValues(date, 9 * 60, defaultLength));
+              if (date && now) setCreating(emptyValues(date, nextHour(now), defaultLength));
             }}
             hidden={hidden}
             onToggle={toggleHidden}
@@ -206,10 +222,7 @@ export function ScheduleScreen() {
               elements={elements}
               onOpen={setEditing}
               onCreate={startBlock}
-              onShowDay={(day) => {
-                setSelected(day);
-                setView('day');
-              }}
+              onShowDay={showDay}
             />
           )}
           {now && today && view !== 'month' && (
@@ -222,6 +235,7 @@ export function ScheduleScreen() {
               elements={elements}
               onOpen={setEditing}
               onCreate={startBlock}
+              onShowDay={showDay}
               onToggle={(block) => {
                 save(toggleRequest(block));
               }}
@@ -250,6 +264,7 @@ export function ScheduleScreen() {
           draft={quick}
           elements={elements}
           onChange={setQuick}
+          onSaved={show}
           onMore={() => {
             setCreating(quick);
             setQuick(null);
@@ -262,6 +277,7 @@ export function ScheduleScreen() {
       )}
 
       <NewBlockDialog
+        onSaved={show}
         initial={creating}
         onClose={() => {
           setCreating(null);

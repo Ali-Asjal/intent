@@ -15,3 +15,7 @@ export const goalColors = [
   'slate',
 ] as const;
 export type GoalColor = (typeof goalColors)[number];
+
+/** A stored value as a colour, or `null` if it isn't one. */
+export const toColor = (value: string | null | undefined): GoalColor | null =>
+  goalColors.find((color) => color === value) ?? null;

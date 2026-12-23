@@ -15,6 +15,14 @@ export class GridElements {
   /** Each day's cell in the month view. */
   readonly cells = new Map<LocalDate, HTMLElement>();
 
+  /** Each day's cell in the all-day row. */
+  readonly allDay = new Map<LocalDate, HTMLElement>();
+
+  setAllDay(date: LocalDate, element: HTMLElement | null) {
+    if (element) this.allDay.set(date, element);
+    else this.allDay.delete(date);
+  }
+
   setScroller(element: HTMLElement | null) {
     this.scroller = element;
   }

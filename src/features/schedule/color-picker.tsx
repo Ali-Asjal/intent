@@ -1,22 +1,22 @@
 import { useId } from 'react';
 import { cn } from '@/components/ui/cn';
-import { blockColors, type BlockColor } from '@/domain/schedule/blocks';
+import { goalColors, type GoalColor } from '@/domain/goals/goal';
 import { colorLabels, goalColorClasses } from '../goals/colors';
 
 type ColorPickerProps = (
   | {
       /** `null` leaves the colour to the goal or type. */
-      value: BlockColor | null;
-      onChange: (color: BlockColor | null) => void;
+      value: GoalColor | null;
+      onChange: (color: GoalColor | null) => void;
       automatic?: true;
     }
-  | { value: BlockColor; onChange: (color: BlockColor) => void; automatic: false }
+  | { value: GoalColor; onChange: (color: GoalColor) => void; automatic: false }
 ) & { showLegend?: boolean };
 
 export function ColorPicker(props: Readonly<ColorPickerProps>) {
   const name = useId();
   const { value, showLegend = false } = props;
-  const choices = props.automatic === false ? blockColors : [null, ...blockColors];
+  const choices = props.automatic === false ? goalColors : [null, ...goalColors];
 
   return (
     <fieldset>

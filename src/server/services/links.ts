@@ -1,9 +1,5 @@
-import { goalColors, type GoalColor } from '@/domain/goals/goal';
 import { db } from '../db/client';
 import { InvalidRequestError, NotFoundError } from './errors';
-
-export const colorOf = (goal: { color: string } | null): GoalColor | null =>
-  goalColors.find((color) => color === goal?.color) ?? null;
 
 export type Links = { goalId: string | null; milestoneId: string | null };
 

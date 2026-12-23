@@ -129,7 +129,8 @@ enum BlockKind {
 }
 
 // Times are a local date plus minutes after midnight, so 9:00 stays 9:00 wherever you are.
-// Deleting a goal or milestone keeps its blocks and clears the link.
+// Deleting a milestone also removes its blocks, which the service does. Deleting a goal keeps the
+// blocks linked only to the goal and clears the link.
 
 model TimeBlock {
   id             String       @id @default(uuid())

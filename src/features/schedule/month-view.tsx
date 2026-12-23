@@ -2,7 +2,7 @@
 
 import { useDraggable } from '@dnd-kit/core';
 import { Circle, CircleCheck } from 'lucide-react';
-import { Fragment, useRef } from 'react';
+import { Fragment } from 'react';
 import { cn } from '@/components/ui/cn';
 import type { Block } from '@/contracts/blocks';
 import { formatMinute } from '@/domain/schedule/blocks';
@@ -52,8 +52,7 @@ export function MonthView({
       durationMin: null,
     });
   };
-  const selection = useDaySelection(elements, create);
-  const pointer = useRef('');
+  const selection = useDaySelection(elements.cells, create);
   const weeks = Array.from({ length: days.length / 7 }, (_, index) =>
     days.slice(index * 7, index * 7 + 7),
   );
@@ -104,14 +103,7 @@ export function MonthView({
                         type="button"
                         aria-label={`Add a block on ${dayFormat.format(day)}`}
                         className="absolute inset-0 cursor-pointer -outline-offset-2"
-                        onPointerDown={(event) => {
-                          pointer.current = event.pointerType;
-                          selection.start(day, event);
-                        }}
-                        onClick={(event) => {
-                          // A mouse or pen is handled when released, after any drag.
-                          if (event.detail === 0 || pointer.current === 'touch') create(day, day);
-                        }}
+                        {...selection.cellProps(day)}
                       />
                       <button
                         type="button"

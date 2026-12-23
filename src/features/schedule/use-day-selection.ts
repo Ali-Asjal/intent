@@ -1,17 +1,23 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 import type { LocalDate } from '@/domain/schedule/calendar';
-import type { GridElements } from './grid-elements';
 
 type Range = { from: LocalDate; to: LocalDate };
 
 const inOrder = ({ from, to }: Range): [LocalDate, LocalDate] =>
   from <= to ? [from, to] : [to, from];
 
-/** Dragging with a mouse or pen across the days of a month. */
+/** Dragging with a mouse or pen across a row or month of day cells. */
 export function useDaySelection(
-  elements: GridElements,
+  cells: ReadonlyMap<LocalDate, HTMLElement>,
   onSelect: (first: LocalDate, last: LocalDate) => void,
 ) {
   const [range, setRange] = useState<Range | null>(null);
@@ -25,7 +31,7 @@ export function useDaySelection(
   }
 
   function dayAt({ clientX, clientY }: globalThis.PointerEvent) {
-    for (const [date, cell] of elements.cells) {
+    for (const [date, cell] of cells) {
       const box = cell.getBoundingClientRect();
       if (
         clientX >= box.left &&
@@ -81,11 +87,21 @@ export function useDaySelection(
     };
   }, [selecting]);
 
+  const pointer = useRef('');
+
   return {
     selected: range && inOrder(range),
-    start(day: LocalDate, event: PointerEvent) {
-      // Touch scrolls the month instead, and a tap picks one day.
-      if (event.button === 0 && event.pointerType !== 'touch') update({ from: day, to: day });
-    },
+    /** For the button that fills a day's cell. */
+    cellProps: (day: LocalDate) => ({
+      onPointerDown: (event: PointerEvent) => {
+        pointer.current = event.pointerType;
+        // Touch scrolls instead, and a tap picks one day.
+        if (event.button === 0 && event.pointerType !== 'touch') update({ from: day, to: day });
+      },
+      onClick: (event: MouseEvent) => {
+        // A mouse or pen is handled when released, after any drag.
+        if (event.detail === 0 || pointer.current === 'touch') onSelect(day, day);
+      },
+    }),
   };
 }
