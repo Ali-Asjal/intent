@@ -1,0 +1,34 @@
+import { Button } from '@/components/ui/button';
+import { cn } from '@/components/ui/cn';
+
+type FilterListProps<Option extends string> = {
+  options: readonly Option[];
+  selected: Option;
+  onSelect: (option: Option) => void;
+};
+
+export function FilterList<Option extends string>({
+  options,
+  selected,
+  onSelect,
+}: FilterListProps<Option>) {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {options.map((option) => (
+        <li key={option}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={option === selected}
+            className={cn('w-full justify-start', option === selected && 'bg-muted')}
+            onClick={() => {
+              onSelect(option);
+            }}
+          >
+            {option}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
