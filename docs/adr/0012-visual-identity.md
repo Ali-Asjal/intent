@@ -12,8 +12,8 @@ rather than grey, without changing what the app does or where things are.
 
 - **Gold is the only accent, and it comes from the logo.** It has two forms, because it is too pale
   to read on white: `primary` fills things that have dark words on them, and `highlight` is for gold
-  words, icons and thin lines. Red is kept for a camera that is on, the current time and what can't
-  be undone.
+  words, icons and thin lines. Red is kept for a camera that is on, the current time, what can't
+  be undone and what is wrong in a form.
 - **Three themes:** dark on true black, light on warm white, and a neutral grey for those who prefer
   it. Without a choice the system decides between light and dark. Grey is only ever chosen.
 - **All colours are in `src/app/themes.css`.** Type, corners, shadows and motion are in

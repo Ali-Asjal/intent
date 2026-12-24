@@ -9,29 +9,66 @@ let visitor = 0;
 const nextAddress = () =>
   `10.${String(process.pid % 250)}.${String(Date.now() % 250)}.${String((visitor += 1))}`;
 
-export function signInRequest(address = nextAddress(), headers: Record<string, string> = {}) {
-  return new Request(`${process.env.BETTER_AUTH_URL ?? origin}/api/auth/sign-in/anonymous`, {
+/** A request to Better Auth, as this site's own pages would send it. */
+export function authRequest(
+  path: string,
+  { body, address = nextAddress(), headers = {} }: AuthRequestOptions = {},
+) {
+  const site = process.env.BETTER_AUTH_URL ?? origin;
+  return new Request(`${site}/api/auth${path}`, {
     method: 'POST',
     headers: {
-      origin: process.env.BETTER_AUTH_URL ?? origin,
+      origin: site,
       'x-forwarded-for': address,
+      ...(body ? { 'content-type': 'application/json' } : {}),
       ...headers,
     },
+    body: body && JSON.stringify(body),
   });
+}
+
+type AuthRequestOptions = {
+  body?: Record<string, unknown>;
+  address?: string;
+  headers?: Record<string, string>;
+};
+
+/** The cookies a response sets, as a browser would send them back. */
+export const cookiesOf = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ');
+
+async function signedIn(response: Response) {
+  if (!response.ok) throw new Error(`Signing in failed with ${String(response.status)}`);
+  const { user } = (await response.json()) as { user: { id: string } };
+  return { id: user.id, cookie: cookiesOf(response) };
 }
 
 /** Without a time zone a guest gets sample goals only, which leaves the calendar empty. */
 export async function createGuest(timeZone?: string) {
-  const response = await getAuth().handler(
-    signInRequest(undefined, timeZone ? { [timeZoneHeader]: timeZone } : {}),
+  const headers = timeZone ? { [timeZoneHeader]: timeZone } : undefined;
+  return signedIn(await getAuth().handler(authRequest('/sign-in/anonymous', { headers })));
+}
+
+export const memberPassword = 'only for these tests';
+
+/** An address that no one else has, at a domain that can't receive mail. */
+export const newEmail = () => `${crypto.randomUUID()}@example.test`;
+
+export async function createMember(email = newEmail()) {
+  const body = { name: 'Ada', email, password: memberPassword };
+  return {
+    email,
+    ...(await signedIn(await getAuth().handler(authRequest('/sign-up/email', { body })))),
+  };
+}
+
+export async function signInMember(email: string, password = memberPassword) {
+  return signedIn(
+    await getAuth().handler(authRequest('/sign-in/email', { body: { email, password } })),
   );
-  if (!response.ok) throw new Error(`Guest sign-in failed with ${String(response.status)}`);
-  const cookie = response.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const { user } = (await response.json()) as { user: { id: string } };
-  return { id: user.id, cookie };
 }
 
 export async function deleteUsers(ids: string[]) {

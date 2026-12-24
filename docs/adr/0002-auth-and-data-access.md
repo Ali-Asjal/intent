@@ -10,7 +10,8 @@ owner. The development machine has no Docker.
 ## Decision
 
 - Better Auth, with GitHub sign-in and its anonymous plugin for guests. Sessions and rate limits
-  are stored in Postgres, so they hold across serverless instances.
+  are stored in Postgres, so they hold across serverless instances. Email and Google came later: see
+  `0013-email-and-google-sign-in.md`.
 - Prisma 7 with the `pg` driver adapter, used only in `src/server`.
 - Route handlers under `/api/v1` validate input with the schemas in `src/contracts`. Services take
   the signed-in user's ID and include it in every query.
@@ -22,5 +23,5 @@ owner. The development machine has no Docker.
 ## Consequences
 
 - `prisma dev` mixes up replies to parallel connections, so local setups limit the pool to one.
-- A guest who later signs in with GitHub doesn't keep their guest data.
+- A guest who later signs in another way doesn't keep their guest data.
 - Guests are deleted once they are a day old. See `0006-hosting-and-security.md`.

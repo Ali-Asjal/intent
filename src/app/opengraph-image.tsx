@@ -1,7 +1,8 @@
 import { ImageResponse } from 'next/og';
 import { BrandMark } from './brand-mark';
 
-export const alt = 'Intent: plan your time, move goals forward and record focus sessions.';
+export const alt =
+  'Plan your time, move goals forward and stay accountable by recording focus sessions.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -25,7 +26,7 @@ export default function ShareImage() {
       </div>
       <div style={{ fontSize: 112, marginTop: 24 }}>Intent</div>
       <div style={{ fontSize: 40, marginTop: 16, color: '#aba69c' }}>
-        Plan your time, move goals forward and record focus sessions.
+        Plan your time, move goals forward and stay accountable by recording focus sessions.
       </div>
     </div>,
     size,

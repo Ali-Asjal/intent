@@ -1,9 +1,16 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getAuth } from '@/server/auth/auth';
 import { db } from '@/server/db/client';
-import { signInRequest } from './helpers';
+import { authRequest, newEmail } from './helpers';
 
 const address = '192.0.2.77';
+const limit = 3;
+
+beforeAll(() => {
+  // Set before anything creates `auth`, so that a raised local limit doesn't apply.
+  process.env.AUTH_GUEST_LIMIT = String(limit);
+  process.env.AUTH_EMAIL_LIMIT = String(limit);
+});
 
 afterAll(async () => {
   await db().rateLimit.deleteMany({ where: { key: { contains: address } } });
@@ -11,17 +18,28 @@ afterAll(async () => {
   await db().$disconnect();
 });
 
-describe('guest sign-in', () => {
-  it('is rate limited by address', async () => {
-    // Set here, before anything creates `auth`, so a raised local limit doesn't apply.
-    const limit = 3;
-    process.env.AUTH_GUEST_LIMIT = String(limit);
+describe('signing in is rate limited by address', () => {
+  it.each([
+    ['as a guest', '/sign-in/anonymous', () => undefined, 200],
+    [
+      'with a new account',
+      '/sign-up/email',
+      () => ({ name: 'Ada', email: newEmail(), password: 'only for these tests' }),
+      200,
+    ],
+    [
+      'with a password, which stops guessing',
+      '/sign-in/email',
+      () => ({ email: newEmail(), password: 'a guess' }),
+      401,
+    ],
+  ])('%s', async (_, path, body, allowed) => {
     const statuses: number[] = [];
     for (let attempt = 0; attempt <= limit; attempt += 1) {
-      statuses.push((await getAuth().handler(signInRequest(address))).status);
+      const request = authRequest(path, { address, body: body() });
+      statuses.push((await getAuth().handler(request)).status);
     }
 
-    expect(statuses.at(0)).toBe(200);
-    expect(statuses.at(-1)).toBe(429);
+    expect(statuses).toEqual([...Array<number>(limit).fill(allowed), 429]);
   });
 });

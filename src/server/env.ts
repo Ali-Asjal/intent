@@ -1,3 +1,5 @@
+import { signInProviders, type SignInProvider } from '@/contracts/sign-in';
+
 /** Read when first needed, so that `next build` works without secrets. */
 export function requireEnv(name: string): string {
   const value = process.env[name];
@@ -20,10 +22,25 @@ export function otherOrigins(): string[] {
   return isPreview() && branch ? [`https://${branch}`] : [];
 }
 
-/** `null` turns GitHub sign-in off, as in previews: it only returns to one fixed address. */
-export function githubCredentials() {
-  if (isPreview()) return null;
-  const clientId = process.env.GITHUB_CLIENT_ID;
-  const clientSecret = process.env.GITHUB_CLIENT_SECRET;
-  return clientId && clientSecret ? { clientId, clientSecret } : null;
+type Credentials = { clientId: string; clientSecret: string };
+
+/**
+ * The other sites that can sign people in: those with both an ID and a secret. None in previews,
+ * because these sites only return to one fixed address.
+ */
+export function providerCredentials(): Partial<Record<SignInProvider, Credentials>> {
+  if (isPreview()) return {};
+  const found: Partial<Record<SignInProvider, Credentials>> = {};
+  for (const provider of signInProviders) {
+    const clientId = process.env[`${provider.toUpperCase()}_CLIENT_ID`];
+    const clientSecret = process.env[`${provider.toUpperCase()}_CLIENT_SECRET`];
+    if (clientId && clientSecret) found[provider] = { clientId, clientSecret };
+  }
+  return found;
+}
+
+/** How often something can be tried, which local work and tests raise. */
+export function attemptLimit(name: string, usual: number): number {
+  const value = process.env[name];
+  return value ? Number(value) : usual;
 }

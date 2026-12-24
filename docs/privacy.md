@@ -5,7 +5,9 @@
 | What                                             | Where        | For how long                        |
 | ------------------------------------------------ | ------------ | ----------------------------------- |
 | Goals, milestones, calendar blocks, sessions     | The database | Until deleted, or with the account  |
-| Name, email address and picture from GitHub      | The database | Until the account is deleted        |
+| Name and email address                           | The database | Until the account is deleted        |
+| Picture and sign-in tokens from Google or GitHub | The database | Until the account is deleted        |
+| Password, only as a hash that can't be read back | The database | Until the account is deleted        |
 | Sign-ins, with IP address and browser            | The database | Until they expire or are signed out |
 | IP addresses counted to limit sign-in attempts   | The database | About a day                         |
 | Display choices, and changes waiting to be saved | The browser  | Until cleared                       |

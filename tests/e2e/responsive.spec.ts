@@ -70,6 +70,15 @@ for (const { name, width, height, touch: hasTouch } of sizes) {
   test.describe(name, () => {
     test.use({ viewport: { width, height }, hasTouch, isMobile: hasTouch });
 
+    test('the sign-in page fits', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('tab', { name: 'Create account' }).click();
+      await page.getByRole('button', { name: 'Create account' }).click();
+      await expect(page.getByText('Enter your name.')).toBeVisible();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await outOfReach(page)).toEqual([]);
+    });
+
     test('every page and window fits', async ({ page }) => {
       await continueAsGuest(page, { week: true });
       for (const path of [

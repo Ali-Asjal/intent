@@ -7,7 +7,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Intent',
-  description: 'Plan your time, move goals forward and record focus sessions.',
+  description:
+    'Plan your time, move goals forward and stay accountable by recording focus sessions.',
 };
 
 const chosenTheme = async () => toTheme((await cookies()).get(themeCookie)?.value);
