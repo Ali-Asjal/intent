@@ -265,3 +265,36 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('dialog', { name: 'Put it online' })).toBeVisible();
   });
 });
+
+test('a long choice stays on one line in its box', async ({ page }) => {
+  const title = 'Write the whole of the second draft before the end of the winter holidays';
+  await page.getByRole('button', { name: 'New goal' }).click();
+  const form = page.getByRole('form', { name: 'New goal' });
+  await form.getByLabel('Title').fill(title);
+  await form.getByRole('button', { name: 'Create goal' }).click();
+  await expect(page.getByRole('article', { name: title })).toBeVisible();
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/today');
+    await page.getByRole('button', { name: 'New block' }).last().click();
+    const goal = page.getByRole('dialog', { name: 'New block' }).getByLabel('Goal');
+    const box = await goal.boundingBox();
+    if (!box) throw new Error('No list of goals');
+    // Just inside and outside its top and bottom edges, where only a second line would reach.
+    const edges = () =>
+      Promise.all(
+        [box.y - 6, box.y + box.height - 5].map((y) =>
+          page.screenshot({ clip: { x: box.x + 8, y, width: box.width - 16, height: 11 } }),
+        ),
+      );
+    const before = await edges();
+    await goal.selectOption(title);
+    const after = await edges();
+    expect(
+      after.map((edge, index) => before[index]?.equals(edge)),
+      `at ${String(width)}px`,
+    ).toEqual([true, true]);
+    expect((await goal.boundingBox())?.width).toBe(box.width);
+  }
+});

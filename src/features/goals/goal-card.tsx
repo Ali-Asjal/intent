@@ -6,7 +6,7 @@ import { ActionMenu, actionClasses } from '@/components/ui/action-menu';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/components/ui/cn';
-import { fieldClasses } from '@/components/ui/field';
+import { smallSelectClasses } from '@/components/ui/field';
 import { Progress } from '@/components/ui/progress';
 import type { Goal } from '@/contracts/goals';
 import { goalStatuses } from '@/domain/goals/goal';
@@ -182,7 +182,7 @@ export function GoalCard({ goal, time, place, compact, onCollapse }: Readonly<Go
         <label className="flex items-center gap-2 text-sm">
           <span className={cn('text-muted-foreground', compact && 'sr-only')}>Status</span>
           <select
-            className={`h-8 pointer-coarse:h-10 ${fieldClasses}`}
+            className={smallSelectClasses}
             value={goal.status}
             onChange={(event) => {
               change.mutate({

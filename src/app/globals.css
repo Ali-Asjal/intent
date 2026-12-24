@@ -308,14 +308,25 @@
       appearance: base-select;
     }
 
+    /*
+     * A choice too long for its box ends in dots. This is the only way that does so here, and it
+     * hides the other lines by making each as tall as the box, which `selectLine` sees to.
+     */
     select {
-      align-items: center;
+      position: relative;
+      display: -webkit-inline-box;
+      overflow: clip;
       cursor: pointer;
+      word-break: break-all;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
     }
 
     select::picker-icon {
       content: '';
-      align-self: center;
+      position: absolute;
+      top: calc(50% - 0.3rem);
+      right: 0.75rem;
       width: 0.6rem;
       height: 0.6rem;
       background: var(--muted-foreground);
@@ -328,6 +339,7 @@
     }
 
     ::picker(select) {
+      max-width: min(28rem, calc(100vw - 2rem));
       margin-block: 0.25rem;
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
@@ -341,6 +353,10 @@
       border-radius: var(--radius-sm);
       padding: 0.4rem 0.6rem;
       font-size: 0.875rem;
+      line-height: 1.25rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: normal;
     }
 
     option:hover,
