@@ -1,20 +1,13 @@
 import type { Session } from '@/contracts/sessions';
-
-const formatters = new Map<string | null, Intl.DateTimeFormat>();
+import { formatMinute, type Clock } from '@/domain/schedule/blocks';
+import { clockAt } from '@/domain/sessions/time-zone';
+import { dayFormat } from '../schedule/format';
 
 /** When a session started, by the clock where it was started. */
-export function formatStart({ startedAt, timeZone }: Pick<Session, 'startedAt' | 'timeZone'>) {
-  let format = formatters.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: timeZone ?? undefined,
-    });
-    formatters.set(timeZone, format);
-  }
-  return format.format(new Date(startedAt));
+export function formatStart(
+  { startedAt, timeZone }: Pick<Session, 'startedAt' | 'timeZone'>,
+  clock: Clock,
+) {
+  const { date, minute } = clockAt(Date.parse(startedAt), timeZone ?? undefined);
+  return `${dayFormat.format(date)}, ${formatMinute(minute, clock)}`;
 }

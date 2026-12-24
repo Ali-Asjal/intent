@@ -6,9 +6,10 @@ import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import type { HorizonItem } from '@/contracts/horizon';
-import { blockKinds, formatMinute } from '@/domain/schedule/blocks';
+import { blockKinds } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { useGoals } from '../goals/api';
+import { useTimeFormat } from '../settings/use-clock';
 import { useHorizon } from './api';
 import { goalColorClasses } from '../goals/colors';
 import { kindColors, kindLabels } from './block-style';
@@ -149,6 +150,7 @@ function Horizon({
   onSelectDate,
 }: Readonly<{ today: LocalDate | null; onSelectDate: (date: LocalDate) => void }>) {
   const horizon = useHorizon(today);
+  const { formatTime } = useTimeFormat();
   const [all, setAll] = useState(false);
   const data = horizon.data;
   const empty = data && groups.every(([group]) => data[group].length === 0);
@@ -193,7 +195,7 @@ function Horizon({
                     </span>{' '}
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {group === 'tomorrow' && item.startMinute !== null
-                        ? formatMinute(item.startMinute)
+                        ? formatTime(item.startMinute)
                         : dayFormat.format(item.date).replace(/^\w+,? /, '')}
                     </span>
                   </button>

@@ -77,7 +77,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
             </ToastPrimitive.Close>
           </ToastPrimitive.Root>
         )}
-        <ToastPrimitive.Viewport className="fixed bottom-24 left-1/2 z-50 w-[min(26rem,calc(100vw-1rem))] -translate-x-1/2 outline-none sm:bottom-32" />
+        <ToastPrimitive.Viewport className="fixed bottom-24 left-1/2 z-50 w-[min(26rem,calc(100vw-1rem))] -translate-x-1/2 outline-none sm:bottom-36" />
       </ToastPrimitive.Provider>
     </ToastContext>
   );

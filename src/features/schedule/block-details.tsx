@@ -11,10 +11,11 @@ import { coversDay } from '@/domain/schedule/spans';
 import { useGoals } from '../goals/api';
 import { goalColorClasses } from '../goals/colors';
 import { StartButton } from '../sessions/start-button';
+import { useTimeFormat } from '../settings/use-clock';
 import { kindLabels, shownColor, type CalendarBlock } from './block-style';
 import { useCalendarChanges } from './changes';
 import { anchorRect, cardClasses, cardSide } from './card';
-import { daySpan, timeRange } from './format';
+import { daySpan } from './format';
 import { sessionOnBlock } from './session-on-block';
 
 type BlockDetailsProps = {
@@ -42,6 +43,7 @@ function laterToday({ startMinute, durationMin }: CalendarBlock, now: LocalNow) 
 /** The small card beside a block: what it is, and the few things done with it most. */
 export function BlockDetails({ block, now, anchor, onEdit, onClose }: Readonly<BlockDetailsProps>) {
   const { toggle, remove, move } = useCalendarChanges();
+  const { timeRange } = useTimeFormat();
   const goals = useGoals();
   const goal = goals.data?.find((one) => one.id === block.goalId);
   const milestone = goal?.milestones.find((one) => one.id === block.milestoneId);

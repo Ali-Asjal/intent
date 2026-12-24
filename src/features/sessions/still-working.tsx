@@ -12,6 +12,7 @@ import { activeMs, formatDuration } from '@/domain/sessions/time';
 import { clockAt } from '@/domain/sessions/time-zone';
 import { formatMinute } from '@/domain/schedule/blocks';
 import { useNow } from '../schedule/use-now';
+import { useTimeFormat } from '../settings/use-clock';
 import { segmentsOf, useSessionChange } from './api';
 
 const minute = 60_000;
@@ -148,6 +149,7 @@ function CheckForm({
   // Without seconds, the first minute can seem to be before the start.
   const chosen = edited === null ? first : Math.max(new Date(edited).getTime() + offset, begun);
   const end = Number.isNaN(chosen) ? null : endTime(segments, chosen, now);
+  const { formatTime } = useTimeFormat();
   const elapsed = activeMs(segments, now);
   const planned = session.plannedMinutes === null ? null : session.plannedMinutes * minute;
 
@@ -162,7 +164,7 @@ function CheckForm({
     >
       <p className="text-sm wrap-anywhere">
         {away
-          ? `Nothing ran here from ${formatMinute(clockAt(away.from).minute)} to ${formatMinute(clockAt(away.to).minute)}, but “${session.title}” kept counting.`
+          ? `Nothing ran here from ${formatTime(clockAt(away.from).minute)} to ${formatTime(clockAt(away.to).minute)}, but “${session.title}” kept counting.`
           : `“${session.title}” has been running for ${formatDuration(elapsed)}${planned === null ? '' : `, ${formatDuration(elapsed - planned)} past its plan`}.`}
       </p>
       <div className="flex flex-col gap-1">

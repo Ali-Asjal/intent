@@ -14,9 +14,9 @@ import { clockAt } from '@/domain/sessions/time-zone';
 import { useGoals } from '../goals/api';
 import { DeleteButton } from '../goals/controls';
 import { useBlocks } from '../schedule/api';
-import { timeRange } from '../schedule/format';
 import { keyOf } from '../schedule/requests';
 import { linkTo } from '../schedule/session-on-block';
+import { useTimeFormat } from '../settings/use-clock';
 import { segmentsOf, useSessionEdit } from './api';
 import { formatStart } from './format';
 import { StartButton } from './start-button';
@@ -66,7 +66,8 @@ function SessionForm({
   const [copied, setCopied] = useState(false);
   const live = isLive(session.status);
   const focused = formatDuration(activeMs(segmentsOf(session), now));
-  const started = formatStart(session);
+  const { clock, timeRange } = useTimeFormat();
+  const started = formatStart(session, clock);
 
   function save() {
     // Only what changed, so a session keeps its milestone unless its goal moves.

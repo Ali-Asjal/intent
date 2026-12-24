@@ -19,7 +19,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Plus } from 'lucide-react';
+import { GripVertical, Pencil, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -27,10 +27,10 @@ import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/input';
 import type { Goal, Milestone } from '@/contracts/goals';
 import { moveId, sortByIds } from '@/domain/goals/order';
-import { formatMinute } from '@/domain/schedule/blocks';
 import { AddToCalendar } from '../schedule/add-to-calendar';
 import { dayFormat } from '../schedule/format';
 import { StartButton } from '../sessions/start-button';
+import { useTimeFormat } from '../settings/use-clock';
 import { useGoalChange, type GoalChange } from './api';
 import { DeleteButton, ErrorMessage } from './controls';
 import { formatDate } from './format';
@@ -165,6 +165,7 @@ function MilestoneRow({
   onChange,
   onDelete,
 }: MilestoneRowProps) {
+  const { formatTime } = useTimeFormat();
   const {
     attributes,
     listeners,
@@ -313,7 +314,7 @@ function MilestoneRow({
         {milestone.next && !done && (
           <span className="shrink-0 text-xs text-muted-foreground">
             Planned {dayFormat.format(milestone.next.date)}
-            {milestone.next.startMinute !== null && `, ${formatMinute(milestone.next.startMinute)}`}
+            {milestone.next.startMinute !== null && `, ${formatTime(milestone.next.startMinute)}`}
           </span>
         )}
       </label>
@@ -330,7 +331,9 @@ function MilestoneRow({
         {!done && <AddToCalendar milestone={milestone} goalId={goalId} />}
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
+          className="size-8"
+          title="Edit"
           aria-label={`Edit ${milestone.title}`}
           autoFocus={edited}
           onClick={() => {
@@ -339,9 +342,10 @@ function MilestoneRow({
             setEditing(true);
           }}
         >
-          Edit
+          <Pencil aria-hidden />
         </Button>
         <DeleteButton
+          iconOnly
           name={milestone.title}
           question="Delete this milestone and its calendar entries?"
           onDelete={onDelete}
