@@ -9,6 +9,7 @@ import type { GoalColor } from '@/domain/goals/goal';
 import { useGoalChange } from './api';
 import { ColorPicker } from '../schedule/color-picker';
 import { ErrorMessage } from './controls';
+import { TagField } from './tag-field';
 
 type GoalFormProps = {
   /** The goal being edited. Leave out to create one. */
@@ -22,12 +23,13 @@ export function GoalForm({ goal, onSaved, onCancel }: GoalFormProps) {
   const change = useGoalChange();
   const [title, setTitle] = useState(goal?.title ?? '');
   const [why, setWhy] = useState(goal?.why ?? '');
+  const [tag, setTag] = useState(goal?.tag ?? null);
   const [color, setColor] = useState<GoalColor>(goal?.color ?? 'indigo');
   const [targetDate, setTargetDate] = useState(goal?.targetDate ?? '');
 
   function submit(event: SyntheticEvent) {
     event.preventDefault();
-    const body = { title, why: why.trim() || null, color, targetDate: targetDate || null };
+    const body = { title, why: why.trim() || null, tag, color, targetDate: targetDate || null };
     change.mutate(
       goal
         ? { method: 'PATCH', path: `/goals/${goal.id}`, body }
@@ -69,6 +71,7 @@ export function GoalForm({ goal, onSaved, onCancel }: GoalFormProps) {
           }}
         />
       </div>
+      <TagField value={tag} onChange={setTag} />
       <div className="flex flex-wrap gap-x-6 gap-y-3">
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-date`}>Target date (optional)</Label>

@@ -18,7 +18,7 @@ import { resolveLinks } from './links';
 // Every function takes the signed-in user's ID and puts it in every query.
 
 const withDetails = {
-  goal: { select: { title: true, color: true } },
+  goal: { select: { title: true, color: true, tag: true } },
   milestone: { select: { title: true } },
   segments: { orderBy: [{ startedAt: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.FocusSessionInclude;
@@ -41,6 +41,7 @@ function toSession(row: Row): Session {
     goalTitle: row.goal?.title ?? null,
     goalColor: toColor(row.goal?.color),
     milestoneTitle: row.milestone?.title ?? null,
+    tag: row.goal ? row.goal.tag : row.tag,
     segments: row.segments.map((segment) => ({
       startedAt: segment.startedAt.toISOString(),
       endedAt: segment.endedAt?.toISOString() ?? null,
@@ -149,6 +150,7 @@ export async function startSession(
     await db().focusSession.create({
       data: {
         ...about,
+        tag: about.goalId === null ? input.tag : null,
         id: input.id,
         userId,
         timeZone: input.timeZone,
@@ -230,7 +232,7 @@ export async function changeSession(
 export async function updateSession(
   userId: string,
   id: string,
-  { title, goalId, reflection, timeBlockId, occurrence, captureMode }: UpdateSession,
+  { title, goalId, tag, reflection, timeBlockId, occurrence, captureMode }: UpdateSession,
 ): Promise<Session> {
   const row = await requireSession(userId, id);
   if (row.status === 'DISCARDED') throw new InvalidRequestError('This session was discarded.');
@@ -246,6 +248,7 @@ export async function updateSession(
       ...links,
       timeBlockId: block === null ? null : block?.id,
       title,
+      tag,
       captureMode,
       reflection: reflection === undefined ? undefined : reflection || null,
     },

@@ -27,9 +27,14 @@ goes off when the session is paused or ends. The microphone is never asked for.
 About one picture a second is saved in the browser, and fewer as a session gets long. Footage is
 never uploaded. The server is only told that a session was recorded.
 
-Discarding or deleting a session in this browser deletes its footage, and so does deleting the
-account. Signing out asks whether to delete it. Footage of a session deleted on another device, or
-of a guest account that has expired, stays until the browser’s data for the site is cleared.
+Timelapse clips are made, edited and kept in the browser too. The account keeps only details of each
+clip: its shape, length, size and a random name for the browser holding it. Your edits stay in the
+browser. Nothing is written on a clip unless you add it.
+
+Discarding or deleting a session deletes its frames, clip and edits, and so does deleting the account.
+Signing out asks whether to delete them. After a session is deleted on another device, they go the
+next time the app is opened here. Those of a guest account that has expired, or of an account
+deleted on another device, stay until the browser’s data for the site is cleared.
 
 ## Your choices
 

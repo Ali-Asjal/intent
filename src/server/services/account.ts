@@ -5,6 +5,7 @@ import { toLocalDate } from './dates';
 import { NotFoundError } from './errors';
 import { listGoals } from './goals';
 import { listSessions } from './sessions';
+import { listTimelapses } from './timelapses';
 
 const contentOf = (row: TimeBlock | BlockSeries) => ({
   id: row.id,
@@ -23,11 +24,12 @@ export async function exportAccount(userId: string): Promise<AccountExport> {
     select: { name: true, email: true, createdAt: true },
   });
   if (!user) throw new NotFoundError();
-  const [goals, blocks, repeats, sessions] = await Promise.all([
+  const [goals, blocks, repeats, sessions, timelapses] = await Promise.all([
     listGoals(userId),
     db().timeBlock.findMany({ where: { userId }, orderBy: [{ localDate: 'asc' }, { id: 'asc' }] }),
     db().blockSeries.findMany({ where: { userId }, orderBy: [{ startsOn: 'asc' }, { id: 'asc' }] }),
     listSessions(userId),
+    listTimelapses(userId),
   ]);
 
   return {
@@ -49,6 +51,7 @@ export async function exportAccount(userId: string): Promise<AccountExport> {
       endsOn: row.endsOn && toLocalDate(row.endsOn),
     })),
     sessions,
+    timelapses,
   };
 }
 

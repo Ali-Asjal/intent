@@ -1,7 +1,10 @@
 'use client';
 
+import { Settings } from 'lucide-react';
+import Link from 'next/link';
 import { createContext, useContext } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/components/ui/cn';
 
 export type Account = {
   id: string;
@@ -20,12 +23,33 @@ export function useAccount() {
   return account;
 }
 
-export function AccountSection() {
+/** Who is signed in, with settings and sign-out, at the foot of the sidebar. */
+export function AccountSection({ onSettings }: Readonly<{ onSettings: boolean }>) {
   const { name, isGuest, signOut } = useAccount();
 
   return (
-    <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
-      <p className="min-w-0 truncate text-sm text-muted-foreground">{isGuest ? 'Guest' : name}</p>
+    <div
+      // Always in reach, however long the sidebar is.
+      className="sticky bottom-0 mt-auto flex items-center gap-1 border-t bg-background pt-3 pb-3"
+    >
+      <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+        {isGuest ? 'Guest' : name}
+      </p>
+      <Button
+        asChild
+        variant="ghost"
+        size="icon"
+        className={cn('size-8 text-muted-foreground', onSettings && 'bg-muted text-foreground')}
+      >
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          title="Settings"
+          aria-current={onSettings ? 'page' : undefined}
+        >
+          <Settings aria-hidden />
+        </Link>
+      </Button>
       <Button variant="ghost" size="sm" onClick={signOut}>
         Sign out
       </Button>

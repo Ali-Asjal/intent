@@ -26,6 +26,17 @@ export async function continueAsGuest(page: Page, { week = false } = {}) {
   await page.unroute(signIn);
 }
 
+/** Raises the dock, which waits at the bottom edge except on phones. */
+export async function raiseDock(page: Page) {
+  const handle = page.getByRole('button', { name: 'Session controls' });
+  await expect(page.getByRole('region', { name: 'Focus session' })).toBeVisible();
+  if (!(await handle.isVisible())) return;
+  await expect(async () => {
+    if ((await handle.getAttribute('aria-expanded')) !== 'true') await handle.click();
+    await expect(handle).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+  }).toPass();
+}
+
 /** Answers how the session being started should run. */
 export const timerOnly = (page: Page) =>
   page.getByRole('button', { name: 'Start timer only' }).click();

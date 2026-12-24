@@ -3,7 +3,8 @@ import { cn } from '@/components/ui/cn';
 
 type FilterListProps<Option extends string> = {
   options: readonly Option[];
-  selected: Option;
+  /** `null` while something else decides. */
+  selected: Option | null;
   onSelect: (option: Option) => void;
 };
 

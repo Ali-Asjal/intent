@@ -165,6 +165,6 @@ export function useSessionEdit(sessionId: string) {
       if (changes === null) await recorder.remove(sessionId);
     },
     // Blocks too, because a day of a repeat becomes a block of its own when it is linked.
-    onSettled: () => refresh(queryClient, ['sessions', 'blocks']),
+    onSettled: () => refresh(queryClient, ['sessions', 'blocks', 'footage', 'timelapses']),
   });
 }

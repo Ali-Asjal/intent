@@ -49,10 +49,12 @@ export function AppProviders({ user, children }: AppProvidersProps) {
 
   const askThenLeave = async () => {
     // Signing out still works if the browser won't open its storage.
-    const recordings = await createFrameStore(user.id)
-      .list()
-      .catch(() => []);
-    if (recordings.some((one) => one.frameCount > 0)) setAskingToSignOut(true);
+    const store = createFrameStore(user.id);
+    const held = await Promise.all([store.list(), store.renders()]).then(
+      ([recordings, videos]) => videos.length > 0 || recordings.some((one) => one.frameCount > 0),
+      () => false,
+    );
+    if (held) setAskingToSignOut(true);
     else await leave();
   };
 

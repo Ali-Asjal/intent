@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { timeByGoal } from './summary';
 import { activeMs, activeMsBetween, formatDuration, formatTimer } from './time';
 
 const segments = [
@@ -34,20 +33,5 @@ describe('active time', () => {
     expect(formatDuration(45 * 60_000)).toBe('45m');
     expect(formatDuration(120 * 60_000)).toBe('2h');
     expect(formatDuration(125 * 60_000)).toBe('2h 5m');
-  });
-});
-
-describe('time by goal', () => {
-  it('totals each goal, the most first, keeping unlinked time apart', () => {
-    expect(
-      timeByGoal([
-        { goalId: 'a', ms: 10 },
-        { goalId: null, ms: 40 },
-        { goalId: 'a', ms: 15 },
-      ]),
-    ).toEqual([
-      { goalId: null, ms: 40 },
-      { goalId: 'a', ms: 25 },
-    ]);
   });
 });

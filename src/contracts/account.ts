@@ -1,6 +1,7 @@
 import { z } from './zod';
 import { goalSchema } from './goals';
 import { sessionSchema } from './sessions';
+import { timelapseSchema } from './timelapses';
 
 const time = z.iso.datetime();
 const block = z.object({
@@ -36,6 +37,8 @@ export const accountExportSchema = z.object({
     }),
   ),
   sessions: z.array(sessionSchema),
+  /** Details only. The videos themselves are in the browser that made them. */
+  timelapses: z.array(timelapseSchema),
 });
 
 export type AccountExport = z.infer<typeof accountExportSchema>;

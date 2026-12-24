@@ -67,9 +67,15 @@ export function GoalCard({
               {goal.why && (
                 <p className="text-sm wrap-anywhere text-muted-foreground">{goal.why}</p>
               )}
-              {goal.targetDate && (
-                <p className="text-xs text-muted-foreground">
-                  Target {formatDate(goal.targetDate)}
+              {(goal.tag ?? goal.targetDate) && (
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  {goal.tag && (
+                    <span className="rounded-full border px-2 py-0.5">
+                      <span className="sr-only">Tag: </span>
+                      {goal.tag}
+                    </span>
+                  )}
+                  {goal.targetDate && <span>Target {formatDate(goal.targetDate)}</span>}
                 </p>
               )}
               {/* Shown for its own sake: only milestones count as progress. */}

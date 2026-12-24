@@ -27,7 +27,7 @@ export function Dialog({ open, onOpenChange, title, returnFocusTo, children }: D
             event.preventDefault();
             document.getElementById(returnFocusTo)?.focus();
           }}
-          className="animate-pop-in fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-raised p-5 shadow-2xl max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          className="animate-pop-in fixed top-1/2 left-(--main-center) z-50 max-h-[90dvh] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-raised p-5 shadow-2xl max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
         >
           <div className="mb-3 flex items-start justify-between gap-3">
             <DialogPrimitive.Title className="pt-0.5 text-lg font-semibold wrap-anywhere">

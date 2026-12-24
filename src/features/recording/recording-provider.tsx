@@ -8,6 +8,7 @@ import { createRecorder, idle } from '@/media/capture/recorder';
 import { createFrameStore } from '@/media/storage/frame-store';
 import { send } from '../api-client';
 import { useTodaySessions } from '../sessions/api';
+import { useRenderQueue } from '../timelapse/timelapse-provider';
 import { onSessionsAnnounced, RecorderContext } from './context';
 
 /** How often to ask, while recording, whether another device has paused or ended the session. */
@@ -16,11 +17,15 @@ const checkEveryMs = 30_000;
 /** Holds the camera above whichever workspace is open, in step with the running session. */
 export function RecordingProvider({ children }: Readonly<{ children: ReactNode }>) {
   const { id } = useAccount();
+  const queue = useRenderQueue();
   const [recorder] = useState(() => {
     const store = createFrameStore(id);
     return createRecorder({
       store,
       source: createCameraSource(id, store),
+      onSessionEnd: (sessionId) => {
+        void queue.autoRender(sessionId);
+      },
       onFirstFrame: (sessionId) => {
         // Only a note on the session, so recording goes on if it can't be sent.
         void send(`/sessions/${sessionId}`, 'PATCH', { captureMode: 'FRAMES' }).catch(() => null);

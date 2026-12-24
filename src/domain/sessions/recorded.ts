@@ -47,10 +47,3 @@ export function recordedSpans(
     }
   });
 }
-
-/** Each day the session has work on, the first one first. */
-export const daysWorked = (
-  segments: readonly Segment[],
-  now: number,
-  timeZone?: string,
-): LocalDate[] => [...new Set(recordedSpans(segments, now, timeZone).map((span) => span.date))];

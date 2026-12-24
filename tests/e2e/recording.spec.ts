@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { continueAsGuest, finish, timerOnly } from './guest';
+import { continueAsGuest, finish, raiseDock, timerOnly } from './guest';
 
 test.use({
   storageState: { cookies: [], origins: [] },
@@ -45,6 +45,7 @@ const framesOnDisk = (page: Page) =>
   );
 
 async function startRecording(page: Page) {
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   await page.getByRole('button', { name: 'Start with recording' }).click();
   await expect(message(page)).toHaveText('Recording');
@@ -77,6 +78,7 @@ test('the camera records only when asked, and stops for a pause and at the end',
 
   await page.keyboard.press('Escape');
   await expect(dock(page).getByRole('button', { name: /camera recording/ })).toBeVisible();
+  await raiseDock(page);
   await dock(page)
     .getByRole('button', { name: /^Return to session/ })
     .click();
@@ -91,6 +93,7 @@ test('the camera records only when asked, and stops for a pause and at the end',
 });
 
 test('a timer can take up the camera part way through', async ({ page }) => {
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   await timerOnly(page);
   await expect(message(page)).toContainText('The camera is off');

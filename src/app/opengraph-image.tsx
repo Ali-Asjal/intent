@@ -16,14 +16,14 @@ export default function ShareImage() {
         width: '100%',
         height: '100%',
         padding: 96,
-        background: '#121418',
+        background: '#0b0c0f',
         color: '#eeebe4',
       }}
     >
-      <div style={{ display: 'flex', marginLeft: -40 }}>
+      <div style={{ display: 'flex', marginLeft: -8 }}>
         <BrandMark size={200} />
       </div>
-      <div style={{ fontSize: 112, marginTop: 8 }}>Intent</div>
+      <div style={{ fontSize: 112, marginTop: 24 }}>Intent</div>
       <div style={{ fontSize: 40, marginTop: 16, color: '#a5a198' }}>
         Plan your time, move goals forward and record focus sessions.
       </div>

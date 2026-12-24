@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysWorked, recordedSpans } from './recorded';
+import { recordedSpans } from './recorded';
 
 // Local times, as the calendar shows them.
 const at = (day: number, hour: number, minute = 0) =>
@@ -84,13 +84,6 @@ describe('time zones', () => {
     ).toEqual([
       { date: '2027-03-27', startMinute: 1410, durationMin: 30 },
       { date: '2027-03-28', startMinute: 60, durationMin: 30 },
-    ]);
-  });
-
-  it('counts both days of work that crosses midnight', () => {
-    expect(daysWorked([{ startedAt: at(23, 23), endedAt: at(24, 1) }], 0)).toEqual([
-      '2026-12-23',
-      '2026-12-24',
     ]);
   });
 });

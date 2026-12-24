@@ -1,6 +1,7 @@
 'use client';
 
-import { Download } from 'lucide-react';
+import { ChevronRight, Download } from 'lucide-react';
+import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useAccount } from '@/components/layout/account';
@@ -98,6 +99,16 @@ export function SettingsScreen() {
             <div className="py-3">
               <LengthPicker value={length} onChange={setLength} label="Default session length" />
             </div>
+            <Row label="Past sessions, to look back on, change or delete">
+              {(id) => (
+                <Button asChild variant="outline" size="sm">
+                  <Link id={id} href="/settings/history" aria-label="Open history">
+                    History
+                    <ChevronRight aria-hidden />
+                  </Link>
+                </Button>
+              )}
+            </Row>
           </Section>
 
           <Section title="Data">

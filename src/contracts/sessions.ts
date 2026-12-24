@@ -1,3 +1,4 @@
+import { tagSchema } from './goals';
 import { z } from './zod';
 import { goalColors } from '@/domain/goals/goal';
 import { sessionStatuses } from '@/domain/sessions/session';
@@ -24,6 +25,8 @@ export const startSessionSchema = z
     title: z.string().trim().max(120, 'Keep the title under 120 characters.').default(''),
     goalId: id.nullable().default(null),
     milestoneId: id.nullable().default(null),
+    /** Used only without a goal. */
+    tag: tagSchema.default(null),
     timeBlockId: id.nullable().default(null),
     occurrence: occurrence.nullable().default(null),
     /** How long the session is meant to last. Without it, as long as its block. */
@@ -54,6 +57,8 @@ export const updateSessionSchema = z
       .min(1, 'Enter a title.')
       .max(120, 'Keep the title under 120 characters.'),
     goalId: id.nullable(),
+    /** Shows only while the session has no goal. */
+    tag: tagSchema,
     reflection,
     /** Puts the session on a block, or takes it off with `null`. */
     timeBlockId: id.nullable(),
@@ -86,6 +91,8 @@ export const sessionSchema = z.object({
   goalTitle: z.string().nullable(),
   goalColor: z.enum(goalColors).nullable(),
   milestoneTitle: z.string().nullable(),
+  /** Its goal's, or its own without a goal. */
+  tag: z.string().nullable(),
   segments: z.array(
     z.object({ startedAt: z.iso.datetime(), endedAt: z.iso.datetime().nullable() }),
   ),
