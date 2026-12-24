@@ -16,12 +16,15 @@ export function SidebarSection({
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
-      <h2 id={titleId} className="text-sm font-semibold">
+      <h2
+        id={titleId}
+        className="font-sans text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase"
+      >
         {collapsible ? (
           <button
             type="button"
             aria-expanded={open}
-            className="flex w-full cursor-pointer items-center justify-between rounded-md py-1"
+            className="flex w-full cursor-pointer items-center justify-between rounded-md py-1 tracking-[0.14em] uppercase hover:text-foreground"
             onClick={() => {
               setOpen(!open);
             }}

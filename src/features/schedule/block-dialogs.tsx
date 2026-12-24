@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import type { Block, UpdateBlock } from '@/contracts/blocks';
+import { StartButton } from '../sessions/start-button';
 import { useBlockChange } from './api';
 import { BlockForm, changesTo, newBlock, valuesOf, type BlockValues } from './block-form';
 import {
@@ -104,6 +105,19 @@ function EditBlockForm({ block, onDone }: { block: Block; onDone: () => void }) 
 
   return (
     <div className="flex flex-col gap-3">
+      <StartButton
+        size="sm"
+        className="self-start"
+        // An unchanged day of a repeat has no block of its own yet.
+        sessionOn={
+          block.seriesId && block.occurrenceDate && block.id === block.seriesId
+            ? { occurrence: { seriesId: block.seriesId, date: block.occurrenceDate } }
+            : { timeBlockId: block.id }
+        }
+        onStarted={onDone}
+      >
+        Start session
+      </StartButton>
       {block.kind === 'TASK' && (
         <Button
           variant="outline"

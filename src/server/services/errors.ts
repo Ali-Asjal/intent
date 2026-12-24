@@ -6,6 +6,11 @@ export class NotFoundError extends Error {
   }
 }
 
+/** The request is fine, but not for the state things are in. */
+export class ConflictError extends Error {
+  override name = 'ConflictError';
+}
+
 export class InvalidRequestError extends Error {
   override name = 'InvalidRequestError';
 }

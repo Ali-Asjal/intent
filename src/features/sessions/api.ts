@@ -1,0 +1,107 @@
+'use client';
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAccount } from '@/components/layout/account';
+import {
+  sessionListSchema,
+  sessionResponseSchema,
+  type Session,
+  type StartSession,
+  type UpdateSession,
+} from '@/contracts/sessions';
+import { isLive, type Segment } from '@/domain/sessions/session';
+import { useNow } from '../schedule/use-now';
+import { refresh, send } from '../api-client';
+
+/**
+ * Sessions that are running or ended since `since`, or all of them when it is `undefined`.
+ * `null` waits, for when the date is not known yet.
+ */
+export function useSessions(since: string | null | undefined) {
+  const { id } = useAccount();
+  return useQuery({
+    queryKey: ['sessions', id, since ?? 'all'],
+    enabled: since !== null,
+    // So the running session doesn't blink out when the day or period changes.
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const response = await send(since ? `/sessions?since=${since}` : '/sessions');
+      const { sessions, now } = sessionListSchema.parse(await response.json());
+      // How far this browser's clock is behind the server's.
+      return { sessions, offset: Date.parse(now) - Date.now() };
+    },
+  });
+}
+
+/** The start of today where the visitor is, or `null` until the browser says. */
+export function useTodayStart() {
+  const now = useNow();
+  return now && new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/** Today's sessions and whichever one is running. */
+export function useTodaySessions() {
+  const today = useTodayStart();
+  const query = useSessions(today?.toISOString() ?? null);
+  const live = query.data?.sessions.find((session) => isLive(session.status)) ?? null;
+  return { ...query, today, live };
+}
+
+export const segmentsOf = (session: Session): Segment[] =>
+  session.segments.map((segment) => ({
+    startedAt: Date.parse(segment.startedAt),
+    endedAt: segment.endedAt === null ? null : Date.parse(segment.endedAt),
+  }));
+
+// Sent again only if it never arrived. Every session request is safe to repeat.
+const retry = (failures: number, error: Error) => error instanceof TypeError && failures < 2;
+
+const readSession = async (response: Response) =>
+  sessionResponseSchema.parse(await response.json()).session;
+
+export function useStartMutation(onStarted: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: StartSession) => readSession(await send('/sessions', 'POST', input)),
+    retry,
+    onSuccess: onStarted,
+    // Blocks too, because a day of a repeat becomes a block of its own.
+    onSettled: () => refresh(queryClient, ['sessions', 'blocks']),
+  });
+}
+
+export type SessionChange =
+  | { action: 'pause' | 'resume' | 'discard' }
+  | { action: 'complete'; reflection: string }
+  | { action: 'note'; reflection: string };
+
+export function useSessionChange(sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // One at a time, so that an older note can never land after a newer one.
+    scope: { id: `session:${sessionId}` },
+    mutationFn: async (change: SessionChange) => {
+      const path = `/sessions/${sessionId}`;
+      if (change.action === 'note') {
+        const body = { reflection: change.reflection };
+        return readSession(await send(path, 'PATCH', body, { keepalive: true }));
+      }
+      const body = change.action === 'complete' ? { reflection: change.reflection } : undefined;
+      return readSession(await send(`${path}/${change.action}`, 'POST', body));
+    },
+    retry,
+    onSettled: () => refresh(queryClient, ['sessions']),
+  });
+}
+
+/** Edits or deletes a session from the history. `null` deletes it. */
+export function useSessionEdit(sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: UpdateSession | null) =>
+      changes
+        ? send(`/sessions/${sessionId}`, 'PATCH', changes)
+        : send(`/sessions/${sessionId}`, 'DELETE'),
+    onSettled: () => refresh(queryClient, ['sessions']),
+  });
+}

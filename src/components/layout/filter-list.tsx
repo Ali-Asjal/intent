@@ -20,7 +20,10 @@ export function FilterList<Option extends string>({
             variant="ghost"
             size="sm"
             aria-pressed={option === selected}
-            className={cn('w-full justify-start', option === selected && 'bg-muted')}
+            className={cn(
+              'w-full justify-start',
+              option === selected && 'bg-muted shadow-[inset_3px_0_0_var(--primary)]',
+            )}
             onClick={() => {
               onSelect(option);
             }}

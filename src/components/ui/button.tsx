@@ -8,14 +8,16 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        outline: 'border border-input bg-card hover:bg-muted',
+        primary:
+          'bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_2px_rgb(0_0_0/0.25)] hover:bg-primary/90',
+        outline: 'border border-input bg-raised hover:bg-muted',
         ghost: 'hover:bg-muted',
       },
       size: {
-        default: 'h-9 px-4',
-        sm: 'h-8 px-3',
-        icon: 'size-9',
+        // Fingers need more than a pointer does.
+        default: 'h-9 px-4 pointer-coarse:h-11',
+        sm: 'h-8 px-3 pointer-coarse:h-10',
+        icon: 'size-9 pointer-coarse:size-10',
       },
     },
     defaultVariants: { variant: 'primary', size: 'default' },

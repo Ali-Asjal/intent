@@ -10,19 +10,20 @@ datasource db {
 // Better Auth tables. Their shape is set by the library.
 
 model User {
-  id            String        @id
+  id            String         @id
   name          String
-  email         String        @unique
-  emailVerified Boolean       @default(false)
+  email         String         @unique
+  emailVerified Boolean        @default(false)
   image         String?
-  isAnonymous   Boolean?      @default(false)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  isAnonymous   Boolean?       @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   sessions      Session[]
   accounts      Account[]
   goals         Goal[]
   timeBlocks    TimeBlock[]
   blockSeries   BlockSeries[]
+  focusSessions FocusSession[]
 }
 
 model Session {
@@ -86,37 +87,39 @@ enum GoalStatus {
 }
 
 model Goal {
-  id          String        @id @default(uuid())
-  userId      String
-  title       String
-  why         String?
-  status      GoalStatus    @default(ACTIVE)
-  color       String
-  targetDate  DateTime?     @db.Date
-  position    Int
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  milestones  Milestone[]
-  timeBlocks  TimeBlock[]
-  blockSeries BlockSeries[]
+  id            String         @id @default(uuid())
+  userId        String
+  title         String
+  why           String?
+  status        GoalStatus     @default(ACTIVE)
+  color         String
+  targetDate    DateTime?      @db.Date
+  position      Int
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones    Milestone[]
+  timeBlocks    TimeBlock[]
+  blockSeries   BlockSeries[]
+  focusSessions FocusSession[]
 
   @@unique([id, userId])
   @@index([userId, status, position])
 }
 
 model Milestone {
-  id          String        @id @default(uuid())
-  userId      String
-  goalId      String
-  title       String
-  position    Int
-  dueDate     DateTime?     @db.Date
-  completedAt DateTime?
+  id            String         @id @default(uuid())
+  userId        String
+  goalId        String
+  title         String
+  position      Int
+  dueDate       DateTime?      @db.Date
+  completedAt   DateTime?
   // Both columns, so the database itself refuses a milestone on another user's goal.
-  goal        Goal          @relation(fields: [goalId, userId], references: [id, userId], onDelete: Cascade)
-  timeBlocks  TimeBlock[]
-  blockSeries BlockSeries[]
+  goal          Goal           @relation(fields: [goalId, userId], references: [id, userId], onDelete: Cascade)
+  timeBlocks    TimeBlock[]
+  blockSeries   BlockSeries[]
+  focusSessions FocusSession[]
 
   @@index([userId, dueDate])
   @@index([goalId, position])
@@ -133,30 +136,31 @@ enum BlockKind {
 // blocks linked only to the goal and clears the link.
 
 model TimeBlock {
-  id             String       @id @default(uuid())
+  id             String         @id @default(uuid())
   userId         String
   title          String
   notes          String?
-  kind           BlockKind    @default(DEEP_WORK)
+  kind           BlockKind      @default(DEEP_WORK)
   color          String? // chosen by hand, otherwise the goal or type decides
-  localDate      DateTime     @db.Date
-  endDate        DateTime?    @db.Date // the last day of an all-day block that covers several
+  localDate      DateTime       @db.Date
+  endDate        DateTime?      @db.Date // the last day of an all-day block that covers several
   startMinute    Int? // empty means all day
   durationMin    Int?
-  isImportant    Boolean      @default(false) // shown in the horizon
+  isImportant    Boolean        @default(false) // shown in the horizon
   goalId         String?
   milestoneId    String?
-  createdAt      DateTime     @default(now())
+  createdAt      DateTime       @default(now())
   // Set when this is one changed or skipped day of a repeat. `occurrenceDate` is the day it
   // replaces, which stays the same when the block moves.
   seriesId       String?
-  occurrenceDate DateTime?    @db.Date
-  isSkipped      Boolean      @default(false)
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  goal           Goal?        @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  milestone      Milestone?   @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  occurrenceDate DateTime?      @db.Date
+  isSkipped      Boolean        @default(false)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal           Goal?          @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone      Milestone?     @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   // Both columns, so the database itself refuses a changed day on another user's series.
-  series         BlockSeries? @relation(fields: [seriesId, userId], references: [id, userId], onDelete: Cascade)
+  series         BlockSeries?   @relation(fields: [seriesId, userId], references: [id, userId], onDelete: Cascade)
+  focusSessions  FocusSession[]
 
   @@unique([seriesId, occurrenceDate])
   @@index([userId, localDate])
@@ -186,4 +190,57 @@ model BlockSeries {
   @@unique([id, userId])
   @@index([userId, startsOn])
   @@index([milestoneId])
+}
+
+enum SessionStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  RECOVERED
+  DISCARDED
+}
+
+enum CaptureMode {
+  NONE
+  FRAMES
+  RECORDER
+}
+
+// Times are exact instants, because a session records what happened. A migration adds two partial
+// indexes: one running or paused session per user, and one open segment per session.
+model FocusSession {
+  id             String           @id // created in the browser, so retries are safe
+  userId         String
+  title          String
+  status         SessionStatus    @default(ACTIVE)
+  startedAt      DateTime
+  endedAt        DateTime?
+  plannedMinutes Int?
+  captureMode    CaptureMode      @default(NONE)
+  reflection     String?
+  timeBlockId    String?
+  goalId         String?
+  milestoneId    String?
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Session history survives its block, goal and milestone.
+  timeBlock      TimeBlock?       @relation(fields: [timeBlockId], references: [id], onDelete: SetNull)
+  goal           Goal?            @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone      Milestone?       @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  segments       SessionSegment[]
+
+  @@index([userId, startedAt])
+  @@index([timeBlockId])
+  @@index([goalId])
+  @@index([milestoneId])
+}
+
+// An active stretch between pauses.
+model SessionSegment {
+  id             String       @id @default(uuid())
+  focusSessionId String
+  startedAt      DateTime
+  endedAt        DateTime?
+  focusSession   FocusSession @relation(fields: [focusSessionId], references: [id], onDelete: Cascade)
+
+  @@index([focusSessionId])
 }

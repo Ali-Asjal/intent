@@ -5,6 +5,23 @@ import { goalColorClasses } from '../goals/colors';
 
 export const untitled = '(No title)';
 
+/** A block on the calendar. One with a `sessionId` shows work that was done. */
+export type CalendarBlock = Block & { sessionId?: string };
+
+// Recorded work is tinted with a solid edge, so it can't be mistaken for a plan.
+const recordedFills: Record<GoalColor, string> = {
+  rose: 'border-rose-400 bg-rose-400/20',
+  red: 'border-red-400 bg-red-400/20',
+  orange: 'border-orange-400 bg-orange-400/20',
+  amber: 'border-amber-400 bg-amber-400/20',
+  green: 'border-green-400 bg-green-400/20',
+  teal: 'border-teal-400 bg-teal-400/20',
+  sky: 'border-sky-400 bg-sky-400/20',
+  indigo: 'border-indigo-400 bg-indigo-400/20',
+  violet: 'border-violet-400 bg-violet-400/20',
+  slate: 'border-slate-400 bg-slate-400/20',
+};
+
 export const kindLabels: Record<BlockKind, string> = {
   EVENT: 'Event',
   TASK: 'Task',
@@ -36,9 +53,10 @@ export const kindColors: Record<BlockKind, GoalColor> = {
  * The background and text classes of a block: the colour chosen for it, else its goal's, else its
  * type's. A finished task is paler and struck through.
  */
-export function fillOf({ color, goalColor, kind, completed }: Block) {
+export function fillOf({ color, goalColor, kind, completed, sessionId }: CalendarBlock) {
   const shown = color ?? goalColor ?? kindColors[kind];
+  if (sessionId) return `border border-l-4 text-foreground ${recordedFills[shown]}`;
   return completed
     ? `${paleFills[shown]} text-neutral-700 line-through`
-    : `${goalColorClasses[shown]} text-neutral-950`;
+    : `${goalColorClasses[shown]} border-l-4 border-black/30 text-neutral-950`;
 }

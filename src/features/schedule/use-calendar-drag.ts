@@ -1,7 +1,8 @@
 'use client';
 
 import {
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type Active,
@@ -57,7 +58,11 @@ type Options = {
 /** Turns dnd-kit drags of blocks into places on the calendar. */
 export function useCalendarDrag({ elements, onMoved }: Options) {
   // A few pixels of movement, so that a click is still a click.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  // A finger has to rest on a block first, so that swiping across one still scrolls.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+  );
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
@@ -73,8 +78,16 @@ export function useCalendarDrag({ elements, onMoved }: Options) {
     // In the capture phase, so the position is current when dnd-kit reports the move.
     const events = ['pointerdown', 'pointermove', 'pointerup'] as const;
     for (const name of events) window.addEventListener(name, track, true);
+    // Touch screens stop sending pointer events once they treat a finger as scrolling.
+    const trackTouch = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (touch) pointer.current = { x: touch.clientX, y: touch.clientY };
+    };
+    const touches = ['touchstart', 'touchmove'] as const;
+    for (const name of touches) window.addEventListener(name, trackTouch, true);
     return () => {
       for (const name of events) window.removeEventListener(name, track, true);
+      for (const name of touches) window.removeEventListener(name, trackTouch, true);
     };
   }, []);
 
@@ -114,8 +127,12 @@ export function useCalendarDrag({ elements, onMoved }: Options) {
       grabbedAt.current = 0;
       grabbedDay.current = 0;
       if (item.type !== 'move') return;
-      const press = activatorEvent as globalThis.PointerEvent;
-      const at = pointedAt(elements, { x: press.clientX, y: press.clientY });
+      // A long press reports a touch, which carries no position of its own.
+      const press = activatorEvent as globalThis.MouseEvent | TouchEvent;
+      const at = pointedAt(
+        elements,
+        'clientX' in press ? { x: press.clientX, y: press.clientY } : pointer.current,
+      );
       if (!at) return;
       const { startMinute, date } = item.block;
       if (at.minute !== null && startMinute !== null) grabbedAt.current = at.minute - startMinute;

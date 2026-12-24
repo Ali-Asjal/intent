@@ -8,7 +8,7 @@ import type { Block } from '@/contracts/blocks';
 import { formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { coversDay, layoutSpans, type Segment } from '@/domain/schedule/spans';
-import { fillOf, kindLabels } from './block-style';
+import { fillOf, kindLabels, type CalendarBlock } from './block-style';
 import { dayFormat, daySpan, fullDayFormat, timeRange } from './format';
 import type { GridElements } from './grid-elements';
 import { keyOf } from './requests';
@@ -19,13 +19,13 @@ const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** Lines of blocks in a week before the rest are counted. */
 const lines = 3;
 // The date, the lines, then what is left over, which also holds "more".
-const rows = `2rem repeat(${String(lines)}, 1.25rem) minmax(1.25rem, 1fr)`;
+const rows = `2rem repeat(${String(lines)}, 1.25rem) minmax(min-content, 1fr)`;
 
 type MonthViewProps = {
   days: LocalDate[];
   month: LocalDate;
   today: LocalDate;
-  blocks: Block[];
+  blocks: CalendarBlock[];
   preview: Preview | null;
   elements: GridElements;
   onOpen: (block: Block) => void;
@@ -63,7 +63,7 @@ export function MonthView({
 
   return (
     <div className="min-h-0 flex-1 overflow-auto rounded-t-xl select-none">
-      <div className="flex min-h-full min-w-[40rem] flex-col pb-24">
+      <div className="flex min-h-full min-w-[40rem] flex-col pb-32">
         <div aria-hidden className="grid grid-cols-7 border-b">
           {weekdays.map((day) => (
             <span key={day} className="py-2 text-center text-sm text-muted-foreground">
@@ -160,7 +160,7 @@ function Bar({
   week,
   onOpen,
 }: {
-  bar: Segment<Block>;
+  bar: Segment<CalendarBlock>;
   week: LocalDate;
   onOpen: (block: Block) => void;
 }) {
@@ -168,6 +168,7 @@ function Bar({
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: `move:${keyOf(block)}:${week}`,
     data: { type: 'move', block },
+    disabled: block.sessionId !== undefined,
   });
   const Tick = block.completed ? CircleCheck : Circle;
 
@@ -175,10 +176,10 @@ function Bar({
     <button
       ref={setNodeRef}
       type="button"
-      {...listeners}
-      aria-label={`${block.title}, ${timeRange(block.startMinute, block.durationMin)}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}`}
+      {...(block.sessionId === undefined ? listeners : {})}
+      aria-label={`${block.title}, ${timeRange(block.startMinute, block.durationMin)}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}${block.sessionId === undefined ? '' : ', recorded session'}`}
       className={cn(
-        'relative z-10 mx-0.5 mb-px flex min-w-0 cursor-pointer touch-none items-center gap-1 rounded px-1 text-left text-xs hover:brightness-110',
+        'relative z-10 mx-0.5 mb-px flex min-w-0 cursor-pointer touch-manipulation items-center gap-1 rounded px-1 text-left text-xs hover:brightness-110',
         before && 'ml-0 rounded-l-none',
         after && 'mr-0 rounded-r-none',
         fillOf(block),

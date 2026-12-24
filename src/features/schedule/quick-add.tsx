@@ -90,7 +90,7 @@ export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }
           onCloseAutoFocus={(event) => {
             event.preventDefault();
           }}
-          className="z-50 max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border bg-card p-3 shadow-2xl"
+          className="z-50 max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border bg-raised p-3 shadow-2xl"
         >
           <form onSubmit={submit} className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
