@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '@/contracts/zod';
 import type { BlockRequest } from './requests';
 
 const key = 'intent:outbox';

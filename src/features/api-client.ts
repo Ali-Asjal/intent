@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
+import { z } from '@/contracts/zod';
 
 const problemSchema = z.object({ error: z.string() });
 

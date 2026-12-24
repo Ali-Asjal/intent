@@ -3,7 +3,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import { anonymous } from 'better-auth/plugins';
 import { db } from '../db/client';
-import { githubCredentials, requireEnv } from '../env';
+import { appUrl, githubCredentials, otherOrigins, requireEnv } from '../env';
 import { timeZoneHeader } from '@/contracts/sign-in';
 import { addSampleData } from '../services/sample-data';
 
@@ -12,7 +12,8 @@ function createAuth() {
 
   return betterAuth({
     secret: requireEnv('BETTER_AUTH_SECRET'),
-    baseURL: requireEnv('BETTER_AUTH_URL'),
+    baseURL: appUrl(),
+    trustedOrigins: otherOrigins(),
     database: prismaAdapter(db(), { provider: 'postgresql' }),
     socialProviders: github ? { github } : {},
     telemetry: { enabled: false },

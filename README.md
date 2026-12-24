@@ -29,6 +29,10 @@ describes.
 Guest sign-in works with no further setup. For GitHub sign-in, create an OAuth app with the
 callback URL `http://localhost:3000/api/auth/callback/github` and put its ID and secret in `.env`.
 
+## Deployment and privacy
+
+See [`docs/deployment.md`](docs/deployment.md) and [`docs/privacy.md`](docs/privacy.md).
+
 ## Checks
 
 | Command                    | What it does                                      |

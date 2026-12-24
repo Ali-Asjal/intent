@@ -8,6 +8,8 @@ export type Account = {
   name: string;
   isGuest: boolean;
   signOut: () => void;
+  /** Clears what this browser remembers and goes to the sign-in page, once the account is gone. */
+  leave: () => Promise<void>;
 };
 
 export const AccountContext = createContext<Account | null>(null);

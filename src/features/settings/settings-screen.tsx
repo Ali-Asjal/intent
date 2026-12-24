@@ -1,7 +1,8 @@
 'use client';
 
 import { Download } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useId, useState, type ReactNode } from 'react';
 import { useAccount } from '@/components/layout/account';
 import { AppShell } from '@/components/layout/app-shell';
 import { useStoredChoice } from '@/components/layout/browser-state';
@@ -9,6 +10,9 @@ import { Canvas } from '@/components/layout/canvas';
 import { themes, type Theme } from '@/components/layout/theme';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
+import { send } from '../api-client';
+import { ErrorMessage } from '../goals/controls';
 import { useSessions } from '../sessions/api';
 import { downloadSessions } from '../sessions/export';
 import { views } from '../schedule/view-picker';
@@ -106,6 +110,16 @@ export function SettingsScreen() {
                 </Button>
               )}
             </Row>
+            <Row label="Everything (JSON file)">
+              {(id) => (
+                <Button asChild variant="outline" size="sm">
+                  <a id={id} href="/api/v1/account" download aria-label="Export everything">
+                    <Download aria-hidden />
+                    Export
+                  </a>
+                </Button>
+              )}
+            </Row>
           </Section>
 
           <Section title="Account">
@@ -116,10 +130,67 @@ export function SettingsScreen() {
                 </Button>
               )}
             </Row>
+            <DeleteAccount />
           </Section>
         </div>
       </Canvas>
     </AppShell>
+  );
+}
+
+/** Asks first, because nothing can bring an account back. */
+function DeleteAccount() {
+  const [asking, setAsking] = useState(false);
+  const { leave } = useAccount();
+  const removal = useMutation({
+    mutationFn: () => send('/account', 'DELETE'),
+    onSuccess: leave,
+  });
+
+  return (
+    <>
+      <Row label="Delete account and all data">
+        {(id) => (
+          <Button
+            id={id}
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            Delete account
+          </Button>
+        )}
+      </Row>
+      <Dialog open={asking} onOpenChange={setAsking} title="Delete your account?">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm">
+            This deletes your goals, calendar and sessions for good. Nobody can bring them back.
+          </p>
+          <ErrorMessage error={removal.error} />
+          <div className="flex justify-end gap-2">
+            <Button
+              autoFocus
+              variant="outline"
+              onClick={() => {
+                setAsking(false);
+              }}
+            >
+              Keep my account
+            </Button>
+            <Button
+              disabled={removal.isPending || removal.isSuccess}
+              onClick={() => {
+                removal.mutate();
+              }}
+            >
+              Delete everything
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </>
   );
 }
 
