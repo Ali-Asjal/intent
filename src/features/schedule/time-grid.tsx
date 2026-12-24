@@ -86,7 +86,7 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
         elements.setScroller(element);
       }}
       className={cn(
-        'min-h-0 flex-1 scroll-pt-28 scroll-pb-36 scroll-pl-11 overflow-auto overscroll-contain rounded-t-xl',
+        'min-h-0 flex-1 scroll-pt-28 scroll-pb-36 scroll-pl-11 overflow-auto overscroll-contain rounded-t-xl max-lg:scroll-pb-4',
         // Sideways turns the page here, which the browser would take as going back. Not where the
         // week has to scroll that way.
         several ? 'md:touch-pan-y' : 'touch-pan-y',
@@ -171,11 +171,14 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
           ))}
         </div>
 
-        {/* The grid runs on to the bottom, so the last hours can scroll clear of the dock. */}
+        {/*
+         * On wide screens the grid runs on to the bottom, so that the last hours can scroll clear of
+         * the dock. On others it ends with the day, above the dock.
+         */}
         <div
           aria-hidden
           data-testid="after-midnight"
-          className="grid min-h-36 flex-1"
+          className="grid min-h-36 flex-1 max-lg:min-h-3 max-lg:flex-none"
           style={columns}
         >
           <div className="sticky left-0 z-[15] bg-card">
@@ -202,21 +205,27 @@ function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: s
   // One line more than the bars need, to leave room for adding.
   const lines = Math.max(0, ...bars.map((bar) => bar.lane + 1)) + 1;
   const planned = preview?.startMinute === null ? preview : null;
-  const selection = useDaySelection(props.elements.allDay, props.busy, (first, last) => {
+  const select = (first: LocalDate, last: LocalDate) => {
     props.onCreate({
       date: first,
       endDate: last > first ? last : null,
       startMinute: null,
       durationMin: null,
     });
-  });
+  };
+  const { selected, setSurface, cellProps } = useDaySelection(
+    props.elements.allDay,
+    props.busy,
+    select,
+  );
   const marked = (day: LocalDate) =>
-    selection.selected
-      ? day >= selection.selected[0] && day <= selection.selected[1]
+    selected
+      ? day >= selected[0] && day <= selected[1]
       : planned !== null && coversDay(planned, day);
 
   return (
     <div
+      ref={setSurface}
       className="grid max-h-32 overflow-y-auto border-t"
       style={{
         gridColumn: '2 / -1',
@@ -242,7 +251,7 @@ function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: s
             type="button"
             aria-label={`Add an all-day block on ${dayFormat.format(day)}`}
             className="flex flex-1 cursor-pointer items-end justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-60"
-            {...selection.cellProps(day)}
+            {...cellProps(day)}
           >
             <Plus aria-hidden className="mb-1 size-4" />
           </button>
@@ -284,7 +293,7 @@ function DayColumn({
   ...props
 }: DayColumnProps) {
   const { formatTime, timeRange } = useTimeFormat();
-  const { selection, surfaceProps } = useTimeSelection({
+  const { selection, setSurface, surfaceProps } = useTimeSelection({
     day,
     elements,
     busy: props.busy,
@@ -349,11 +358,12 @@ function DayColumn({
 
       {/* Empty time, below the blocks: drag or use the keyboard to add one. */}
       <div
+        ref={setSurface}
         data-surface
         role="application"
         tabIndex={0}
         aria-label={`Add a block on ${dayFormat.format(day)} at ${timeRange(cursor.startMinute, cursor.durationMin)}. Arrow keys choose the time, Shift with arrows the length, Enter adds it.`}
-        className="absolute inset-0 -outline-offset-2"
+        className="absolute inset-0 -outline-offset-2 select-none [-webkit-touch-callout:none]"
         onFocus={(event) => {
           // A mouse press also focuses; the cursor is only for the keyboard.
           setFocused(event.currentTarget.matches(':focus-visible'));
@@ -608,7 +618,7 @@ function BlockCard({
           aria-hidden
           data-testid="resize-handle"
           {...resizeListeners}
-          className="absolute inset-x-1 bottom-0 h-2 cursor-ns-resize touch-none pointer-coarse:h-3"
+          className="absolute inset-x-1 bottom-0 h-2 cursor-ns-resize touch-none after:absolute after:bottom-1 after:left-1/2 after:h-[3px] after:w-7 after:-translate-x-1/2 after:rounded-full after:bg-black/35 pointer-coarse:h-4 pointer-fine:after:hidden"
         />
       )}
     </div>

@@ -35,27 +35,41 @@ export type Edit = {
   focus: Focus;
 };
 
-/** The base clip as it was made. No words are on it: goals are private unless someone adds them. */
-export const unedited: Edit = {
+/**
+ * The base clip as it was made, in the shape it was recorded in. No words are on it: goals are
+ * private unless someone adds them.
+ */
+export const uneditedFor = (aspectRatio: AspectRatio): Edit => ({
   sticker: 'none',
   tag: null,
   timer: 'none',
   trim: { start: 0, end: 1 },
   speed: 1,
-  aspectRatio: '16:9',
+  aspectRatio,
   focus: { x: 0.5, y: 0.5 },
-};
+});
 
-export const isEdited = (edit: Edit) =>
-  edit.sticker !== unedited.sticker ||
-  edit.tag !== unedited.tag ||
-  edit.timer !== unedited.timer ||
-  edit.trim.start !== 0 ||
-  edit.trim.end !== 1 ||
-  edit.speed !== 1 ||
-  edit.aspectRatio !== unedited.aspectRatio ||
-  edit.focus.x !== unedited.focus.x ||
-  edit.focus.y !== unedited.focus.y;
+export function isEdited(edit: Edit, recordedIn: AspectRatio) {
+  const unedited = uneditedFor(recordedIn);
+  return (
+    edit.sticker !== unedited.sticker ||
+    edit.tag !== unedited.tag ||
+    edit.timer !== unedited.timer ||
+    edit.trim.start !== 0 ||
+    edit.trim.end !== 1 ||
+    edit.speed !== 1 ||
+    edit.aspectRatio !== unedited.aspectRatio ||
+    edit.focus.x !== unedited.focus.x ||
+    edit.focus.y !== unedited.focus.y
+  );
+}
+
+/** An edit made on a clip that had the wrong shape, for the clip that takes its place. */
+export const reshaped = (edit: Edit, from: AspectRatio, to: AspectRatio): Edit => ({
+  ...edit,
+  aspectRatio: edit.aspectRatio === from ? to : edit.aspectRatio,
+  focus: { x: 0.5, y: 0.5 },
+});
 
 export const speedRange = { min: 0.5, max: 3, step: 0.1 } as const;
 

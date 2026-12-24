@@ -9,13 +9,14 @@ import {
   type PointerEvent,
 } from 'react';
 import type { LocalDate } from '@/domain/schedule/calendar';
+import { slop, useTouchHold } from './use-touch-hold';
 
 type Range = { from: LocalDate; to: LocalDate };
 
 const inOrder = ({ from, to }: Range): [LocalDate, LocalDate] =>
   from <= to ? [from, to] : [to, from];
 
-/** Dragging with a mouse or pen across a row or month of day cells. */
+/** Dragging across a row or month of day cells. A finger has to rest on one first. */
 export function useDaySelection(
   cells: ReadonlyMap<LocalDate, HTMLElement>,
   /** A card is open, so a press only closes it. */
@@ -90,16 +91,36 @@ export function useDaySelection(
   }, [selecting]);
 
   const pointer = useRef('');
+  const pressedAt = useRef({ x: 0, y: 0 });
+  const { setSurface, isHeld, press, release } = useTouchHold();
 
   return {
     selected: range && inOrder(range),
+    /** The ref of the row or month, for its touches. */
+    setSurface,
     /** For the button that fills a day's cell. */
     cellProps: (day: LocalDate) => ({
       onPointerDown: (event: PointerEvent) => {
         pointer.current = event.pointerType;
-        // Touch scrolls instead, and a tap picks one day.
-        if (event.button === 0 && event.pointerType !== 'touch' && !busy)
+        pressedAt.current = { x: event.clientX, y: event.clientY };
+        if (event.button !== 0 || busy) return;
+        const begin = () => {
           update({ from: day, to: day });
+        };
+        // Otherwise a finger scrolls, and a tap picks one day.
+        if (event.pointerType === 'touch') press(begin);
+        else begin();
+      },
+      onPointerMove: (event: PointerEvent) => {
+        const { x, y } = pressedAt.current;
+        if (!isHeld() && Math.hypot(event.clientX - x, event.clientY - y) > slop) release();
+      },
+      onPointerUp: () => {
+        release();
+      },
+      onPointerCancel: () => {
+        release();
+        update(null);
       },
       onClick: (event: MouseEvent) => {
         // A mouse or pen is handled when released, after any drag.

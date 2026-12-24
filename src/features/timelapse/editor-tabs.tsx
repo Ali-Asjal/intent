@@ -15,7 +15,7 @@ import {
   type Timer,
 } from '@/domain/timelapse/edit';
 import { tagLength } from '@/domain/goals/tag';
-import type { AspectRatio } from '@/domain/timelapse/timelapse';
+import { cropAxis, type AspectRatio } from '@/domain/timelapse/timelapse';
 import { drawChoice } from '@/media/render/draw';
 import { loadPageFonts } from '@/media/render/fonts';
 import type { Player } from '@/media/render/player';
@@ -54,11 +54,20 @@ type EditorTabsProps = {
   extras: Extras;
   player: Player;
   url: string;
+  /** The shape of the clip before any edit. */
+  recordedIn: AspectRatio;
   onChange: (changes: Partial<Edit>) => void;
 };
 
 /** Everything that can be changed about a clip. Each change shows in the preview at once. */
-export function EditorTabs({ edit, extras, player, url, onChange }: Readonly<EditorTabsProps>) {
+export function EditorTabs({
+  edit,
+  extras,
+  player,
+  url,
+  recordedIn,
+  onChange,
+}: Readonly<EditorTabsProps>) {
   const clipFrames = extras.moments.length;
   const clipMs = editedMs(clipFrames, { ...edit, trim: { start: 0, end: 1 }, speed: 1 });
   const panels: Record<(typeof tabs)[number], ReactNode> = {
@@ -119,7 +128,7 @@ export function EditorTabs({ edit, extras, player, url, onChange }: Readonly<Edi
         }}
       />
     ),
-    Ratio: <RatioTab edit={edit} onChange={onChange} />,
+    Ratio: <RatioTab edit={edit} recordedIn={recordedIn} onChange={onChange} />,
   };
 
   return (
@@ -307,9 +316,11 @@ function SpeedTab({
 
 function RatioTab({
   edit,
+  recordedIn,
   onChange,
-}: Readonly<{ edit: Edit; onChange: (changes: Partial<Edit>) => void }>) {
+}: Readonly<Pick<EditorTabsProps, 'edit' | 'recordedIn' | 'onChange'>>) {
   const id = useId();
+  const axis = cropAxis(recordedIn, edit.aspectRatio);
   return (
     <>
       <Choices label="Shape">
@@ -319,7 +330,8 @@ function RatioTab({
             label={`${label} ${value}`}
             selected={edit.aspectRatio === value}
             onSelect={() => {
-              onChange({ aspectRatio: value });
+              // From the middle again, because another shape is cut the other way.
+              onChange({ aspectRatio: value, focus: { x: 0.5, y: 0.5 } });
             }}
           >
             <span
@@ -329,7 +341,7 @@ function RatioTab({
           </Choice>
         ))}
       </Choices>
-      {edit.aspectRatio !== '16:9' && (
+      {axis && (
         <div className="flex items-center gap-3">
           <Label htmlFor={id} className="shrink-0">
             Crop position
@@ -340,9 +352,9 @@ function RatioTab({
             min={0}
             max={100}
             className="min-w-0 flex-1 cursor-pointer accent-primary"
-            value={Math.round(edit.focus.x * 100)}
+            value={Math.round(edit.focus[axis] * 100)}
             onChange={(event) => {
-              onChange({ focus: { x: Number(event.target.value) / 100, y: 0.5 } });
+              onChange({ focus: { x: 0.5, y: 0.5, [axis]: Number(event.target.value) / 100 } });
             }}
           />
         </div>

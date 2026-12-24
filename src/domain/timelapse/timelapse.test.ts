@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { clipFrameCount, cropRect, fileName, sourceIndex, videoSize } from './timelapse';
+import {
+  clipFrameCount,
+  commonShape,
+  cropAxis,
+  cropRect,
+  fileName,
+  fitRect,
+  shapeOf,
+  sourceIndex,
+  videoSize,
+} from './timelapse';
 
 describe('the length of the base clip', () => {
   it('is the recorded time at 30x', () => {
@@ -39,6 +49,36 @@ describe('the shape of a video', () => {
     expect(videoSize('9:16', 1920, 1080)).toEqual({ width: 1080, height: 1920 });
     expect(videoSize('1:1', 1280, 720)).toEqual({ width: 720, height: 720 });
     expect(videoSize('16:9', 3840, 2160)).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it('is the one it was recorded in, or the nearest to it', () => {
+    expect(shapeOf(1920, 1080)).toBe('16:9');
+    expect(shapeOf(1080, 1920)).toBe('9:16');
+    expect(shapeOf(720, 720)).toBe('1:1');
+    // A 4:3 camera, either way up.
+    expect(shapeOf(1440, 1080)).toBe('16:9');
+    expect(shapeOf(1080, 1440)).toBe('9:16');
+  });
+
+  it('is what most frames have, if the camera was turned', () => {
+    const upright = { width: 1080, height: 1920 };
+    const wide = { width: 1920, height: 1080 };
+    expect(commonShape([wide, upright, upright])).toBe('9:16');
+    expect(commonShape([upright, wide])).toBe('9:16');
+    expect(commonShape([])).toBe('16:9');
+  });
+
+  it('says which way another shape is cut from it', () => {
+    expect(cropAxis('16:9', '9:16')).toBe('x');
+    expect(cropAxis('9:16', '16:9')).toBe('y');
+    expect(cropAxis('9:16', '1:1')).toBe('y');
+    expect(cropAxis('1:1', '1:1')).toBeNull();
+  });
+
+  it('fits the whole of a turned frame', () => {
+    const { x, y, width, height } = fitRect(1920, 1080, 1080, 1920);
+    expect([x, width, height]).toEqual([0, 1080, 607.5]);
+    expect(y).toBeCloseTo(656.25);
   });
 
   it('crops the sides for a tall video, where asked', () => {

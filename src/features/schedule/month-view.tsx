@@ -54,18 +54,21 @@ export function MonthView({
       durationMin: null,
     });
   };
-  const selection = useDaySelection(elements.cells, busy, create);
+  const { selected, setSurface, cellProps } = useDaySelection(elements.cells, busy, create);
   const weeks = Array.from({ length: days.length / 7 }, (_, index) =>
     days.slice(index * 7, index * 7 + 7),
   );
   const marked = (day: LocalDate) =>
-    selection.selected
-      ? day >= selection.selected[0] && day <= selection.selected[1]
+    selected
+      ? day >= selected[0] && day <= selected[1]
       : preview !== null && coversDay(preview, day);
 
   return (
-    <div className="@container min-h-0 flex-1 touch-pan-y overflow-auto overscroll-contain rounded-t-xl select-none">
-      <div className="flex min-h-full flex-col pb-32">
+    <div
+      ref={setSurface}
+      className="@container min-h-0 flex-1 touch-pan-y overflow-auto overscroll-contain rounded-t-xl select-none [-webkit-touch-callout:none]"
+    >
+      <div className="flex min-h-full flex-col lg:pb-32">
         <div aria-hidden className="grid grid-cols-7 border-b">
           {weekdays.map((day) => (
             <span key={day} className="py-2 text-center text-xs text-muted-foreground @xl:text-sm">
@@ -105,7 +108,7 @@ export function MonthView({
                         type="button"
                         aria-label={`Add a block on ${dayFormat.format(day)}`}
                         className="absolute inset-0 cursor-pointer -outline-offset-2"
-                        {...selection.cellProps(day)}
+                        {...cellProps(day)}
                       />
                       <button
                         type="button"

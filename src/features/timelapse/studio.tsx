@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import type { Session } from '@/contracts/sessions';
 import { formatDuration } from '@/domain/sessions/time';
-import { editedMs, isEdited, unedited, type Edit } from '@/domain/timelapse/edit';
+import { editedMs, isEdited, uneditedFor, type Edit } from '@/domain/timelapse/edit';
 import { fileName } from '@/domain/timelapse/timelapse';
 import { createPlayer } from '@/media/render/player';
 import { RenderError, type RenderProblem } from '@/media/render/renderer';
@@ -95,12 +95,14 @@ function SessionStudio({
   const canMake = (capture?.frameCount ?? 0) >= fewestFrames;
   // Closed before its clip was finished, or the clip is from before clips could be edited.
   const unmade = canMake && !clip?.times;
+  // From before clips kept the shape they were recorded in, so it may have to be made again.
+  const unchecked = canMake && clip !== null && !clip.asRecorded;
 
   useEffect(() => {
-    if (unmade) queue.make(session.id);
-  }, [queue, session.id, unmade]);
+    if (unmade || unchecked) queue.make(session.id);
+  }, [queue, session.id, unmade, unchecked]);
 
-  if (clip && capture) {
+  if (clip && capture && !(unchecked && job?.state === 'rendering')) {
     return <Editor key={clip.id} session={session} clip={clip} capture={capture} />;
   }
   return (
@@ -143,14 +145,14 @@ function Editor({ session, clip: latest, capture }: Readonly<EditorProps>) {
   const url = useObjectUrl(clip.video);
   const [player] = useState(createPlayer);
   const save = useSaveEdit(session.id);
-  const [edit, setEdit] = useState<Edit>(capture.edit ?? unedited);
+  const [edit, setEdit] = useState<Edit>(capture.edit ?? uneditedFor(clip.aspectRatio));
   const { clock } = useTimeFormat();
   const moments = useMemo(() => momentsOf(session, clip), [session, clip]);
   const extras = useMemo(
     () => extrasOf(session, moments, edit.tag, clock),
     [session, moments, edit.tag, clock],
   );
-  const edited = isEdited(edit);
+  const edited = isEdited(edit, clip.aspectRatio);
 
   // A later change must see this one, even before the page has drawn it again.
   const current = useRef(edit);
@@ -175,13 +177,21 @@ function Editor({ session, clip: latest, capture }: Readonly<EditorProps>) {
           trim={edit.trim}
           speed={edit.speed}
           clipMs={clip.durationMs}
+          recordedIn={clip.aspectRatio}
         />
       ) : (
         <div />
       )}
       <div className="flex min-w-0 flex-col gap-4">
         {url && (
-          <EditorTabs edit={edit} extras={extras} player={player} url={url} onChange={change} />
+          <EditorTabs
+            edit={edit}
+            extras={extras}
+            player={player}
+            url={url}
+            recordedIn={clip.aspectRatio}
+            onChange={change}
+          />
         )}
         <Actions
           clip={clip}
@@ -192,7 +202,7 @@ function Editor({ session, clip: latest, capture }: Readonly<EditorProps>) {
               : null
           }
           onRevert={() => {
-            change(unedited);
+            change(uneditedFor(clip.aspectRatio));
           }}
         />
         <Details

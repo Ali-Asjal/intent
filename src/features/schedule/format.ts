@@ -15,6 +15,13 @@ export const rangeFormat = formatter({ day: 'numeric', month: 'short', year: 'nu
 /** A range without its year, for narrow screens. */
 export const shortRangeFormat = formatter({ day: 'numeric', month: 'short' });
 
+const shortMonth = formatter({ month: 'short' });
+/** The month or months of a week, where its days have their dates beside them already. */
+export const monthsOf = (from: LocalDate, to: LocalDate) =>
+  from.slice(0, 7) === to.slice(0, 7)
+    ? shortMonthFormat.format(from)
+    : `${shortMonth.format(from)} – ${shortMonth.format(to)}`;
+
 /** Where a new block starts when no time has been picked: the next full hour. */
 export const nextHour = (now: Date) => Math.min(now.getHours() + 1, 23) * 60;
 

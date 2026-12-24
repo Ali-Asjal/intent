@@ -6,8 +6,11 @@ import {
   isEdited,
   moveTrim,
   timerFace,
-  unedited,
+  reshaped,
+  uneditedFor,
 } from './edit';
+
+const unedited = uneditedFor('16:9');
 
 describe('trimming', () => {
   const whole = unedited.trim;
@@ -85,8 +88,17 @@ describe('the timers', () => {
 });
 
 it('knows when there is something to revert', () => {
-  expect(isEdited(unedited)).toBe(false);
-  expect(isEdited({ ...unedited, trim: { start: 0, end: 1 } })).toBe(false);
-  expect(isEdited({ ...unedited, speed: 1.1 })).toBe(true);
-  expect(isEdited({ ...unedited, trim: { start: 0.1, end: 1 } })).toBe(true);
+  expect(isEdited(unedited, '16:9')).toBe(false);
+  // Upright is how it was recorded, so that is no edit.
+  expect(isEdited(uneditedFor('9:16'), '9:16')).toBe(false);
+  expect(isEdited(unedited, '9:16')).toBe(true);
+  expect(isEdited({ ...unedited, trim: { start: 0, end: 1 } }, '16:9')).toBe(false);
+  expect(isEdited({ ...unedited, speed: 1.1 }, '16:9')).toBe(true);
+  expect(isEdited({ ...unedited, trim: { start: 0.1, end: 1 } }, '16:9')).toBe(true);
+});
+
+it('moves an edit to a clip of another shape, keeping a shape that was chosen', () => {
+  const edit = { ...unedited, speed: 2, focus: { x: 0, y: 0.5 } };
+  expect(reshaped(edit, '16:9', '9:16')).toEqual({ ...uneditedFor('9:16'), speed: 2 });
+  expect(reshaped({ ...edit, aspectRatio: '1:1' }, '16:9', '9:16').aspectRatio).toBe('1:1');
 });

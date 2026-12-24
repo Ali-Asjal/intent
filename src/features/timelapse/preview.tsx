@@ -3,7 +3,9 @@
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/components/ui/cn';
 import type { Trim } from '@/domain/timelapse/edit';
+import type { AspectRatio } from '@/domain/timelapse/timelapse';
 import type { Player, PlayerState } from '@/media/render/player';
 import { formatClip } from './format';
 
@@ -20,10 +22,19 @@ type PreviewProps = {
   trim: Trim;
   speed: number;
   clipMs: number;
+  recordedIn: AspectRatio;
 };
 
 /** The clip as edited so far, playing in a loop. */
-export function Preview({ player, url, title, trim, speed, clipMs }: Readonly<PreviewProps>) {
+export function Preview({
+  player,
+  url,
+  title,
+  trim,
+  speed,
+  clipMs,
+  recordedIn,
+}: Readonly<PreviewProps>) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -37,7 +48,13 @@ export function Preview({ player, url, title, trim, speed, clipMs }: Readonly<Pr
   return (
     <section aria-label="Preview" className="flex min-w-0 flex-col gap-3">
       {/* A fixed height, so that changing the shape doesn't move the controls. */}
-      <div className="flex h-[42dvh] items-center justify-center max-sm:h-[min(42dvh,75vw)] md:landscape:h-[calc(100dvh-12rem)] md:landscape:min-h-44 lg:h-[calc(100dvh-16rem)] lg:min-h-72">
+      <div
+        className={cn(
+          'flex h-[42dvh] items-center justify-center md:landscape:h-[calc(100dvh-12rem)] md:landscape:min-h-44 lg:h-[calc(100dvh-16rem)] lg:min-h-72',
+          // An upright clip needs the height that a wide one would leave empty.
+          recordedIn === '9:16' ? 'max-sm:h-[54dvh]' : 'max-sm:h-[min(42dvh,75vw)]',
+        )}
+      >
         <video ref={video} src={url} muted playsInline preload="auto" className="hidden" />
         <canvas
           ref={canvas}

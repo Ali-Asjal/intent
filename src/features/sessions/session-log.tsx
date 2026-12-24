@@ -192,7 +192,7 @@ function PlayButton({
     >
       {poster && (
         // eslint-disable-next-line @next/next/no-img-element -- a frame held in memory, which the image optimiser can't see
-        <img src={poster} alt="" className="size-full object-cover" />
+        <img src={poster} alt="" className="size-full object-contain" />
       )}
       <span className="absolute inset-0 flex items-center justify-center bg-black/35 transition-colors group-hover:bg-black/55">
         <Play aria-hidden className="size-4 fill-white text-white" />

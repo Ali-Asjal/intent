@@ -5,12 +5,13 @@ import type { LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, selectionBetween, step } from '@/domain/schedule/grid';
 import { dayMinutes, type Timed } from '@/domain/schedule/layout';
 import type { GridElements } from './grid-elements';
+import { slop, useTouchHold } from './use-touch-hold';
 
 /** How near the top or bottom of the view a drag has to be to scroll it, and how fast. */
 const edge = 32;
 const speed = 8;
-/** How far a finger may slip and still be tapping. */
-const slop = 10;
+/** What a finger that rests picks, before it is dragged any further. */
+const held = 30;
 
 type Options = {
   day: LocalDate;
@@ -20,13 +21,17 @@ type Options = {
   onSelect: (slot: Timed) => void;
 };
 
-/** Dragging across empty time in one day's column. A press without a drag picks an hour. */
+/**
+ * Dragging across empty time in one day's column. A press without a drag picks an hour. A finger
+ * has to rest first, because otherwise it scrolls.
+ */
 export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
   const [anchor, setAnchor] = useState<number | null>(null);
   const [selection, setSelection] = useState<Timed | null>(null);
   const pointerY = useRef(0);
   const byTouch = useRef(false);
   const pressedAt = useRef({ x: 0, y: 0 });
+  const { setSurface, isHeld, press, release } = useTouchHold();
   const pressed = anchor !== null;
 
   function minuteUnder(y: number) {
@@ -35,6 +40,7 @@ export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
   }
 
   function clear() {
+    release();
     setAnchor(null);
     setSelection(null);
   }
@@ -89,6 +95,8 @@ export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
 
   return {
     selection,
+    /** The ref of that part, for its touches. */
+    setSurface,
     /** For the empty part of the column. */
     surfaceProps: {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -96,13 +104,17 @@ export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
         pointerY.current = event.clientY;
         pressedAt.current = { x: event.clientX, y: event.clientY };
         byTouch.current = event.pointerType === 'touch';
-        setAnchor(minuteUnder(event.clientY));
-        // Touch scrolls the grid instead, and a tap adds a block.
-        if (!byTouch.current) event.currentTarget.setPointerCapture(event.pointerId);
+        const minute = minuteUnder(event.clientY);
+        setAnchor(minute);
+        if (byTouch.current) {
+          press(() => {
+            setSelection(placeAt(Math.floor(minute / step) * step, held));
+          });
+        } else event.currentTarget.setPointerCapture(event.pointerId);
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
         if (anchor === null) return;
-        if (byTouch.current) {
+        if (byTouch.current && !isHeld()) {
           // A finger on the move is scrolling or swiping, not choosing a time.
           const { x, y } = pressedAt.current;
           if (Math.hypot(event.clientX - x, event.clientY - y) > slop) clear();
@@ -112,8 +124,11 @@ export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
         extend();
       },
       onPointerUp: () => {
-        // Lifting a finger is followed by a click, which would close what this opens.
-        if (byTouch.current) return;
+        // Lifting a finger after a tap is followed by a click, which would close what this opens.
+        if (byTouch.current && !isHeld()) {
+          release();
+          return;
+        }
         pick();
       },
       onClick: () => {

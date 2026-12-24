@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { Session } from '@/contracts/sessions';
 import { formatDuration } from '@/domain/sessions/time';
-import { editedMs, unedited } from '@/domain/timelapse/edit';
+import { editedMs, uneditedFor } from '@/domain/timelapse/edit';
 import { ErrorMessage } from '../goals/controls';
 import { dayFormat } from '../schedule/format';
 import { usePages } from '../use-pages';
@@ -132,7 +132,9 @@ function SessionCard({ session, footage, focused, onOpen }: Readonly<SessionCard
   const { clip, capture, elsewhere } = footage;
   const poster = usePoster(session.id, clip?.poster ?? null, capture?.frameCount ?? 0);
   const job = useRenderJob(session.id);
-  const length = clip?.times && formatClip(editedMs(clip.times.length, capture?.edit ?? unedited));
+  const length =
+    clip?.times &&
+    formatClip(editedMs(clip.times.length, capture?.edit ?? uneditedFor(clip.aspectRatio)));
   const note =
     job && job.state !== 'failed' ? 'Making the clip…' : elsewhere ? 'In another browser' : null;
 
@@ -147,7 +149,7 @@ function SessionCard({ session, footage, focused, onOpen }: Readonly<SessionCard
         <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl bg-muted">
           {poster ? (
             // eslint-disable-next-line @next/next/no-img-element -- a frame held in memory, which the image optimiser can't see
-            <img src={poster} alt="" className="size-full object-cover" />
+            <img src={poster} alt="" className="size-full object-contain" />
           ) : (
             <Clock aria-hidden strokeWidth={1.5} className="size-8 text-muted-foreground" />
           )}

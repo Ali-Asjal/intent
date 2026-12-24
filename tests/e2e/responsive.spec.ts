@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { column, pointAt } from './calendar-page';
 import { chooseView, continueAsGuest, raiseDock } from './guest';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -171,6 +172,76 @@ test.describe('on a phone', () => {
     await touch(page, { x: 215, y: 600 }, { x: 225, y: 300 });
     await expect(title(page)).toContainText('Tue 22 Dec');
     await expect(quickAdd).toBeHidden();
+  });
+
+  test('a finger that rests can be dragged across the hours', async ({ page }) => {
+    const day = column(page, 'Tue 22 Dec');
+    const quickAdd = page.getByRole('dialog', { name: 'Quick add' });
+    const from = await pointAt(day, 11);
+    const ghost = page.getByTestId('preview');
+    await touch(page, from, { x: from.x, y: from.y + 2.5 * 48 }, () =>
+      expect(ghost).toContainText('11:00 – 11:30'),
+    );
+    await expect(quickAdd).toContainText('11:00 – 13:30');
+    await quickAdd.getByLabel('Title').fill('Deep work');
+    await quickAdd.getByRole('button', { name: 'Save' }).tap();
+    await expect(
+      page.getByRole('main').getByRole('button', { name: /^Deep work, 11:00 – 13:30/ }),
+    ).toBeVisible();
+
+    // In the month it takes in several days.
+    await chooseView(page, 'Month');
+    const middle = async (name: string) => {
+      const box = await page.getByRole('group', { name, exact: true }).boundingBox();
+      if (!box) throw new Error('The day is not on screen');
+      return { x: box.x + box.width / 2, y: box.y + box.height - 12 };
+    };
+    await touch(page, await middle('Tue 15 Dec'), await middle('Thu 17 Dec'), () =>
+      page.waitForTimeout(450),
+    );
+    await expect(quickAdd).toContainText('Tue 15 Dec to Thu 17 Dec');
+  });
+
+  test('the calendar ends above the bar, and its hours scroll inside it', async ({ page }) => {
+    const grid = column(page, 'Tue 22 Dec');
+    const bar = page.getByRole('region', { name: 'Focus session' });
+    await grid.evaluate((element) => {
+      const scroller = element.closest('.overflow-auto');
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    });
+    const day = await grid.boundingBox();
+    const top = (await bar.boundingBox())?.y ?? 0;
+    // Midnight is the end of it, in full view.
+    expect((day?.y ?? 0) + (day?.height ?? 0)).toBeLessThan(top);
+    expect(top - (day?.y ?? 0) - (day?.height ?? 0)).toBeLessThan(40);
+    expect((await page.getByRole('main').boundingBox())?.y).toBeGreaterThan(0);
+  });
+
+  test('the week over a day turns it, and Today comes back when it is out of sight', async ({
+    page,
+  }) => {
+    const header = page.getByRole('banner');
+    await expect(header.getByRole('button', { name: 'Next day' })).toHaveCount(0);
+    await expect(header.getByRole('button', { name: 'Today' })).toHaveCount(0);
+
+    const strip = page.getByRole('group', { name: 'Days of this week' });
+    await strip.getByRole('button', { name: 'Friday 25 December' }).tap();
+    await expect(title(page)).toContainText('Fri 25 Dec');
+    const box = await strip.boundingBox();
+    const y = (box?.y ?? 0) + 30;
+    await touch(page, { x: 330, y }, { x: 90, y });
+    await expect(title(page)).toContainText('Fri 1 Jan');
+
+    await header.getByRole('button', { name: 'Today' }).tap();
+    await expect(title(page)).toContainText('Tue 22 Dec');
+    await expect(header.getByRole('button', { name: 'Today' })).toHaveCount(0);
+
+    // The whole date shows in every view, with nothing cut off.
+    for (const view of ['Week', 'Month'] as const) {
+      await chooseView(page, view);
+      await header.getByRole('button', { name: `Next ${view.toLowerCase()}` }).tap();
+      expect(await title(page).evaluate((h1) => h1.scrollWidth - h1.clientWidth)).toBe(0);
+    }
   });
 
   test('a milestone can be dragged out of the drawer onto the calendar', async ({ page }) => {

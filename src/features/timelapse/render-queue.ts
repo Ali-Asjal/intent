@@ -4,6 +4,7 @@
  */
 import type { Session } from '@/contracts/sessions';
 import { isFinished } from '@/domain/sessions/session';
+import { reshaped } from '@/domain/timelapse/edit';
 import { RenderError, type RenderProblem, type TimelapseRenderer } from '@/media/render/renderer';
 import type { FrameStore } from '@/media/storage/frame-store';
 
@@ -48,8 +49,14 @@ export function createRenderQueue({ ownerId, store, renderer, findSession, onSav
 
   async function render(sessionId: string, signal: AbortSignal) {
     const capture = await store.find(sessionId);
-    const made = (await store.renders()).some((one) => one.sessionId === sessionId && one.times);
-    if (made || !capture || capture.frameCount < fewestFrames) return;
+    const old = (await store.renders()).find((one) => one.sessionId === sessionId && one.times);
+    if (old?.asRecorded || !capture || capture.frameCount < fewestFrames) return;
+    // One from before clips kept their shape is made again only if it has the wrong one.
+    if (old && (await renderer.recordedShape({ sessionId, ownerId })) === old.aspectRatio) {
+      await store.saveRender({ ...old, asRecorded: true });
+      await onSaved();
+      return;
+    }
 
     set(sessionId, { state: 'rendering', progress: 0 });
     const clip = await renderer.makeClip(
@@ -66,12 +73,15 @@ export function createRenderQueue({ ownerId, store, renderer, findSession, onSav
       id: crypto.randomUUID(),
       sessionId,
       createdAt: Date.now(),
-      aspectRatio: '16:9',
+      asRecorded: true,
     });
+    if (old && capture.edit) {
+      await store.setEdit(sessionId, reshaped(capture.edit, old.aspectRatio, clip.aspectRatio));
+    }
     await onSaved();
   }
 
-  /** Makes a session's clip, if it has footage and no clip yet. */
+  /** Makes a session's clip, if it has footage and no clip yet, or one of the wrong shape. */
   function make(sessionId: string) {
     if (running.has(sessionId)) return;
     const controller = new AbortController();

@@ -25,6 +25,14 @@
  */
 :root {
   --main-center: 50%;
+  /* How much of the bottom the dock takes, with a little room above it. */
+  --dock: calc(4.375rem + max(0rem, env(safe-area-inset-bottom) - 0.5rem));
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --dock: 3rem;
+  }
 }
 
 @media (min-width: 64rem) {

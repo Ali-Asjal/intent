@@ -21,6 +21,7 @@ import {
   type LocalDate,
 } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
+import { coversDay } from '@/domain/schedule/spans';
 import { useGoals } from '../goals/api';
 import { goalColorClasses } from '../goals/colors';
 import { useSessions } from '../sessions/api';
@@ -38,6 +39,7 @@ import {
   dayFormat,
   daySpan,
   monthFormat,
+  monthsOf,
   nextHour,
   rangeFormat,
   shortMonthFormat,
@@ -52,6 +54,7 @@ import { scrollFor, TimeGrid, type Preview, type Slot } from './time-grid';
 import { useCalendarDrag } from './use-calendar-drag';
 import { useNow } from './use-now';
 import { MonthView } from './month-view';
+import { WeekStrip } from './week-strip';
 import { ViewPicker, views, type View } from './view-picker';
 
 /** What has to change for `block` to be at `slot`. */
@@ -200,6 +203,11 @@ export function ScheduleScreen() {
     }
   }
 
+  function goToToday() {
+    setSelected(null);
+    if (now) elements.scrollTo(scrollFor(now.getHours() * 60 + now.getMinutes()));
+  }
+
   // A new block in a calendar that is switched off would seem not to have saved.
   function show({ kind, goalId }: BlockValues) {
     for (const key of [kindKey(kind), ...(goalId ? [goalKey(goalId)] : [])]) {
@@ -245,7 +253,13 @@ export function ScheduleScreen() {
         workspace="calendar"
         toolbar={
           <>
-            <div className="flex shrink-0 items-center sm:gap-1 max-[22.5rem]:*:w-8 max-[22.5rem]:*:px-0 max-[22.5rem]:*:nth-2:w-13">
+            {/* On phones a day has the week above it to turn by, so there it needs no arrows. */}
+            <div
+              className={cn(
+                'flex shrink-0 items-center sm:gap-1 max-[22.5rem]:*:w-8',
+                view === 'day' && 'max-sm:hidden',
+              )}
+            >
               <Button
                 variant="ghost"
                 size="icon"
@@ -256,14 +270,7 @@ export function ScheduleScreen() {
               >
                 <ChevronLeft aria-hidden />
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSelected(null);
-                  if (now) elements.scrollTo(scrollFor(now.getHours() * 60 + now.getMinutes()));
-                }}
-              >
+              <Button variant="outline" size="sm" className="max-sm:hidden" onClick={goToToday}>
                 Today
               </Button>
               <Button
@@ -296,7 +303,8 @@ export function ScheduleScreen() {
                     <span className="max-md:hidden">
                       {rangeFormat.range(week[0] ?? date, week[6] ?? date)}
                     </span>
-                    <span className="md:hidden">
+                    <span className="sm:hidden">{monthsOf(week[0] ?? date, week[6] ?? date)}</span>
+                    <span className="max-sm:hidden md:hidden">
                       {shortRangeFormat.range(week[0] ?? date, week[6] ?? date)}
                     </span>
                   </>
@@ -311,11 +319,28 @@ export function ScheduleScreen() {
         }
         actions={
           <>
-            {/* Where the sidebar, which has one, is a drawer. On phones a tap on the calendar adds. */}
+            {/* On phones only once today is out of sight, to leave the room to the date. */}
+            {!showsToday && now && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="sm:hidden"
+                aria-label="Today"
+                onClick={goToToday}
+              >
+                <span
+                  aria-hidden
+                  className="flex size-6 items-center justify-center rounded-md border-[1.5px] border-current text-[0.6875rem] font-semibold tabular-nums"
+                >
+                  {now.getDate()}
+                </span>
+              </Button>
+            )}
+            {/* Where the sidebar, which has one, is a drawer. */}
             <Button
               variant="ghost"
               size="icon"
-              className="max-sm:hidden lg:hidden"
+              className={cn('lg:hidden', view !== 'day' && 'max-[24rem]:hidden')}
               aria-label="New block"
               disabled={!date}
               onClick={startNew}
@@ -337,7 +362,21 @@ export function ScheduleScreen() {
           />
         }
       >
-        <Canvas className="relative h-full min-h-0 pb-0" {...swipe}>
+        <Canvas
+          // Under the width of a laptop it ends above the dock, and only the hours in it scroll.
+          className="relative h-full min-h-0 pb-0 max-lg:h-[calc(100%-var(--dock))] max-lg:overflow-hidden max-lg:rounded-b-xl max-lg:border-b"
+          {...swipe}
+        >
+          {view === 'day' && date && today && (
+            <div className="sm:hidden">
+              <WeekStrip
+                selected={date}
+                today={today}
+                isBusy={(day) => visible.some((block) => coversDay(block, day))}
+                onSelect={setSelected}
+              />
+            </div>
+          )}
           {error && (
             <p role="alert" className="border-b p-2 text-sm">
               {error.message}
@@ -354,7 +393,7 @@ export function ScheduleScreen() {
                 {view === 'month'
                   ? 'Press a day'
                   : byTouch
-                    ? 'Tap an hour'
+                    ? 'Tap, or hold and drag,'
                     : 'Drag across the hours'}{' '}
                 to add a block.
               </p>

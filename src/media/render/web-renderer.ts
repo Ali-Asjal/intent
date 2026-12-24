@@ -1,3 +1,5 @@
+import { createFrameStore } from '../storage/frame-store';
+import { recordedShape } from './compose';
 import type { FromRenderWorker, ToRenderWorker } from './messages';
 import {
   RenderError,
@@ -43,6 +45,11 @@ function runWorker(message: ToRenderWorker, { onProgress, signal }: RenderOption
 }
 
 export const webRenderer: TimelapseRenderer = {
+  async recordedShape({ sessionId, ownerId }) {
+    const store = createFrameStore(ownerId);
+    const found = await recordedShape(store, sessionId, (image) => createImageBitmap(image));
+    return found?.shape ?? null;
+  },
   // The worker answers with the kind it was asked for.
   makeClip: (request, options) => runWorker({ type: 'clip', request }, options) as Promise<Clip>,
   exportVideo: (request, options) => runWorker({ type: 'export', request }, options),
