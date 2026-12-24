@@ -2,29 +2,44 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/logo';
+import { signInProviders } from '@/contracts/sign-in';
+import { returnProblem } from '@/features/auth/problems';
 import { SignInOptions } from '@/features/auth/sign-in-options';
 import { currentUser } from '@/server/auth/session';
-import { githubCredentials } from '@/server/env';
+import { providerCredentials } from '@/server/env';
 
-export default async function HomePage() {
+type HomePageProps = {
+  /** Why Google or GitHub sent someone back without signing them in. */
+  searchParams: Promise<{ error?: string | string[] }>;
+};
+
+export default async function HomePage({ searchParams }: Readonly<HomePageProps>) {
   const user = await currentUser(await headers());
+  const { error } = await searchParams;
+  const available = providerCredentials();
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 p-8">
-      {/* The name is in the heading below. */}
-      <span aria-hidden>
-        <Logo className="size-24" />
-      </span>
-      <h1 className="editorial text-8xl">Intent</h1>
-      <p className="text-lg text-muted-foreground">
-        Plan your time, move goals forward and record focus sessions.
-      </p>
-      {user ? (
-        <Button asChild>
-          <Link href="/today">Open today</Link>
-        </Button>
-      ) : (
-        <SignInOptions github={githubCredentials() !== null} />
+    <main className="mx-auto grid min-h-dvh w-full max-w-md content-center gap-8 p-6 lg:max-w-5xl lg:grid-cols-[1fr_24rem] lg:items-center lg:gap-16 lg:p-8">
+      <div className="flex flex-col items-start gap-4">
+        {/* The name is in the heading below. */}
+        <span aria-hidden>
+          <Logo className="size-16 lg:size-24" />
+        </span>
+        <h1 className="editorial text-7xl lg:text-8xl">Intent</h1>
+        <p className="text-lg text-muted-foreground">
+          Plan your time, move goals forward and stay accountable by recording focus sessions.
+        </p>
+        {user && (
+          <Button asChild>
+            <Link href="/today">Open today</Link>
+          </Button>
+        )}
+      </div>
+      {!user && (
+        <SignInOptions
+          providers={signInProviders.filter((provider) => available[provider])}
+          returned={returnProblem(Array.isArray(error) ? error[0] : error)}
+        />
       )}
     </main>
   );

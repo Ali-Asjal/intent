@@ -29,8 +29,13 @@ describes.
 `npm ci` also downloads the Satoshi typeface, which its licence keeps out of the repository. If that
 fails, the app uses the system's font, and `npm run fonts` tries again.
 
-Guest sign-in works with no further setup. For GitHub sign-in, create an OAuth app with the
-callback URL `http://localhost:3000/api/auth/callback/github` and put its ID and secret in `.env`.
+Guest and email sign-in work with no further setup. The Google and GitHub buttons show once their ID
+and secret are in `.env`:
+
+- **Google:** create an OAuth client for a web application with the redirect URI
+  `http://localhost:3000/api/auth/callback/google`.
+- **GitHub:** create an OAuth app with the callback URL
+  `http://localhost:3000/api/auth/callback/github`.
 
 ## Deployment and privacy
 
