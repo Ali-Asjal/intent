@@ -120,8 +120,8 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
 }
 
 export async function createBlock(userId: string, input: z.output<typeof createBlockSchema>) {
-  const { id, newMilestoneId, date, endDate, repeat, isImportant, goalId, milestoneId, ...fields } =
-    input;
+  const { id, newMilestoneId, date, endDate, repeat, weekdays, isImportant, ...rest } = input;
+  const { goalId, milestoneId, ...fields } = rest;
   // Together, so that a task that can't be saved leaves no milestone behind.
   const save = db().$transaction(async (tx) => {
     const links = await resolveLinks(
@@ -147,7 +147,7 @@ export async function createBlock(userId: string, input: z.output<typeof createB
       });
     } else {
       await tx.blockSeries.create({
-        data: { ...data, startsOn: toDate(date), weekdays: weekdaysFor(repeat, date) },
+        data: { ...data, startsOn: toDate(date), weekdays: weekdaysFor(repeat, date, weekdays) },
       });
     }
   });

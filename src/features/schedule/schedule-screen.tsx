@@ -1,14 +1,16 @@
 'use client';
 
-import { DndContext } from '@dnd-kit/core';
+import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { Canvas } from '@/components/layout/canvas';
 import { useStoredChoice, useStoredSet } from '@/components/layout/browser-state';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/components/ui/cn';
 import { Dialog } from '@/components/ui/dialog';
 import type { Block, UpdateBlock } from '@/contracts/blocks';
+import { blockKinds } from '@/domain/schedule/blocks';
 import {
   addDays,
   addMonths,
@@ -19,11 +21,12 @@ import {
 } from '@/domain/schedule/calendar';
 import { defaultLength } from '@/domain/schedule/grid';
 import { useGoals } from '../goals/api';
+import { goalColorClasses } from '../goals/colors';
 import { useSessions } from '../sessions/api';
 import { useShowSessions } from '../settings/preferences';
 import { calendarEntries } from '../sessions/calendar-entries';
 import { SessionDialog } from '../sessions/session-dialog';
-import { useBlocks } from './api';
+import { monthRange, useBlocks } from './api';
 import { BlockDetails } from './block-details';
 import { EditBlockDialog, NewBlockDialog, onlyThisDay, ScopeChoice } from './block-dialogs';
 import { emptyValues, type BlockValues } from './block-form';
@@ -39,6 +42,7 @@ import {
   timeRange,
 } from './format';
 import { useCalendarChanges } from './changes';
+import { comparePlans } from './outcomes';
 import { keyOf } from './requests';
 import { GridElements } from './grid-elements';
 import { QuickAdd } from './quick-add';
@@ -62,6 +66,7 @@ function moveChanges(block: Block, slot: Slot): UpdateBlock {
 export function ScheduleScreen() {
   const now = useNow();
   const today = now && toLocalDate(now);
+  const localNow = now && today && { date: today, minute: now.getHours() * 60 + now.getMinutes() };
   const [view, setView] = useStoredChoice<View>(
     'intent:view',
     views.map((one) => one.value),
@@ -83,7 +88,7 @@ export function ScheduleScreen() {
   const [placed, setPlaced] = useState<{ block: Block; slot: Slot } | null>(null);
   const [asking, setAsking] = useState(false);
   const [elements] = useState(() => new GridElements());
-  const { move: moveBlock, toggle } = useCalendarChanges();
+  const { add, move: moveBlock, toggle } = useCalendarChanges();
   const goals = useGoals();
   const dndId = useId();
 
@@ -93,7 +98,7 @@ export function ScheduleScreen() {
   const showsToday =
     today !== null &&
     (view === 'month' ? date?.slice(0, 7) === today.slice(0, 7) : days.includes(today));
-  const { blocks, isPending, error } = useBlocks(date);
+  const { blocks, isPending, error } = useBlocks(date, { ahead: true });
   // The same weeks as the blocks, so changing view asks for nothing new.
   const firstDay = date && monthGrid(date)[0];
   // A day more, for work done in a time zone where the first day began earlier.
@@ -103,11 +108,20 @@ export function ScheduleScreen() {
   const sessionNow = (now?.getTime() ?? 0) + (sessions.data?.offset ?? 0);
   const [showSessions] = useShowSessions();
   const shownSessions = showSessions ? (sessions.data?.sessions ?? []) : [];
-  const recorded = calendarEntries(shownSessions, sessionNow).filter((entry) =>
+  // Nothing is missed until the sessions are known.
+  const compared = comparePlans(
+    blocks,
+    sessions.data?.sessions ?? [],
+    sessions.data && localNow ? localNow : { date: '', minute: 0 },
+    sessionNow,
+  );
+  const recorded = calendarEntries(shownSessions, sessionNow, compared.isDrawn).filter((entry) =>
     days.includes(entry.date),
   );
+  /** The type a new block starts as: whichever was added last. */
+  const [lastKind, setLastKind] = useStoredChoice('intent:kind', blockKinds, 'EVENT');
   const [hidden, toggleHidden] = useStoredSet('intent:hidden');
-  const visible = [...blocks, ...recorded].filter(
+  const visible = [...compared.blocks, ...recorded].filter(
     (block) =>
       !hidden.has(kindKey(block.kind)) && !(block.goalId && hidden.has(goalKey(block.goalId))),
   );
@@ -127,14 +141,28 @@ export function ScheduleScreen() {
     }
   }
 
-  const drag = useCalendarDrag({ elements, onMoved: place });
+  const drag = useCalendarDrag({
+    elements,
+    onMoved: place,
+    onPlanned: ({ id, title, goalId }, { date, startMinute, durationMin }) => {
+      const values: BlockValues = {
+        ...emptyValues(date, startMinute, durationMin),
+        kind: 'TASK',
+        title,
+        goalId,
+        milestoneId: id,
+      };
+      add(values, { undo: true });
+      show(values);
+    },
+  });
 
   const preview: Preview | null =
     drag.preview ??
     (placed && {
       ...placed.slot,
       title: placed.block.title,
-      fill: fillOf({ ...placed.block, completed: false }),
+      fill: fillOf({ ...placed.block, completed: false, result: undefined }),
     }) ??
     (quick && {
       ...quick,
@@ -145,7 +173,8 @@ export function ScheduleScreen() {
         completed: false,
       }),
     });
-  const detailed = details && (blocks.find((block) => keyOf(block) === details.key) ?? null);
+  const detailed =
+    details && (compared.blocks.find((block) => keyOf(block) === details.key) ?? null);
   const busy = quick !== null || detailed !== null;
 
   function move(by: 1 | -1) {
@@ -159,6 +188,11 @@ export function ScheduleScreen() {
     for (const key of [kindKey(kind), ...(goalId ? [goalKey(goalId)] : [])]) {
       if (hidden.has(key)) toggleHidden(key);
     }
+  }
+
+  function added(values: BlockValues) {
+    setLastKind(values.kind);
+    show(values);
   }
 
   function open(block: CalendarBlock, anchor: HTMLElement) {
@@ -175,7 +209,10 @@ export function ScheduleScreen() {
 
   function startBlock(slot: Slot) {
     setOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    setQuick(emptyValues(slot.date, slot.startMinute, slot.durationMin, slot.endDate));
+    setQuick({
+      ...emptyValues(slot.date, slot.startMinute, slot.durationMin, slot.endDate),
+      kind: lastKind,
+    });
   }
 
   return (
@@ -255,8 +292,11 @@ export function ScheduleScreen() {
             today={today}
             selected={date}
             onSelectDate={setSelected}
+            known={isPending || !date ? null : { ...monthRange(date), blocks }}
             onNew={() => {
-              if (date && now) setCreating(emptyValues(date, nextHour(now), defaultLength));
+              if (date && now) {
+                setCreating({ ...emptyValues(date, nextHour(now), defaultLength), kind: lastKind });
+              }
             }}
             hidden={hidden}
             onToggle={toggleHidden}
@@ -269,6 +309,17 @@ export function ScheduleScreen() {
               {error.message}
             </p>
           )}
+          {!isPending &&
+            !error &&
+            blocks.length === 0 &&
+            recorded.length === 0 &&
+            !busy &&
+            !preview && (
+              <p className="pointer-events-none absolute top-28 left-1/2 z-[5] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full border bg-raised px-4 py-1.5 text-center text-sm text-muted-foreground shadow-lg">
+                Nothing planned yet. {view === 'month' ? 'Press a day' : 'Drag across the hours'} to
+                add a block.
+              </p>
+            )}
           {isPending && (
             <p
               role="status"
@@ -323,13 +374,26 @@ export function ScheduleScreen() {
         </p>
       </AppShell>
 
+      <DragOverlay dropAnimation={null}>
+        {drag.carried && (
+          <div
+            className={cn(
+              'max-w-56 truncate rounded-md px-2 py-1 text-xs font-medium text-neutral-950 shadow-xl',
+              goalColorClasses[drag.carried.goalColor],
+            )}
+          >
+            {drag.carried.title}
+          </div>
+        )}
+      </DragOverlay>
+
       {quick && (
         <QuickAdd
           key={`${quick.date}:${String(quick.endDate)}:${String(quick.startMinute)}:${String(quick.durationMin)}`}
           draft={quick}
           elements={elements}
           onChange={setQuick}
-          onSaved={show}
+          onSaved={added}
           onMore={() => {
             setCreating(quick);
             setQuick(null);
@@ -342,7 +406,7 @@ export function ScheduleScreen() {
       )}
 
       <NewBlockDialog
-        onSaved={show}
+        onSaved={added}
         initial={creating}
         onClose={() => {
           setCreating(null);
@@ -355,10 +419,11 @@ export function ScheduleScreen() {
           setViewing(null);
         }}
       />
-      {details && detailed && (
+      {details && detailed && localNow && (
         <BlockDetails
           key={details.key}
           block={detailed}
+          now={localNow}
           anchor={details.anchor}
           onEdit={() => {
             setDetails(null);

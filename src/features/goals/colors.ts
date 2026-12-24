@@ -27,16 +27,3 @@ export const goalColorClasses: Record<GoalColor, string> = {
   violet: 'bg-violet-400',
   slate: 'bg-slate-400',
 };
-
-export const goalBorderClasses: Record<GoalColor, string> = {
-  rose: 'border-rose-400',
-  red: 'border-red-400',
-  orange: 'border-orange-400',
-  amber: 'border-amber-400',
-  green: 'border-green-400',
-  teal: 'border-teal-400',
-  sky: 'border-sky-400',
-  indigo: 'border-indigo-400',
-  violet: 'border-violet-400',
-  slate: 'border-slate-400',
-};

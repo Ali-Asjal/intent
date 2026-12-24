@@ -4,6 +4,7 @@ import { nextCookies } from 'better-auth/next-js';
 import { anonymous } from 'better-auth/plugins';
 import { db } from '../db/client';
 import { githubCredentials, requireEnv } from '../env';
+import { timeZoneHeader } from '@/contracts/sign-in';
 import { addSampleData } from '../services/sample-data';
 
 function createAuth() {
@@ -26,8 +27,9 @@ function createAuth() {
     databaseHooks: {
       user: {
         create: {
-          after: async (user) => {
-            if (user.isAnonymous === true) await addSampleData(user.id);
+          after: async (user, context) => {
+            if (user.isAnonymous !== true) return;
+            await addSampleData(user.id, context?.headers?.get(timeZoneHeader));
           },
         },
       },

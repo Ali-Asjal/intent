@@ -44,13 +44,16 @@ export type UpdateGoal = z.infer<typeof updateGoalSchema>;
 export type CreateMilestone = z.input<typeof createMilestoneSchema>;
 export type UpdateMilestone = z.infer<typeof updateMilestoneSchema>;
 
+/** `today` is the visitor's local date, which the server can't know. */
+export const goalListQuerySchema = z.object({ today: localDate.optional() });
+
 export const milestoneSchema = z.object({
   id: z.string(),
   title: z.string(),
   dueDate: localDate.nullable(),
   completedAt: z.iso.datetime().nullable(),
-  /** Whether it has at least one block on the calendar. */
-  scheduled: z.boolean(),
+  /** When it is next on the calendar, from today on. */
+  next: z.object({ date: localDate, startMinute: z.number().int().nullable() }).nullable(),
 });
 
 export const goalSchema = z.object({

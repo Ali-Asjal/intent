@@ -75,6 +75,8 @@ export const createBlockSchema = z
     /** The last day of an all-day block covering several. */
     endDate: localDate.nullable().default(null),
     repeat: z.enum(repeats).default('none'),
+    /** The days a weekly repeat falls on, 1 = Monday. Without any, the day of `date`. */
+    weekdays: z.array(z.number().int().min(1).max(7)).max(7).optional(),
   })
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay)
@@ -86,6 +88,9 @@ export const createBlockSchema = z
   .refine((block) => block.endDate === null || block.startMinute === null, onlyAllDay)
   .refine((block) => block.endDate === null || block.repeat === 'none', {
     error: 'A block covering several days cannot repeat.',
+  })
+  .refine((block) => block.weekdays === undefined || block.repeat === 'weekly', {
+    error: 'Only a weekly repeat has its own weekdays.',
   })
   .refine((block) => block.repeat === 'none' || !block.isImportant, {
     error: 'Mark single days of a repeat as important, not the whole repeat.',

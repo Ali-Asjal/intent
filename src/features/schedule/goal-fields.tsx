@@ -76,8 +76,8 @@ export function GoalFields({ values, onChange }: Readonly<GoalFieldsProps>) {
             onChange({
               milestoneId: found?.id ?? null,
               goalId: found?.goalId ?? values.goalId,
-              // A task goes by its milestone's title.
-              ...(task && found ? { title: found.title } : {}),
+              // A task goes by its milestone's title, and so does anything not named yet.
+              ...(found && (task || !values.title.trim()) ? { title: found.title } : {}),
             });
           }}
         >

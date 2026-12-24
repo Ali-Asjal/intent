@@ -8,6 +8,7 @@ describe('weekdaysFor', () => {
     expect(weekdaysFor('weekdays', '2026-12-22')).toEqual([1, 2, 3, 4, 5]);
     expect(weekdaysFor('weekly', '2026-12-22')).toEqual([2]);
     expect(weekdaysFor('weekly', '2026-12-27')).toEqual([7]);
+    expect(weekdaysFor('weekly', '2026-12-22', [5, 1, 3])).toEqual([1, 3, 5]);
   });
 });
 

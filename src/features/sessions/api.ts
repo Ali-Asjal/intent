@@ -105,7 +105,8 @@ export type SessionChange =
   | { action: 'complete'; reflection?: string; endedAt?: string }
   | { action: 'note'; reflection: string };
 
-export function useSessionChange(sessionId: string) {
+/** `onFinished` is called even if what asked has gone by then, as the focus view has. */
+export function useSessionChange(sessionId: string, onFinished?: (session: Session) => void) {
   const queryClient = useQueryClient();
   const { id } = useAccount();
   return useMutation({
@@ -124,7 +125,10 @@ export function useSessionChange(sessionId: string) {
       return readSession(await send(`${path}/${change.action}`, 'POST', body, { keepalive: true }));
     },
     retry,
-    onSuccess: (session) => showSession(queryClient, id, session),
+    onSuccess: async (session) => {
+      await showSession(queryClient, id, session);
+      onFinished?.(session);
+    },
     onSettled: () => void refresh(queryClient, ['sessions']),
   });
 }
@@ -137,6 +141,7 @@ export function useSessionEdit(sessionId: string) {
       changes
         ? send(`/sessions/${sessionId}`, 'PATCH', changes)
         : send(`/sessions/${sessionId}`, 'DELETE'),
-    onSettled: () => refresh(queryClient, ['sessions']),
+    // Blocks too, because a day of a repeat becomes a block of its own when it is linked.
+    onSettled: () => refresh(queryClient, ['sessions', 'blocks']),
   });
 }

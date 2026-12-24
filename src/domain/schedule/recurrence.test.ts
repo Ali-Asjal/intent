@@ -3,6 +3,7 @@ import {
   canMoveDay,
   expandSchedule,
   isAfterDone,
+  nextOccurrence,
   occursOn,
   splitSeries,
   type StoredBlock,
@@ -128,5 +129,15 @@ describe('isAfterDone', () => {
     expect(isAfterDone(task, null)).toBe(false);
     // A one-off task stays where it was planned.
     expect(isAfterDone({ ...task, seriesId: null }, '2026-12-22')).toBe(false);
+  });
+});
+
+describe('nextOccurrence', () => {
+  it('finds the first day that is not skipped', () => {
+    const none = new Set<string>();
+    expect(nextOccurrence(tuesdays, '2026-12-01', none)).toBe('2026-12-22');
+    expect(nextOccurrence(tuesdays, '2026-12-23', none)).toBe('2026-12-29');
+    expect(nextOccurrence(tuesdays, '2026-12-29', new Set(['2026-12-29']))).toBe('2027-01-05');
+    expect(nextOccurrence({ ...tuesdays, endsOn: '2026-12-31' }, '2026-12-30', none)).toBeNull();
   });
 });

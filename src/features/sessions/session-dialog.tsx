@@ -9,8 +9,14 @@ import { Label } from '@/components/ui/label';
 import type { Session, UpdateSession } from '@/contracts/sessions';
 import { isLive } from '@/domain/sessions/session';
 import { activeMs, formatDuration } from '@/domain/sessions/time';
+import { coversDay } from '@/domain/schedule/spans';
+import { clockAt } from '@/domain/sessions/time-zone';
 import { useGoals } from '../goals/api';
 import { DeleteButton } from '../goals/controls';
+import { useBlocks } from '../schedule/api';
+import { timeRange } from '../schedule/format';
+import { keyOf } from '../schedule/requests';
+import { linkTo } from '../schedule/session-on-block';
 import { segmentsOf, useSessionEdit } from './api';
 import { formatStart } from './format';
 import { StartButton } from './start-button';
@@ -49,6 +55,14 @@ function SessionForm({
   const [title, setTitle] = useState(session.title);
   const [goal, setGoal] = useState(session.goalId ?? '');
   const [note, setNote] = useState(session.reflection ?? '');
+  const blockId = useId();
+  const { date } = clockAt(Date.parse(session.startedAt), session.timeZone ?? undefined);
+  const { blocks } = useBlocks(date);
+  const sameDay = blocks.filter((one) => coversDay(one, date));
+  // One that isn't among them, such as a block since moved, stays as it is.
+  const [blockKey, setBlockKey] = useState<string | null>(null);
+  const current = sameDay.find((one) => one.id === session.timeBlockId);
+  const chosenKey = blockKey ?? (current ? keyOf(current) : '');
   const [copied, setCopied] = useState(false);
   const live = isLive(session.status);
   const focused = formatDuration(activeMs(segmentsOf(session), now));
@@ -60,6 +74,12 @@ function SessionForm({
     if (title.trim() !== session.title) changes.title = title;
     if (goal !== (session.goalId ?? '')) changes.goalId = goal || null;
     if (note.trim() !== (session.reflection ?? '')) changes.reflection = note;
+    if (blockKey !== null && blockKey !== (current ? keyOf(current) : '')) {
+      const chosen = sameDay.find((one) => keyOf(one) === blockKey);
+      const { timeBlockId, occurrence } = chosen ? linkTo(chosen) : { timeBlockId: null };
+      if (occurrence) changes.occurrence = occurrence;
+      else changes.timeBlockId = timeBlockId ?? null;
+    }
     if (Object.keys(changes).length === 0) onClose();
     else edit.mutate(changes, { onSuccess: onClose });
   }
@@ -115,6 +135,26 @@ function SessionForm({
             ))}
           </select>
         </div>
+        {sameDay.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={blockId}>Planned block</Label>
+            <select
+              id={blockId}
+              className="h-9 rounded-md border border-input bg-card px-2 text-sm pointer-coarse:h-11 pointer-coarse:text-base"
+              value={chosenKey}
+              onChange={(event) => {
+                setBlockKey(event.target.value);
+              }}
+            >
+              <option value="">None</option>
+              {sameDay.map((one) => (
+                <option key={keyOf(one)} value={keyOf(one)}>
+                  {one.title}, {timeRange(one.startMinute, one.durationMin)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="flex flex-col gap-1">
           <Label htmlFor={noteId}>Note</Label>
           <textarea

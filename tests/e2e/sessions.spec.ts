@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { z } from 'zod';
 import { sessionListSchema } from '../../src/contracts/sessions';
-import { continueAsGuest } from './guest';
+import { continueAsGuest, finish } from './guest';
 
 // Each test starts sessions, and a guest can only run one at a time.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -37,7 +37,7 @@ test('a session can be started, paused, resumed, finished and found again', asyn
   await view.getByRole('button', { name: 'Resume' }).click();
   await expect(view.getByRole('status')).toHaveText('Focusing');
   await view.getByLabel('Reflection note').fill('Got the outline down');
-  await view.getByRole('button', { name: 'Finish session' }).click();
+  await finish(page);
   await expect(view).toBeHidden();
   await expect(dock(page).getByRole('button', { name: 'Start session' })).toBeFocused();
 
@@ -45,8 +45,6 @@ test('a session can be started, paused, resumed, finished and found again', asyn
   const done = page.getByRole('list', { name: 'Completed sessions' });
   await expect(done).toContainText('Draft the notes');
   await expect(done).toContainText('Got the outline down');
-  await expect(done).toContainText('No timelapse');
-  await expect(page.getByRole('complementary')).toContainText('No goal');
 });
 
 test('the session keeps running when minimised and after a reload', async ({ page }) => {
@@ -104,6 +102,10 @@ test('a forgotten session can be ended when the work stopped', async ({ page }) 
   });
   await question.getByRole('button', { name: 'Finish then' }).click();
   await expect(question).toBeHidden();
+  await page
+    .getByRole('dialog', { name: 'Session finished' })
+    .getByRole('button', { name: 'Done' })
+    .click();
   const { endedAt } = z.object({ endedAt: z.string() }).parse(sent);
   expect(Date.parse(endedAt)).toBe(aged + 60 * 60_000);
 });
@@ -145,7 +147,7 @@ test('a session can be started from a goal and from a block', async ({ page }) =
   await page.goto('/goals');
   await page.getByRole('button', { name: 'Start session for Run a 10K' }).click();
   const goalView = focusView(page, 'Run a 10K');
-  await goalView.getByRole('button', { name: 'Finish session' }).click();
+  await finish(page);
   await expect(goalView).toBeHidden();
 
   await page.goto('/today');
@@ -169,7 +171,7 @@ test('a session can be started from a goal and from a block', async ({ page }) =
 
 test('a session shows on the calendar as deep work that cannot be moved', async ({ page }) => {
   await startUnscheduled(page, 'Calendar proof');
-  await focusView(page, 'Calendar proof').getByRole('button', { name: 'Finish session' }).click();
+  await finish(page);
 
   const entry = page
     .getByRole('main')
@@ -186,10 +188,10 @@ test('a session shows on the calendar as deep work that cannot be moved', async 
 
 test('a finished session can be renamed, started again and deleted', async ({ page }) => {
   await startUnscheduled(page, 'Rough name');
-  await focusView(page, 'Rough name').getByRole('button', { name: 'Finish session' }).click();
+  await finish(page);
   await page.goto('/sessions');
 
-  await page.getByRole('button', { name: 'Manage Rough name' }).click();
+  await page.getByRole('button', { name: /^Rough name/ }).click();
   const details = page.getByRole('dialog', { name: 'Rough name' });
   await details.getByLabel('Title').fill('Better name');
   await details.getByLabel('Goal').selectOption({ label: 'Run a 10K' });
@@ -199,13 +201,13 @@ test('a finished session can be renamed, started again and deleted', async ({ pa
   await expect(done).toContainText('Better name');
   await expect(done).toContainText('Run a 10K');
 
-  await page.getByRole('button', { name: 'Manage Better name' }).click();
+  await page.getByRole('button', { name: 'Better name' }).click();
   await page.getByRole('button', { name: 'Start again' }).click();
   const view = focusView(page, 'Better name');
   await view.getByRole('button', { name: 'Discard session' }).click();
   await view.getByRole('button', { name: 'Yes, discard' }).click();
 
-  await page.getByRole('button', { name: 'Manage Better name' }).click();
+  await page.getByRole('button', { name: 'Better name' }).click();
   await page.getByRole('button', { name: 'Delete Better name' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('main')).toContainText('No completed sessions this week.');
@@ -218,7 +220,7 @@ test('a timed session counts down, and the history can be exported', async ({ pa
   await dialog.getByRole('button', { name: 'Start' }).click();
   const view = focusView(page, 'Focus session');
   await expect(view).toContainText(/planned 25m · 2\d:\d\d left/);
-  await view.getByRole('button', { name: 'Finish session' }).click();
+  await finish(page);
 
   await page.getByRole('link', { name: 'Settings' }).click();
   const download = page.waitForEvent('download');
@@ -284,7 +286,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await violations()).toEqual([]);
 
       const view = focusView(page, 'Check contrast');
-      await view.getByRole('button', { name: 'Finish session' }).click();
+      await finish(page);
       await expect(view).toBeHidden();
       await page.goto('/sessions');
       await expect(page.getByRole('list', { name: 'Completed sessions' })).toContainText(

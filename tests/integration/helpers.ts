@@ -1,3 +1,4 @@
+import { timeZoneHeader } from '@/contracts/sign-in';
 import { getAuth } from '@/server/auth/auth';
 import { db } from '@/server/db/client';
 
@@ -8,18 +9,22 @@ let visitor = 0;
 const nextAddress = () =>
   `10.${String(process.pid % 250)}.${String(Date.now() % 250)}.${String((visitor += 1))}`;
 
-export function signInRequest(address = nextAddress()) {
+export function signInRequest(address = nextAddress(), headers: Record<string, string> = {}) {
   return new Request(`${process.env.BETTER_AUTH_URL ?? origin}/api/auth/sign-in/anonymous`, {
     method: 'POST',
     headers: {
       origin: process.env.BETTER_AUTH_URL ?? origin,
       'x-forwarded-for': address,
+      ...headers,
     },
   });
 }
 
-export async function createGuest() {
-  const response = await getAuth().handler(signInRequest());
+/** Without a time zone a guest gets sample goals only, which leaves the calendar empty. */
+export async function createGuest(timeZone?: string) {
+  const response = await getAuth().handler(
+    signInRequest(undefined, timeZone ? { [timeZoneHeader]: timeZone } : {}),
+  );
   if (!response.ok) throw new Error(`Guest sign-in failed with ${String(response.status)}`);
   const cookie = response.headers
     .getSetCookie()

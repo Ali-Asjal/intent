@@ -66,10 +66,11 @@ type StillWorkingProps = {
   session: Session;
   /** How far the browser's clock is behind the server's. */
   offset: number;
+  onFinished: (session: Session) => void;
 };
 
 /** Asks about a session that may have been left running, before it spoils the totals. */
-export function StillWorking({ session, offset }: Readonly<StillWorkingProps>) {
+export function StillWorking({ session, offset, onFinished }: Readonly<StillWorkingProps>) {
   const browserNow = useNow()?.getTime() ?? null;
   const [gap, clearGap] = useGap();
   const [quietUntil, setQuietUntil] = useState(0);
@@ -111,6 +112,7 @@ export function StillWorking({ session, offset }: Readonly<StillWorkingProps>) {
         <CheckForm
           session={session}
           offset={offset}
+          onFinished={onFinished}
           away={away}
           suggested={away ? away.from + offset : plannedEnd(segments, session.plannedMinutes)}
           onKeepGoing={keepGoing}
@@ -123,6 +125,7 @@ export function StillWorking({ session, offset }: Readonly<StillWorkingProps>) {
 function CheckForm({
   session,
   offset,
+  onFinished,
   away,
   suggested,
   onKeepGoing,
@@ -133,7 +136,7 @@ function CheckForm({
   onKeepGoing: () => void;
 }) {
   const fieldId = useId();
-  const change = useSessionChange(session.id);
+  const change = useSessionChange(session.id, onFinished);
   const segments = segmentsOf(session);
   const begun = segments.at(-1)?.startedAt ?? 0;
   // As of opening, so the numbers hold still while they are read.

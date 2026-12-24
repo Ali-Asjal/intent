@@ -14,6 +14,7 @@ import { goalColorClasses } from '../goals/colors';
 import { kindColors, kindLabels } from './block-style';
 import { dayFormat } from './format';
 import { MiniMonth } from './mini-month';
+import { Unscheduled, type KnownBlocks } from './unscheduled';
 
 const groups = [
   ['tomorrow', 'Tomorrow'],
@@ -38,6 +39,8 @@ type CalendarSidebarProps = {
   selected: LocalDate | null;
   onSelectDate: (date: LocalDate) => void;
   onNew: () => void;
+  /** `null` until they are loaded. */
+  known: KnownBlocks | null;
   /** The keys of what has been switched off. */
   hidden: ReadonlySet<string>;
   onToggle: (key: string) => void;
@@ -48,6 +51,7 @@ export function CalendarSidebar({
   selected,
   onSelectDate,
   onNew,
+  known,
   hidden,
   onToggle,
 }: Readonly<CalendarSidebarProps>) {
@@ -68,6 +72,7 @@ export function CalendarSidebar({
           onSelect={onSelectDate}
         />
       )}
+      <Unscheduled today={today} known={known} />
       <SidebarSection title="My calendars" collapsible>
         <ul className="flex flex-col">
           {blockKinds.map((kind) => (
