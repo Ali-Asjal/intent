@@ -13,6 +13,15 @@ type AppProvidersProps = {
   children: ReactNode;
 };
 
+/** Forgets the deleted account's choices and unsent changes. */
+async function forget() {
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    for (const key of Object.keys(storage)) if (key.startsWith('intent:')) storage.removeItem(key);
+  }
+  // The server has already ended the session, so this only clears the cookie.
+  await signOut();
+}
+
 async function signOut() {
   await authClient.signOut();
   // A full load, so that nothing cached for this account stays in memory.
@@ -32,7 +41,7 @@ export function AppProviders({ user, children }: AppProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AccountContext value={{ ...user, signOut: () => void leave() }}>
+      <AccountContext value={{ ...user, signOut: () => void leave(), leave: forget }}>
         <ToastProvider>
           <ChangesProvider flushRef={flush}>
             <SessionProvider>{children}</SessionProvider>

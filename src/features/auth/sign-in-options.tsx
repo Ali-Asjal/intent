@@ -53,7 +53,7 @@ export function SignInOptions({ github }: Readonly<{ github: boolean }>) {
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Guests start with sample goals and a planned week.
+        Guests start with sample goals and a planned week. Guest accounts are deleted after a day.
       </p>
       {error && (
         <p role="alert" className="text-sm">

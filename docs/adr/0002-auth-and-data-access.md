@@ -23,4 +23,4 @@ owner. The development machine has no Docker.
 
 - `prisma dev` mixes up replies to parallel connections, so local setups limit the pool to one.
 - A guest who later signs in with GitHub doesn't keep their guest data.
-- Guests aren't deleted after 24 hours yet. That arrives with deployment.
+- Guests are deleted once they are a day old. See `0006-hosting-and-security.md`.

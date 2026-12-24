@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { goalColors } from '@/domain/goals/goal';
 import { sessionStatuses } from '@/domain/sessions/session';
 import { isTimeZone } from '@/domain/sessions/time-zone';
