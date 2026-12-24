@@ -303,3 +303,71 @@ test('a long gallery is shown some at a time, and returns to where it was', asyn
   await page.getByRole('button', { name: 'Show more (20 left)' }).click();
   await expect(log.getByRole('button')).toHaveCount(50);
 });
+
+test.describe('a camera held upright', () => {
+  /** A camera whose picture is tall, with a line near its top and bottom to see if they are kept. */
+  const uprightCamera = () => {
+    navigator.mediaDevices.getUserMedia = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 720;
+      canvas.height = 1280;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('No canvas');
+      setInterval(() => {
+        context.fillStyle = '#0000ff';
+        context.fillRect(0, 0, 720, 1280);
+        context.fillStyle = '#ff0000';
+        context.fillRect(0, 0, 720, 100);
+        context.fillRect(0, 1180, 720, 100);
+      }, 100);
+      return Promise.resolve(canvas.captureStream(10));
+    };
+  };
+
+  test('gives an upright clip with the whole picture in it', async ({ page }) => {
+    await page.addInitScript(uprightCamera);
+    await continueAsGuest(page);
+    await raiseDock(page);
+    await page
+      .getByRole('region', { name: 'Focus session' })
+      .getByRole('button', { name: 'Start session' })
+      .click();
+    await page.getByRole('button', { name: 'Start with recording' }).click();
+    await expect.poll(() => stored(page, 'frames'), { timeout: 15_000 }).toBeGreaterThan(3);
+    await page.getByRole('button', { name: 'Finish session' }).click();
+    await expect.poll(() => stored(page, 'renders'), { timeout: 30_000 }).toBe(1);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.goto('/sessions');
+    await page.getByRole('list', { name: 'Gallery' }).getByRole('button').click();
+
+    const preview = page.getByRole('img', { name: /^Timelapse of/ });
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+    const look = () =>
+      preview.evaluate((canvas: HTMLCanvasElement) => {
+        const at = (share: number) => {
+          const y = Math.round((canvas.height - 1) * share);
+          const [red = 0, , blue = 0] =
+            canvas.getContext('2d')?.getImageData(canvas.width / 2, y, 1, 1).data ?? [];
+          return red > blue ? 'red' : 'blue';
+        };
+        const shape = canvas.width / canvas.height;
+        return { upright: shape < 1, top: at(0.03), middle: at(0.5), bottom: at(0.97) };
+      });
+    await expect.poll(look).toEqual({ upright: true, top: 'red', middle: 'blue', bottom: 'red' });
+
+    // That is how it was recorded, so there is nothing to put back.
+    await expect(page.getByRole('button', { name: 'Revert' })).toBeDisabled();
+    await page.getByRole('tab', { name: 'Ratio' }).click();
+    await expect(page.getByRole('button', { name: 'Portrait 9:16' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // A wide cut of a tall picture is chosen up and down.
+    await page.getByRole('button', { name: 'Landscape 16:9' }).click();
+    await expect.poll(async () => (await look()).upright).toBe(false);
+    await page.getByRole('slider', { name: 'Crop position' }).fill('0');
+    await expect.poll(async () => (await look()).top).toBe('red');
+    await page.getByRole('button', { name: 'Revert' }).click();
+    await expect.poll(look).toEqual({ upright: true, top: 'red', middle: 'blue', bottom: 'red' });
+  });
+});

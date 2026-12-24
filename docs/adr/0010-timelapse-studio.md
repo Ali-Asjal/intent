@@ -10,9 +10,13 @@ to free space.
 
 ## Decision
 
-- One unedited **base clip** is made when a session ends, in the tab that was following it: 16:9 at
-  30x, never over 30 seconds. A session of a few minutes plays slower, at no fewer than six frames a
+- One unedited **base clip** is made when a session ends, in the tab that was following it: at
+  30x and in the shape it was recorded in, which for an upright phone is 9:16, never over 30 seconds. A session of a few minutes plays slower, at no fewer than six frames a
   second, so that there is something to trim.
+- The shape is the one most of three frames have, from the start, middle and end. A frame taken with
+  the phone turned the other way is shown whole, with black beside it.
+- Clips used to be 16:9 whatever the camera's shape. One of those is made again when it is opened, if
+  it lost its shape and its raw frames are still there. Its edits are kept.
 - The clip carries the time each frame was taken, so timers stay right without the raw frames.
 - An edit is a small record beside the recording: sticker, timer, trim, speed, shape and crop. The
   clip is never altered, so reverting only forgets the edit.

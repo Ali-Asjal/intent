@@ -49,6 +49,8 @@ export type Render = {
   /** When each frame was taken. Missing from clips made before the studio could edit them. */
   times?: number[];
   poster?: Blob;
+  /** Whether its shape is the one it was recorded in. Clips used to be 16:9 whatever that was. */
+  asRecorded?: boolean;
 };
 
 interface Schema extends DBSchema {

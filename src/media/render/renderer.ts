@@ -1,5 +1,6 @@
 import type { Clock } from '@/domain/schedule/blocks';
 import type { Edit, Moment, StickerWords } from '@/domain/timelapse/edit';
+import type { AspectRatio } from '@/domain/timelapse/timelapse';
 
 /** Everything an edit can draw on a clip, already worked out from the session. */
 export type Extras = {
@@ -27,6 +28,8 @@ export type Clip = RenderedVideo & {
   /** When each of its frames was taken, so that timers can be drawn without the raw frames. */
   times: number[];
   poster: Blob;
+  /** The one it was recorded in. */
+  aspectRatio: AspectRatio;
 };
 
 export type RenderProblem = 'no-frames' | 'unsupported' | 'storage-full' | 'failed';
@@ -45,6 +48,8 @@ export type RenderOptions = { onProgress?: (done: number) => void; signal?: Abor
  * Aborting rejects with an `AbortError`.
  */
 export interface TimelapseRenderer {
+  /** The shape a session was recorded in, or `null` if its frames are gone. */
+  recordedShape: (request: ClipRequest) => Promise<AspectRatio | null>;
   /** Makes the unedited clip from a session's saved frames. */
   makeClip: (request: ClipRequest, options?: RenderOptions) => Promise<Clip>;
   /** Makes the file to download from a clip and its edits. */

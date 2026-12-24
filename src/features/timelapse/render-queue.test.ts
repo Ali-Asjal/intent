@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@/contracts/sessions';
+import { uneditedFor } from '@/domain/timelapse/edit';
+import type { AspectRatio } from '@/domain/timelapse/timelapse';
 import { RenderError, type TimelapseRenderer } from '@/media/render/renderer';
 import { createFrameStore } from '@/media/storage/frame-store';
 import { createRenderQueue } from './render-queue';
@@ -41,13 +43,20 @@ const clip = {
   mimeType: 'video/mp4',
   times: [0],
   poster: new Blob(['poster']),
+  aspectRatio: '9:16' as const,
 };
 
 async function setup({
   frames = 3,
   status = 'COMPLETED',
   fails = false,
-}: { frames?: number; status?: Session['status']; fails?: boolean } = {}) {
+  recordedIn = '9:16',
+}: {
+  frames?: number;
+  status?: Session['status'];
+  fails?: boolean;
+  recordedIn?: AspectRatio;
+} = {}) {
   const ownerId = crypto.randomUUID();
   const sessionId = crypto.randomUUID();
   const store = createFrameStore(ownerId);
@@ -63,7 +72,11 @@ async function setup({
   const queue = createRenderQueue({
     ownerId,
     store,
-    renderer: { makeClip, exportVideo: () => Promise.reject(new Error('Not used')) },
+    renderer: {
+      makeClip,
+      recordedShape: () => Promise.resolve(recordedIn),
+      exportVideo: () => Promise.reject(new Error('Not used')),
+    },
     findSession: () => Promise.resolve(session),
     onSaved,
   });
@@ -112,6 +125,36 @@ describe('the clip made when a session ends', () => {
     const kept = await store.renders();
     expect(kept).toHaveLength(1);
     expect(kept[0]?.id).not.toBe('old');
+  });
+
+  it('makes one again that lost the shape it was recorded in, and keeps its edits', async () => {
+    const { queue, store, sessionId, makeClip, settled } = await setup();
+    const old = { ...clip, id: 'old', sessionId, createdAt: 0, aspectRatio: '16:9' as const };
+    await store.saveRender(old);
+    await store.setEdit(sessionId, { ...uneditedFor('16:9'), sticker: 'tag' });
+    queue.make(sessionId);
+    await settled();
+
+    expect(await store.renders()).toEqual([
+      expect.objectContaining({ aspectRatio: '9:16', asRecorded: true }),
+    ]);
+    expect((await store.find(sessionId))?.edit).toEqual({ ...uneditedFor('9:16'), sticker: 'tag' });
+    queue.make(sessionId);
+    await settled();
+    expect(makeClip).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves one alone that already has it', async () => {
+    const { queue, store, sessionId, makeClip, settled } = await setup({ recordedIn: '16:9' });
+    const old = { ...clip, id: 'old', sessionId, createdAt: 0, aspectRatio: '16:9' as const };
+    await store.saveRender(old);
+    queue.make(sessionId);
+    await settled();
+
+    expect(makeClip).not.toHaveBeenCalled();
+    expect(await store.renders()).toEqual([
+      expect.objectContaining({ id: 'old', asRecorded: true }),
+    ]);
   });
 
   it('says why it failed', async () => {

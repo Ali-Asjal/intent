@@ -17,12 +17,15 @@ import { clipFrameAt, editedFrameCount } from '@/domain/timelapse/edit';
 import {
   bitrateFor,
   clipFrameCount,
+  cropAxis,
   cropRect,
+  fitRect,
+  shapeOf,
   videoFps,
   videoSize,
 } from '@/domain/timelapse/timelapse';
 import { createFrameStore } from '../storage/frame-store';
-import { composeFrames } from './compose';
+import { composeFrames, recordedShape } from './compose';
 import { drawExtras } from './draw';
 import { loadWorkerFonts } from './fonts';
 import type { FromRenderWorker, ToRenderWorker } from './messages';
@@ -103,12 +106,9 @@ async function makeClip({ sessionId, ownerId }: ClipRequest): Promise<Clip> {
   const store = createFrameStore(ownerId);
   const capture = await store.find(sessionId);
   const keys = await store.frameKeys(sessionId);
-  const [first] = keys;
-  const sample = first === undefined ? null : await store.frame(sessionId, first);
-  if (!capture || !sample) throw new RenderError('no-frames');
-  const measured = await createImageBitmap(sample.image);
-  const { width, height } = videoSize('16:9', measured.width, measured.height);
-  measured.close();
+  const recorded = await recordedShape(store, sessionId, (image) => createImageBitmap(image));
+  if (!capture || !recorded) throw new RenderError('no-frames');
+  const { width, height } = videoSize(recorded.shape, recorded.width, recorded.height);
 
   const outputCount = clipFrameCount(keys.length, capture.intervalMs);
   const encoder = await createEncoder(width, height, outputCount, {
@@ -130,6 +130,14 @@ async function makeClip({ sessionId, ownerId }: ClipRequest): Promise<Clip> {
     focus: { x: 0.5, y: 0.5 },
     decode: (image) => createImageBitmap(image),
     draw: (image, crop) => {
+      // Taken with the camera turned the other way, so all of it is shown and not a slice.
+      if (cropAxis(shapeOf(image.width, image.height), recorded.shape) !== null) {
+        const to = fitRect(image.width, image.height, width, height);
+        encoder.context.fillStyle = '#000';
+        encoder.context.fillRect(0, 0, width, height);
+        encoder.context.drawImage(image, to.x, to.y, to.width, to.height);
+        return;
+      }
       encoder.context.drawImage(
         image,
         crop.x,
@@ -151,7 +159,7 @@ async function makeClip({ sessionId, ownerId }: ClipRequest): Promise<Clip> {
   const made = await encoder.finish();
   const [poster] = posters;
   if (!poster) throw new RenderError('failed');
-  return { ...made, times, poster };
+  return { ...made, times, poster, aspectRatio: recorded.shape };
 }
 
 async function exportVideo({ clip, edit, extras }: ExportRequest): Promise<RenderedVideo> {

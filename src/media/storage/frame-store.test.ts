@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { createFrameStore } from './frame-store';
-import { unedited } from '@/domain/timelapse/edit';
+import { uneditedFor } from '@/domain/timelapse/edit';
 
 const image = (text: string) => new Blob([text], { type: 'image/jpeg' });
 
@@ -135,9 +135,9 @@ describe('a clip and its edits', () => {
 
   it('keeps the edits apart from the clip, for its own account only', async () => {
     const { store, sessionId } = await recorded(1);
-    const edit = { ...unedited, speed: 2 };
+    const edit = { ...uneditedFor('16:9'), speed: 2 };
     await store.setEdit(sessionId, edit);
-    await createFrameStore(crypto.randomUUID()).setEdit(sessionId, unedited);
+    await createFrameStore(crypto.randomUUID()).setEdit(sessionId, uneditedFor('16:9'));
     await store.removeFrames(sessionId);
 
     expect((await store.find(sessionId))?.edit).toEqual(edit);

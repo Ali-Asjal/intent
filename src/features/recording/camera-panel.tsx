@@ -1,7 +1,7 @@
 'use client';
 
 import { Video, VideoOff } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { StartProblem } from '@/media/capture/frame-source';
 import type { Phase } from '@/media/capture/recorder';
@@ -118,6 +118,8 @@ export function CameraPanel({ onRecover, recovering }: Readonly<CameraPanelProps
 /** What the camera sees, placed by whoever shows it. */
 export function CameraPreview({ stream }: Readonly<{ stream: MediaStream }>) {
   const video = useRef<HTMLVideoElement>(null);
+  // A phone's camera is upright when the phone is, and changes if it is turned.
+  const [ratio, setRatio] = useState(16 / 9);
   useEffect(() => {
     if (video.current) video.current.srcObject = stream;
   }, [stream]);
@@ -128,8 +130,13 @@ export function CameraPreview({ stream }: Readonly<{ stream: MediaStream }>) {
       muted
       playsInline
       aria-label="Camera preview"
-      // As large as its column allows without the page scrolling.
-      className="aspect-video w-[min(100%,(100dvh-7rem)*16/9)] justify-self-center rounded-xl bg-black object-contain"
+      onResize={({ currentTarget: { videoWidth, videoHeight } }) => {
+        if (videoWidth > 0 && videoHeight > 0) setRatio(videoWidth / videoHeight);
+      }}
+      style={{ aspectRatio: ratio, '--ratio': ratio } as CSSProperties}
+      // As large as its column allows without the page scrolling. On a phone, where the timer is
+      // under it, an upright picture takes no more than half the height.
+      className="w-[min(100%,(100dvh-7rem)*var(--ratio))] justify-self-center rounded-xl bg-black object-contain max-sm:w-[min(100%,48dvh*var(--ratio))]"
     />
   );
 }
