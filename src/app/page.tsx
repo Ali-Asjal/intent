@@ -8,7 +8,12 @@ import { SignInOptions } from '@/features/auth/sign-in-options';
 import { currentUser } from '@/server/auth/session';
 import { providerCredentials } from '@/server/env';
 
-export default async function HomePage({ searchParams }: PageProps<'/'>) {
+type HomePageProps = {
+  /** Why Google or GitHub sent someone back without signing them in. */
+  searchParams: Promise<{ error?: string | string[] }>;
+};
+
+export default async function HomePage({ searchParams }: Readonly<HomePageProps>) {
   const user = await currentUser(await headers());
   const { error } = await searchParams;
   const available = providerCredentials();
