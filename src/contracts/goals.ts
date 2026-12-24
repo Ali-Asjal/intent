@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { goalColors, goalStatuses } from '@/domain/goals/goal';
 
 const title = z

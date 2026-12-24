@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { goalColors } from '@/domain/goals/goal';
 import { blockKinds, repeats } from '@/domain/schedule/blocks';
 import { dayMinutes } from '@/domain/schedule/layout';

@@ -12,7 +12,8 @@ export default defineConfig({
   migrations: { path: 'prisma/migrations' },
   // Empty is enough for `prisma generate`, which runs on install without a database.
   datasource: {
-    url: process.env.DATABASE_URL ?? '',
+    // Migrations need a direct connection. Neon gives one beside its pooled address.
+    url: process.env.DATABASE_URL_UNPOOLED || (process.env.DATABASE_URL ?? ''),
     // Only `migrate dev` uses it, and only needs it set for `prisma dev`.
     shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL || undefined,
   },

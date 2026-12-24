@@ -9,7 +9,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { useEffect, useRef, useState } from 'react';
-import { z } from 'zod';
+import { z } from '@/contracts/zod';
 import { blockSchema, type Block } from '@/contracts/blocks';
 import { goalColors } from '@/domain/goals/goal';
 import { addDays, daysBetween } from '@/domain/schedule/calendar';
