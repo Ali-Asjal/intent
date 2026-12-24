@@ -230,7 +230,7 @@ export async function changeSession(
 export async function updateSession(
   userId: string,
   id: string,
-  { title, goalId, reflection, timeBlockId, occurrence }: UpdateSession,
+  { title, goalId, reflection, timeBlockId, occurrence, captureMode }: UpdateSession,
 ): Promise<Session> {
   const row = await requireSession(userId, id);
   if (row.status === 'DISCARDED') throw new InvalidRequestError('This session was discarded.');
@@ -246,6 +246,7 @@ export async function updateSession(
       ...links,
       timeBlockId: block === null ? null : block?.id,
       title,
+      captureMode,
       reflection: reflection === undefined ? undefined : reflection || null,
     },
   });

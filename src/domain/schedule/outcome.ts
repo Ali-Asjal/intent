@@ -56,28 +56,6 @@ export function isOnPlan(
   );
 }
 
-/** How long before a block it can be started. */
-const early = 10;
-
-/** The block to be working on now, or `null`. The latest to begin wins. */
-export function blockToStart<Block extends PlannedBlock>(
-  blocks: readonly Block[],
-  now: LocalNow,
-): Block | null {
-  return (
-    blocks
-      .filter(isWork)
-      .filter(
-        (block) =>
-          block.date === now.date &&
-          !block.completed &&
-          block.startMinute - early <= now.minute &&
-          !hasEnded(block, now),
-      )
-      .sort((a, b) => b.startMinute - a.startMinute)[0] ?? null
-  );
-}
-
 /** How long a session on a block should last: what is left of it, once it has begun. */
 export function minutesLeft(block: PlannedBlock, now: LocalNow): number | null {
   if (!isTimed(block)) return null;

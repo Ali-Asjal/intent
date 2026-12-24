@@ -59,6 +59,8 @@ export const updateSessionSchema = z
     timeBlockId: id.nullable(),
     /** The same for an unchanged day of a repeat. */
     occurrence,
+    /** Says that frames are being saved. The footage itself never leaves the browser. */
+    captureMode: z.literal('FRAMES'),
   })
   .partial()
   .refine((changes) => changes.timeBlockId === undefined || changes.occurrence === undefined, {

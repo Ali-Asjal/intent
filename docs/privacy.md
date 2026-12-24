@@ -21,7 +21,15 @@ a day, so this can take up to two days.
 
 ## Recording
 
-Not built yet. When it is, footage and anything worked out from it will stay in the browser.
+The camera is off until you turn it on for a session, and a red dot shows while it records. It
+goes off when the session is paused or ends. The microphone is never asked for.
+
+About one picture a second is saved in the browser, and fewer as a session gets long. Footage is
+never uploaded. The server is only told that a session was recorded.
+
+Discarding or deleting a session in this browser deletes its footage, and so does deleting the
+account. Signing out asks whether to delete it. Footage of a session deleted on another device, or
+of a guest account that has expired, stays until the browser’s data for the site is cleared.
 
 ## Your choices
 

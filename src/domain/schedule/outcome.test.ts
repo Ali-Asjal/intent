@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  blockToStart,
-  isOnPlan,
-  minutesLeft,
-  outcomeOf,
-  plannedMinutes,
-  type PlannedBlock,
-} from './outcome';
+import { isOnPlan, minutesLeft, outcomeOf, plannedMinutes, type PlannedBlock } from './outcome';
 
 const now = { date: '2026-12-23', minute: 12 * 60 };
 const block = (changes: Partial<PlannedBlock> = {}): PlannedBlock => ({
@@ -72,37 +65,13 @@ describe('work drawn on its plan', () => {
   });
 });
 
-describe('the block to start now', () => {
-  it('is on from ten minutes before until it ends', () => {
-    const next = block({ startMinute: 730 });
-    expect(blockToStart([block(), next], now)).toBe(next);
-    expect(blockToStart([block({ startMinute: 731 })], now)).toBeNull();
-    expect(blockToStart([block({ startMinute: 660 })], now)).toBeNull();
-  });
-
-  it('is the latest to begin, and never an event or a finished task', () => {
-    const early = block({ startMinute: 600, durationMin: 240 });
-    const late = block({ startMinute: 700 });
-    expect(blockToStart([late, early], now)).toBe(late);
-    expect(
-      blockToStart(
-        [
-          block({ startMinute: 700, kind: 'EVENT' }),
-          block({ startMinute: 700, kind: 'TASK', completed: true }),
-        ],
-        now,
-      ),
-    ).toBeNull();
-  });
-
-  it('has only the time that is left of it', () => {
-    expect(minutesLeft(block({ startMinute: 690 }), now)).toBe(30);
-    expect(minutesLeft(block({ startMinute: 725 }), now)).toBe(60);
-    // Over, or on another day, so all of it.
-    expect(minutesLeft(block(), now)).toBe(60);
-    expect(minutesLeft(block({ date: '2026-12-24', startMinute: 690 }), now)).toBe(60);
-    expect(minutesLeft(block({ startMinute: null, durationMin: null }), now)).toBeNull();
-  });
+it('gives a session on a block only the time that is left of it', () => {
+  expect(minutesLeft(block({ startMinute: 690 }), now)).toBe(30);
+  expect(minutesLeft(block({ startMinute: 725 }), now)).toBe(60);
+  // Over, or on another day, so all of it.
+  expect(minutesLeft(block(), now)).toBe(60);
+  expect(minutesLeft(block({ date: '2026-12-24', startMinute: 690 }), now)).toBe(60);
+  expect(minutesLeft(block({ startMinute: null, durationMin: null }), now)).toBeNull();
 });
 
 describe('planned time', () => {

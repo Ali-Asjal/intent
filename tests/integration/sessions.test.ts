@@ -6,6 +6,7 @@ import { PATCH as patchSeries } from '@/app/api/v1/series/[seriesId]/route';
 import { POST as complete } from '@/app/api/v1/sessions/[sessionId]/complete/route';
 import { POST as discard } from '@/app/api/v1/sessions/[sessionId]/discard/route';
 import { POST as pause } from '@/app/api/v1/sessions/[sessionId]/pause/route';
+import { POST as recover } from '@/app/api/v1/sessions/[sessionId]/recover/route';
 import { POST as resume } from '@/app/api/v1/sessions/[sessionId]/resume/route';
 import {
   DELETE as deleteSession,
@@ -136,6 +137,39 @@ describe('a session', () => {
     const finished = sessionResponseSchema.parse(await response.json()).session;
     expect(finished).toMatchObject({ status: 'COMPLETED', endedAt });
     expect(finished.segments).toEqual([{ startedAt: begun.toISOString(), endedAt }]);
+  });
+
+  it('can be recovered at the time its recording stopped, only by its owner', async () => {
+    const guest = await newGuest();
+    const session = await started(guest);
+    const endedAt = session.startedAt;
+
+    expect((await act(recover, other, session.id, { endedAt })).status).toBe(404);
+    const response = await act(recover, guest, session.id, { endedAt });
+    const recovered = sessionResponseSchema.parse(await response.json()).session;
+
+    expect(recovered).toMatchObject({ status: 'RECOVERED', endedAt });
+    expect((await act(recover, guest, session.id, { endedAt })).status).toBe(200);
+    expect(await sessionsOf(guest)).toEqual([recovered]);
+  });
+
+  it('notes that frames are being saved, only for its owner', async () => {
+    const guest = await newGuest();
+    const { id } = await started(guest);
+    const note = (cookie: string, captureMode: string) =>
+      call(patchSession, {
+        cookie,
+        method: 'PATCH',
+        body: { captureMode },
+        params: { sessionId: id },
+      });
+    const saved = () => db().focusSession.findUniqueOrThrow({ where: { id } });
+
+    expect((await note(other.cookie, 'FRAMES')).status).toBe(404);
+    expect((await note(guest.cookie, 'NONE')).status).toBe(400);
+    expect(await saved()).toMatchObject({ captureMode: 'NONE' });
+    expect((await note(guest.cookie, 'FRAMES')).status).toBe(200);
+    expect(await saved()).toMatchObject({ captureMode: 'FRAMES' });
   });
 
   it('never ends in the future', async () => {

@@ -115,6 +115,22 @@ export function useStoredSet(key: string) {
   return [values, toggle] as const;
 }
 
+/** Any text remembered by this browser, empty until something is. */
+export function useStoredText(key: string) {
+  const stored = useSyncExternalStore(
+    subscribeToFlags,
+    () => readText(key),
+    () => '',
+  );
+  const setValue = useCallback(
+    (next: string) => {
+      writeText(key, next);
+    },
+    [key],
+  );
+  return [stored, setValue] as const;
+}
+
 /** One of a few choices, remembered by this browser. */
 export function useStoredChoice<Choice extends string>(
   key: string,
