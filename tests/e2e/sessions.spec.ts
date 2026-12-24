@@ -360,3 +360,32 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('a goal named with one very long word stays in its place', async ({ page }) => {
+  const title = 'Donaudampfschifffahrtselektrizitaetenhauptbetriebswerkbauunterbeamtengesellschaft';
+  const made = await page.request.post('/api/v1/goals', { data: { title, color: 'teal' } });
+  expect(made.ok()).toBe(true);
+  await page.goto('/today');
+  await raiseDock(page);
+  await dock(page).getByRole('button', { name: 'Start session' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Start a session' });
+  await dialog.getByLabel('What are you working on?').fill('Draft the notes');
+  await dialog.getByLabel('Goal (optional)').selectOption(title);
+  await timerOnly(page);
+  await expect(focusView(page, 'Draft the notes')).toBeVisible();
+  await finish(page);
+
+  await page.goto('/sessions?view=stats');
+  const filter = page.getByRole('button', { name: title });
+  await expect(filter).toBeVisible();
+  expect(await filter.evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings/history');
+  const session = page
+    .getByRole('list', { name: 'Completed sessions' })
+    .getByRole('button', { name: /Draft the notes/ })
+    .first();
+  await expect(session).toContainText(title);
+  expect(await session.evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
+});

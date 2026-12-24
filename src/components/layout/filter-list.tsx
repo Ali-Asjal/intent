@@ -23,14 +23,14 @@ export function FilterList<Option extends string>({
             aria-pressed={option === selected}
             data-dismiss
             className={cn(
-              'w-full justify-between text-muted-foreground after:size-1.5 after:scale-0 after:rounded-full after:bg-highlight after:transition-[scale] hover:text-foreground',
+              'w-full justify-between text-muted-foreground after:size-1.5 after:shrink-0 after:scale-0 after:rounded-full after:bg-highlight after:transition-[scale] hover:text-foreground',
               option === selected && 'bg-muted font-semibold text-foreground after:scale-100',
             )}
             onClick={() => {
               onSelect(option);
             }}
           >
-            {option}
+            <span className="min-w-0 truncate">{option}</span>
           </Button>
         </li>
       ))}

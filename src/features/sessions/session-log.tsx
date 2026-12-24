@@ -134,7 +134,7 @@ function SessionRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col max-sm:basis-3/4">
           <span className="font-medium wrap-anywhere">{session.title}</span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs wrap-anywhere text-muted-foreground">
             {until === null ? formatTime(minute) : timeRange(minute, until)}
             {session.goalTitle && ` · ${session.goalTitle}`}
             {session.tag && ` · ${session.tag}`}

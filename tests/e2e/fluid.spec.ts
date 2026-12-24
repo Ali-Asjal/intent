@@ -90,6 +90,10 @@ test('a slow save does not close the question about another block', async ({ pag
   await expect(blockNamed(page, 'Gym')).toContainText('15:00 – 16:00', atOnce);
   await expect(blockNamed(page, 'Write')).toContainText('11:00 – 12:00');
   await settled(page);
+  // A reload before the last reply sends the changes again, which can outlast the check below.
+  await expect
+    .poll(() => page.evaluate(() => window.sessionStorage.getItem('intent:outbox')))
+    .toBeNull();
   await page.reload();
   await expect(blockNamed(page, 'Gym')).toContainText('15:00 – 16:00');
   await expect(blockNamed(page, 'Write')).toContainText('11:00 – 12:00');
