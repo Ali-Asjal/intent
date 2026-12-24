@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { expandSchedule, occursOn, splitSeries, type StoredBlock } from './recurrence';
+import {
+  canMoveDay,
+  expandSchedule,
+  isAfterDone,
+  nextOccurrence,
+  occursOn,
+  splitSeries,
+  type StoredBlock,
+} from './recurrence';
 
 // 22 December 2026 is a Tuesday.
 const tuesdays = { id: 's', weekdays: [2], startsOn: '2026-12-22', endsOn: null };
@@ -103,5 +111,33 @@ describe('splitSeries', () => {
       oldEndsOn: '2027-01-03',
       next: { weekdays: [1], startsOn: '2027-01-04' },
     });
+  });
+});
+
+describe('canMoveDay', () => {
+  it('is only for a repeat on one weekday, or the others would move too', () => {
+    expect(canMoveDay([2])).toBe(true);
+    expect(canMoveDay([1, 2, 3, 4, 5])).toBe(false);
+  });
+});
+
+describe('isAfterDone', () => {
+  it('drops the days of a repeating task after the one it was finished on', () => {
+    const task = { seriesId: 's', date: '2026-12-23' };
+    expect(isAfterDone(task, '2026-12-22')).toBe(true);
+    expect(isAfterDone(task, '2026-12-23')).toBe(false);
+    expect(isAfterDone(task, null)).toBe(false);
+    // A one-off task stays where it was planned.
+    expect(isAfterDone({ ...task, seriesId: null }, '2026-12-22')).toBe(false);
+  });
+});
+
+describe('nextOccurrence', () => {
+  it('finds the first day that is not skipped', () => {
+    const none = new Set<string>();
+    expect(nextOccurrence(tuesdays, '2026-12-01', none)).toBe('2026-12-22');
+    expect(nextOccurrence(tuesdays, '2026-12-23', none)).toBe('2026-12-29');
+    expect(nextOccurrence(tuesdays, '2026-12-29', new Set(['2026-12-29']))).toBe('2027-01-05');
+    expect(nextOccurrence({ ...tuesdays, endsOn: '2026-12-31' }, '2026-12-30', none)).toBeNull();
   });
 });

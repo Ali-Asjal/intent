@@ -85,8 +85,8 @@ test('the header and dock move between workspaces, each with its own sidebar', a
     'page',
   );
   await expect(modes.locator('[aria-current]')).toHaveCount(0);
-  await expect(sidebar.getByRole('heading', { name: 'Time by goal' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Timelapse gallery' })).toBeVisible();
+  await expect(sidebar.getByRole('heading', { name: 'This week' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
 
   await modes.getByRole('link', { name: 'Calendar' }).click();
   await expect(page).toHaveURL('/today');

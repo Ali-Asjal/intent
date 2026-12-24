@@ -13,7 +13,8 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL, trace: 'on-first-retry' },
+  // Without motion, so that nothing is checked half faded in.
+  use: { baseURL, trace: 'on-first-retry', contextOptions: { reducedMotion: 'reduce' } },
   projects: [
     // Signs in once. Tests that change data sign in as a guest of their own.
     { name: 'setup', testMatch: /.*\.setup\.ts/, use: chrome },

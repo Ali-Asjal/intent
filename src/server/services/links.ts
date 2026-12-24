@@ -1,4 +1,4 @@
-import { db } from '../db/client';
+import type { Database } from '../db/client';
 import { InvalidRequestError, NotFoundError } from './errors';
 
 export type Links = { goalId: string | null; milestoneId: string | null };
@@ -8,6 +8,7 @@ export type Links = { goalId: string | null; milestoneId: string | null };
  * the user. A block on a milestone is always on that milestone's goal.
  */
 export async function resolveLinks(
+  tx: Database,
   userId: string,
   current: Links,
   changes: Partial<Links>,
@@ -25,7 +26,7 @@ export async function resolveLinks(
   const goalId = newGoal !== undefined ? newGoal : current.goalId;
 
   if (milestoneId !== null) {
-    const milestone = await db().milestone.findFirst({
+    const milestone = await tx.milestone.findFirst({
       where: { id: milestoneId, userId },
       select: { goalId: true },
     });
@@ -37,7 +38,7 @@ export async function resolveLinks(
   }
 
   if (goalId !== null) {
-    const goal = await db().goal.findFirst({ where: { id: goalId, userId }, select: { id: true } });
+    const goal = await tx.goal.findFirst({ where: { id: goalId, userId }, select: { id: true } });
     if (!goal) throw new NotFoundError();
   }
   return { goalId, milestoneId };

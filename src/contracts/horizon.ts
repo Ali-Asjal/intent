@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { goalColors } from '@/domain/goals/goal';
 
 export const horizonQuerySchema = z.object({

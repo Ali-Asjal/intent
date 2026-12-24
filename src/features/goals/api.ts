@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccount } from '@/components/layout/account';
 import { goalListSchema, type Goal } from '@/contracts/goals';
+import { toLocalDate } from '@/domain/schedule/calendar';
 import { refresh, send } from '../api-client';
 
 const goalsKey = (userId: string) => ['goals', userId] as const;
@@ -11,7 +12,10 @@ export function useGoals() {
   const { id } = useAccount();
   return useQuery({
     queryKey: goalsKey(id),
-    queryFn: async () => goalListSchema.parse(await (await send('/goals')).json()).goals,
+    queryFn: async () => {
+      const response = await send(`/goals?today=${toLocalDate(new Date())}`);
+      return goalListSchema.parse(await response.json()).goals;
+    },
   });
 }
 

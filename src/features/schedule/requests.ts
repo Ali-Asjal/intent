@@ -14,7 +14,13 @@ const pathOf = (block: Block) =>
     ? `/series/${block.seriesId}/occurrences/${String(block.occurrenceDate)}`
     : `/blocks/${block.id}`;
 
-export function editRequest(block: Block, changes: UpdateBlock, scope: Scope): BlockRequest {
+export function editRequest(
+  block: Block,
+  changes: UpdateBlock,
+  scope: Scope,
+  /** The ID of the series that following events move to. */
+  nextId: string,
+): BlockRequest {
   if (scope === 'day' || !block.seriesId) {
     return { method: 'PATCH', path: pathOf(block), body: changes };
   }
@@ -23,7 +29,11 @@ export function editRequest(block: Block, changes: UpdateBlock, scope: Scope): B
   return {
     method: 'PATCH',
     path: `/series/${block.seriesId}`,
-    body: { ...shared, from: block.occurrenceDate, all: scope === 'all' || undefined },
+    body: {
+      ...shared,
+      from: block.occurrenceDate,
+      ...(scope === 'all' ? { all: true } : { nextId }),
+    },
   };
 }
 

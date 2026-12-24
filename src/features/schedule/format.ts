@@ -15,7 +15,6 @@ export const dayFormat = formatter({ weekday: 'short', day: 'numeric', month: 's
 export const rangeFormat = formatter({ day: 'numeric', month: 'short', year: 'numeric' });
 /** A range without its year, for narrow screens. */
 export const shortRangeFormat = formatter({ day: 'numeric', month: 'short' });
-export const weekdayName = formatter({ weekday: 'long' });
 
 /** Where a new block starts when no time has been picked: the next full hour. */
 export const nextHour = (now: Date) => Math.min(now.getHours() + 1, 23) * 60;

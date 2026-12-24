@@ -8,6 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import type { Goal } from '@/contracts/goals';
 import { goalStatuses } from '@/domain/goals/goal';
 import { milestoneProgress } from '@/domain/goals/progress';
+import { formatDuration } from '@/domain/sessions/time';
 import { useGoalChange } from './api';
 import { goalColorClasses } from './colors';
 import { DeleteButton, ErrorMessage } from './controls';
@@ -17,7 +18,16 @@ import { GoalForm } from './goal-form';
 import { MilestoneList } from './milestone-list';
 import { statusLabels } from './status';
 
-export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode }>) {
+export function GoalCard({
+  goal,
+  time,
+  move,
+}: Readonly<{
+  goal: Goal;
+  /** Focused time in milliseconds, or `null` until it is known. */
+  time: { week: number; total: number } | null;
+  move: ReactNode;
+}>) {
   const titleId = useId();
   const change = useGoalChange();
   const [editing, setEditing] = useState(false);
@@ -60,6 +70,13 @@ export function GoalCard({ goal, move }: Readonly<{ goal: Goal; move: ReactNode 
               {goal.targetDate && (
                 <p className="text-xs text-muted-foreground">
                   Target {formatDate(goal.targetDate)}
+                </p>
+              )}
+              {/* Shown for its own sake: only milestones count as progress. */}
+              {time && time.total > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Focused {formatDuration(time.week)} this week, {formatDuration(time.total)} in
+                  total
                 </p>
               )}
             </div>

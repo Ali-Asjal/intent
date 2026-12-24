@@ -282,7 +282,7 @@ describe('tasks', () => {
 
     const added = (await goalsOf(guest))[0]?.milestones.at(-1);
 
-    expect(added).toMatchObject({ id: task.milestoneId, title: 'Write', scheduled: true });
+    expect(added).toMatchObject({ id: task.milestoneId, title: 'Write' });
     expect(task.goalId).toBe(goal.id);
   });
 
@@ -329,6 +329,42 @@ describe('tasks', () => {
     await patch(guest, task, { color: 'orange' });
 
     expect((await blocksOf(guest))[0]).toMatchObject({ color: 'orange', goalColor: 'indigo' });
+  });
+});
+
+describe('the next planned day of a milestone', () => {
+  it('passes over days that are skipped, moved or gone by', async () => {
+    const guest = await newGuest();
+    const nextOn = async (today: string) => {
+      const response = await read(getGoals, guest, `/goals?today=${today}`);
+      const { goals } = goalListSchema.parse(await response.json());
+      return goals[0]?.milestones.find((one) => one.title === 'Put it online');
+    };
+    const milestoneId = (await nextOn('2026-12-22'))?.id;
+    expect((await nextOn('2026-12-22'))?.next).toBeNull();
+
+    await add(guest, { ...weekly, milestoneId });
+    const [first, second] = await blocksOf(guest);
+    if (!first || !second) throw new Error('Expected two weeks');
+    expect((await nextOn('2026-12-22'))?.next).toEqual({ date: '2026-12-22', startMinute: 540 });
+
+    await skip(guest, first);
+    await editDay(guest, second, { date: '2026-12-31', startMinute: 600, durationMin: 60 });
+    expect((await nextOn('2026-12-22'))?.next).toEqual({ date: '2026-12-31', startMinute: 600 });
+    expect((await nextOn('2027-01-01'))?.next).toEqual({ date: '2027-01-05', startMinute: 540 });
+  });
+});
+
+describe('a weekly repeat', () => {
+  it('can have weekdays of its own', async () => {
+    const guest = await newGuest();
+    expect((await add(guest, { ...weekly, weekdays: [5, 1] })).status).toBe(204);
+    expect((await blocksOf(guest)).slice(0, 3).map((block) => block.date)).toEqual([
+      '2026-12-25',
+      '2026-12-28',
+      '2027-01-01',
+    ]);
+    expect((await add(guest, { ...weekly, repeat: 'daily', weekdays: [1] })).status).toBe(400);
   });
 });
 
@@ -430,6 +466,85 @@ describe('every day of a repeat', () => {
       '2026-12-30 540 Practise',
       '2027-01-13 540 Practise',
     ]);
+  });
+});
+
+describe('a repeat on several weekdays', () => {
+  it('says which, and only lets one day move at a time', async () => {
+    const guest = await newGuest();
+    await add(guest, { ...weekly, repeat: 'weekdays' });
+    const [first] = await blocksOf(guest);
+    if (!first) throw new Error('Expected a block');
+    expect(first.weekdays).toEqual([1, 2, 3, 4, 5]);
+
+    for (const all of [undefined, true]) {
+      const response = await editFrom(guest, first, { all, date: '2026-12-23' });
+      expect(response.status).toBe(400);
+    }
+    expect((await editDay(guest, first, { date: '2026-12-26' })).status).toBe(204);
+  });
+});
+
+describe('two edits of the same day at once', () => {
+  it('both succeed and add only one milestone', async () => {
+    const { guest, second } = await guestWithSeries();
+    const goalOf = async () =>
+      goalListSchema.parse(await (await read(getGoals, guest, '/goals')).json()).goals[0];
+    const goal = await goalOf();
+
+    const change = { kind: 'TASK', goalId: goal?.id };
+    const responses = await Promise.all([
+      editDay(guest, second, change),
+      editDay(guest, second, change),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([204, 204]);
+    const after = await goalOf();
+    expect(after?.milestones).toHaveLength((goal?.milestones.length ?? 0) + 1);
+  });
+});
+
+describe('IDs made in the browser', () => {
+  it('are used for a block and its new milestone, and are safe to send again', async () => {
+    const guest = await newGuest();
+    const goals = goalListSchema.parse(await (await read(getGoals, guest, '/goals')).json()).goals;
+    const task: CreateBlock = {
+      id: crypto.randomUUID(),
+      newMilestoneId: crypto.randomUUID(),
+      title: 'Write',
+      kind: 'TASK',
+      goalId: goals[0]?.id,
+      date: '2026-12-22',
+      startMinute: 540,
+      durationMin: 60,
+    };
+    expect((await add(guest, task)).status).toBe(204);
+    expect((await add(guest, task)).status).toBe(204);
+    expect(await blocksOf(guest)).toMatchObject([
+      { id: task.id, milestoneId: task.newMilestoneId },
+    ]);
+
+    // Someone else's ID is neither shown nor overwritten.
+    expect((await add(other, { ...task, kind: 'EVENT', goalId: null })).status).toBe(404);
+    expect((await blocksOf(guest))[0]?.title).toBe('Write');
+  });
+
+  it('name the series that following events move to', async () => {
+    const { guest, first, second } = await guestWithSeries();
+    const nextId = crypto.randomUUID();
+    const change = { startMinute: 600, durationMin: 60 };
+    expect((await editFrom(guest, second, { ...change, nextId })).status).toBe(204);
+    expect((await blocksOf(guest)).map((block) => block.seriesId)).toEqual([
+      first.seriesId,
+      nextId,
+      nextId,
+      nextId,
+    ]);
+
+    const taken = await editFrom(guest, first, { title: 'No', nextId });
+    expect(taken.status).toBe(404);
+    // Nothing of the refused change is left.
+    expect((await blocksOf(guest)).every((block) => block.title === 'Practise')).toBe(true);
   });
 });
 

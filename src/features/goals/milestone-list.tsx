@@ -27,7 +27,10 @@ import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/input';
 import type { Goal, Milestone } from '@/contracts/goals';
 import { moveId, sortByIds } from '@/domain/goals/order';
+import { formatMinute } from '@/domain/schedule/blocks';
 import { AddToCalendar } from '../schedule/add-to-calendar';
+import { dayFormat } from '../schedule/format';
+import { StartButton } from '../sessions/start-button';
 import { useGoalChange, type GoalChange } from './api';
 import { DeleteButton, ErrorMessage } from './controls';
 import { formatDate } from './format';
@@ -104,6 +107,7 @@ export function MilestoneList({ goal }: Readonly<{ goal: Goal }>) {
                   key={milestone.id}
                   milestone={milestone}
                   goalId={goal.id}
+                  active={goal.status === 'ACTIVE'}
                   onChange={(body) => {
                     change.mutate({
                       method: 'PATCH',
@@ -145,13 +149,22 @@ export function MilestoneList({ goal }: Readonly<{ goal: Goal }>) {
 type MilestoneRowProps = {
   milestone: Milestone;
   goalId: string;
+  /** Whether its goal is being worked on. */
+  active: boolean;
   /** Moves the milestone one place, for people who can't drag. */
   onMove: (step: -1 | 1) => void;
   onChange: (body: { title?: string; dueDate?: string | null; completed?: boolean }) => void;
   onDelete: () => void;
 };
 
-function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: MilestoneRowProps) {
+function MilestoneRow({
+  milestone,
+  goalId,
+  active,
+  onMove,
+  onChange,
+  onDelete,
+}: MilestoneRowProps) {
   const {
     attributes,
     listeners,
@@ -256,7 +269,7 @@ function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: Milesto
             side="bottom"
             align="start"
             aria-label={`Move ${milestone.title}`}
-            className="z-50 flex flex-col rounded-lg border bg-raised p-1 shadow-xl"
+            className="animate-pop-in z-50 flex flex-col rounded-lg border bg-raised p-1 shadow-xl"
           >
             {([-1, 1] as const).map((step) => (
               <Button
@@ -297,12 +310,24 @@ function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: Milesto
             Due {formatDate(milestone.dueDate)}
           </span>
         )}
-        {milestone.scheduled && (
-          <span className="shrink-0 text-xs text-muted-foreground">In calendar</span>
+        {milestone.next && !done && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            Planned {dayFormat.format(milestone.next.date)}
+            {milestone.next.startMinute !== null && `, ${formatMinute(milestone.next.startMinute)}`}
+          </span>
         )}
       </label>
       <div className="ml-auto flex items-center">
-        <AddToCalendar milestone={milestone} goalId={goalId} />
+        {!done && active && (
+          <StartButton
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label={`Start session: ${milestone.title}`}
+            sessionOn={{ milestoneId: milestone.id }}
+          />
+        )}
+        {!done && <AddToCalendar milestone={milestone} goalId={goalId} />}
         <Button
           variant="ghost"
           size="sm"

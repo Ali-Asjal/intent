@@ -10,6 +10,7 @@ import {
   formatMinute,
   parseTime,
   repeats,
+  weekdaysFor,
   type BlockKind,
   type Repeat,
 } from '@/domain/schedule/blocks';
@@ -20,7 +21,7 @@ import { dayMinutes } from '@/domain/schedule/layout';
 import { kindLabels, untitled } from './block-style';
 import { ColorPicker } from './color-picker';
 import { GoalFields } from './goal-fields';
-import { weekdayName } from './format';
+import { WeekdayPicker } from './weekday-picker';
 
 export type BlockValues = {
   title: string;
@@ -31,6 +32,8 @@ export type BlockValues = {
   startMinute: number | null;
   durationMin: number | null;
   repeat: Repeat;
+  /** The days of a weekly repeat, 1 = Monday. */
+  weekdays: number[];
   kind: BlockKind;
   color: GoalColor | null;
   goalId: string | null;
@@ -51,6 +54,7 @@ export const emptyValues = (
   startMinute,
   durationMin,
   repeat: 'none',
+  weekdays: [],
   kind: 'EVENT',
   color: null,
   goalId: null,
@@ -71,8 +75,9 @@ export const valuesOf = (block: Block): BlockValues => ({
   notes: block.notes ?? '',
 });
 
-export const newBlock = ({ notes, ...values }: BlockValues): CreateBlock => ({
+export const newBlock = ({ notes, weekdays, ...values }: BlockValues): CreateBlock => ({
   ...values,
+  ...(values.repeat === 'weekly' && weekdays.length > 0 ? { weekdays } : {}),
   title: values.title.trim() || untitled,
   notes: notes.trim() || null,
 });
@@ -117,19 +122,10 @@ type BlockFormProps = {
   repeatable: boolean;
   /** A day of an existing repeat. */
   repeating?: boolean;
-  pending: boolean;
-  error: Error | null;
   onSubmit: (values: BlockValues) => void;
 };
 
-export function BlockForm({
-  initial,
-  repeatable,
-  repeating = false,
-  pending,
-  error,
-  onSubmit,
-}: BlockFormProps) {
+export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: BlockFormProps) {
   const id = useId();
   const [values, setValues] = useState(initial);
   const set = (changes: Partial<BlockValues>) => {
@@ -145,7 +141,7 @@ export function BlockForm({
     none: 'Does not repeat',
     daily: 'Daily',
     weekdays: 'Every weekday (Monday to Friday)',
-    weekly: values.date ? `Weekly on ${weekdayName.format(values.date)}` : 'Weekly',
+    weekly: 'Weekly',
   };
 
   function submit(event: SyntheticEvent) {
@@ -273,7 +269,10 @@ export function BlockForm({
             className={`h-9 ${fieldClasses}`}
             value={values.repeat}
             onChange={(event) => {
-              set({ repeat: repeats.find((value) => value === event.target.value) ?? 'none' });
+              set({
+                repeat: repeats.find((value) => value === event.target.value) ?? 'none',
+                weekdays: [],
+              });
             }}
           >
             {repeats.map((value) => (
@@ -282,6 +281,14 @@ export function BlockForm({
               </option>
             ))}
           </select>
+          {values.repeat === 'weekly' && values.date && (
+            <WeekdayPicker
+              chosen={weekdaysFor('weekly', values.date, values.weekdays)}
+              onChange={(weekdays) => {
+                set({ weekdays });
+              }}
+            />
+          )}
         </div>
       )}
       <div className="flex flex-col gap-1">
@@ -334,13 +341,8 @@ export function BlockForm({
           }}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-sm">
-          {error.message}
-        </p>
-      )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button type="submit" disabled={pending || endsTooLate}>
+        <Button type="submit" disabled={endsTooLate}>
           Save
         </Button>
       </div>

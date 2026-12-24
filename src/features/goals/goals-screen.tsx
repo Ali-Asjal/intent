@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { goalStatuses, type GoalStatus } from '@/domain/goals/goal';
 import { moveId } from '@/domain/goals/order';
+import { toLocalDate, weekOf } from '@/domain/schedule/calendar';
+import { activeMs, activeMsBetween } from '@/domain/sessions/time';
+import { segmentsOf, useSessions, useTodayStart } from '../sessions/api';
 import { useGoalChange, useGoals } from './api';
 import { ErrorMessage, MoveButtons } from './controls';
 import { GoalCard } from './goal-card';
@@ -18,12 +21,32 @@ import { statusLabels } from './status';
 
 const labels = goalStatuses.map((status) => statusLabels[status]);
 
+/** Gives the focused time on a goal, this week and in all. */
+function useGoalTime() {
+  const today = useTodayStart();
+  const sessions = useSessions(undefined);
+  const { data, dataUpdatedAt } = sessions;
+  const now = dataUpdatedAt + (data?.offset ?? 0);
+  const monday = today && weekOf(toLocalDate(today))[0];
+  const since = monday ? new Date(`${monday}T00:00:00`).getTime() : null;
+
+  return (goalId: string) => {
+    if (!data || since === null) return null;
+    const own = data.sessions.filter((session) => session.goalId === goalId).map(segmentsOf);
+    return {
+      week: own.reduce((sum, one) => sum + activeMsBetween(one, since, Infinity, now), 0),
+      total: own.reduce((sum, one) => sum + activeMs(one, now), 0),
+    };
+  };
+}
+
 export function GoalsScreen() {
   const [status, setStatus] = useState<GoalStatus>('ACTIVE');
   const [creating, setCreating] = useState(false);
   const newGoalButton = useRef<HTMLButtonElement>(null);
   const goals = useGoals();
   const reorder = useGoalChange();
+  const timeOn = useGoalTime();
 
   const shown = goals.data?.filter((goal) => goal.status === status) ?? [];
   const ids = shown.map((goal) => goal.id);
@@ -90,15 +113,28 @@ export function GoalsScreen() {
             </p>
           )}
           {goals.data && shown.length === 0 && !creating && (
-            <p className="m-auto text-sm text-muted-foreground">
-              No {statusLabels[status].toLowerCase()} goals yet.
-            </p>
+            <div className="m-auto flex flex-col items-center gap-3 text-center">
+              <p className="text-sm text-muted-foreground">
+                No {statusLabels[status].toLowerCase()} goals yet.
+              </p>
+              {status === 'ACTIVE' && (
+                <Button
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  <Plus aria-hidden />
+                  Add your first goal
+                </Button>
+              )}
+            </div>
           )}
           <ul aria-label={`${statusLabels[status]} goals`} className="flex flex-col gap-3">
             {shown.map((goal, index) => (
               <GoalCard
                 key={goal.id}
                 goal={goal}
+                time={timeOn(goal.id)}
                 move={
                   <MoveButtons
                     name={goal.title}

@@ -7,17 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { segmentedGroup, segmentedItem } from '@/components/layout/segmented';
 import { blockKinds } from '@/domain/schedule/blocks';
-import { useBlockChange } from './api';
-import { newBlock, type BlockValues } from './block-form';
+import type { BlockValues } from './block-form';
 import { kindLabels } from './block-style';
+import { anchorRect, cardClasses, cardSide } from './card';
+import { useCalendarChanges } from './changes';
 import { ColorPicker } from './color-picker';
 import { GoalFields } from './goal-fields';
 import { daySpan, timeRange } from './format';
 import type { GridElements } from './grid-elements';
-
-// The card and the gap beside it.
-const cardWidth = 344;
-const anchorWidth = 240;
 
 type QuickAddProps = {
   draft: BlockValues;
@@ -32,47 +29,49 @@ type QuickAddProps = {
 
 /** The small card beside a new block: a title, what it is, and Save. */
 export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }: QuickAddProps) {
-  const change = useBlockChange();
+  const { add } = useCalendarChanges();
   const clickedAway = useRef(false);
+  // Closing moves focus, which looks like leaving the card a second time.
+  const closed = useRef(false);
   const { date, endDate, startMinute, durationMin } = draft;
   const anchor = useMemo(
     () => ({
       current: {
         getBoundingClientRect: () => {
-          const slot = elements.rectOf({ date, startMinute, durationMin });
-          // A day view column fills the window, leaving no room beside it. Anchoring to its left
-          // part keeps the card next to where the block starts.
-          return new DOMRect(slot.x, slot.y, Math.min(slot.width, anchorWidth), slot.height);
+          return anchorRect(elements.rectOf({ date, startMinute, durationMin }));
         },
       },
     }),
     [elements, date, startMinute, durationMin],
   );
-  // Chosen once, when the card opens: beside the block, or below it where neither side has room.
-  const [side] = useState<'right' | 'left' | 'bottom'>(() => {
-    const slot = anchor.current.getBoundingClientRect();
-    if (slot.right + cardWidth < window.innerWidth) return 'right';
-    return slot.left > cardWidth ? 'left' : 'bottom';
-  });
+  // Chosen once, when the card opens.
+  const [side] = useState(() => cardSide(anchor.current.getBoundingClientRect()));
 
   function submit(event: SyntheticEvent) {
     event.preventDefault();
-    change.mutate(
-      { method: 'POST', path: '/blocks', body: newBlock(draft) },
-      {
-        onSuccess: () => {
-          onSaved(draft);
-          onClose(true);
-        },
-      },
-    );
+    closed.current = true;
+    add(draft);
+    onSaved(draft);
+    onClose(true);
+  }
+
+  function close() {
+    if (closed.current) return;
+    closed.current = true;
+    // Clicking away from something typed keeps it. A task also needs its goal.
+    const complete = draft.title.trim() !== '' && (draft.kind !== 'TASK' || draft.goalId !== null);
+    if (clickedAway.current && complete) {
+      add(draft, { undo: true });
+      onSaved(draft);
+    }
+    onClose(!clickedAway.current);
   }
 
   return (
     <Popover.Root
       open
       onOpenChange={(open) => {
-        if (!open) onClose(!clickedAway.current);
+        if (!open) close();
       }}
     >
       <Popover.Anchor virtualRef={anchor} />
@@ -90,7 +89,7 @@ export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }
           onCloseAutoFocus={(event) => {
             event.preventDefault();
           }}
-          className="z-50 max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border bg-raised p-3 shadow-2xl"
+          className={cardClasses}
         >
           <form onSubmit={submit} className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -120,8 +119,8 @@ export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }
                   aria-pressed={draft.kind === kind}
                   className={segmentedItem(draft.kind === kind)}
                   onClick={() => {
-                    // The goal fields are only here for tasks, so don't keep a hidden link.
-                    const links = kind === 'TASK' ? {} : { goalId: null, milestoneId: null };
+                    // An event has no goal fields here, so don't keep a hidden link.
+                    const links = kind === 'EVENT' ? { goalId: null, milestoneId: null } : {};
                     onChange({ ...draft, ...links, kind });
                   }}
                 >
@@ -132,7 +131,7 @@ export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }
             <p className="text-sm text-muted-foreground">
               {daySpan(date, endDate)}, {timeRange(startMinute, durationMin)}
             </p>
-            {draft.kind === 'TASK' && (
+            {draft.kind !== 'EVENT' && (
               <GoalFields
                 values={draft}
                 onChange={(changes) => {
@@ -146,16 +145,18 @@ export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }
                 onChange({ ...draft, color });
               }}
             />
-            {change.error && (
-              <p role="alert" className="text-sm">
-                {change.error.message}
-              </p>
-            )}
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={onMore}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  closed.current = true;
+                  onMore();
+                }}
+              >
                 More options
               </Button>
-              <Button type="submit" size="sm" disabled={change.isPending}>
+              <Button type="submit" size="sm">
                 Save
               </Button>
             </div>

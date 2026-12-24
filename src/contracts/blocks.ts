@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { goalColors } from '@/domain/goals/goal';
 import { blockKinds, repeats } from '@/domain/schedule/blocks';
 import { dayMinutes } from '@/domain/schedule/layout';
@@ -62,6 +62,10 @@ const inOneDay = { error: 'A block must end by midnight.' };
 export const createBlockSchema = z
   .strictObject({
     ...fields,
+    /** Made in the browser, so the block can be changed before the reply arrives. */
+    id: z.uuid().optional(),
+    /** The ID for the milestone that a new task adds to its goal. */
+    newMilestoneId: z.uuid().optional(),
     notes: notes.default(null),
     kind: fields.kind.default('DEEP_WORK'),
     color: fields.color.default(null),
@@ -71,6 +75,8 @@ export const createBlockSchema = z
     /** The last day of an all-day block covering several. */
     endDate: localDate.nullable().default(null),
     repeat: z.enum(repeats).default('none'),
+    /** The days a weekly repeat falls on, 1 = Monday. Without any, the day of `date`. */
+    weekdays: z.array(z.number().int().min(1).max(7)).max(7).optional(),
   })
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay)
@@ -82,6 +88,9 @@ export const createBlockSchema = z
   .refine((block) => block.endDate === null || block.startMinute === null, onlyAllDay)
   .refine((block) => block.endDate === null || block.repeat === 'none', {
     error: 'A block covering several days cannot repeat.',
+  })
+  .refine((block) => block.weekdays === undefined || block.repeat === 'weekly', {
+    error: 'Only a weekly repeat has its own weekdays.',
   })
   .refine((block) => block.repeat === 'none' || !block.isImportant, {
     error: 'Mark single days of a repeat as important, not the whole repeat.',
@@ -101,7 +110,12 @@ export const updateBlockSchema = z
 export const updateSeriesSchema = z
   .strictObject(fields)
   .partial()
-  .extend({ from: localDate, all: z.boolean().optional() })
+  .extend({
+    from: localDate,
+    all: z.boolean().optional(),
+    /** The ID for the series that the following days move to. */
+    nextId: z.uuid().optional(),
+  })
   .refine(hasBothTimes, bothTimes)
   .refine(fitsInDay, inOneDay);
 
@@ -132,6 +146,9 @@ export const blockSchema = z.object({
   isImportant: z.boolean(),
   /** A task whose milestone is done. */
   completed: z.boolean(),
+  completedAt: z.iso.datetime().nullable(),
+  /** The days its series repeats on, 1 = Monday. Empty for a one-off block. */
+  weekdays: z.array(z.number().int()),
   goalId: z.string().nullable(),
   milestoneId: z.string().nullable(),
   color: z.enum(goalColors).nullable(),

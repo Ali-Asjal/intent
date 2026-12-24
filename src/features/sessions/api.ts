@@ -1,6 +1,12 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useAccount } from '@/components/layout/account';
 import {
   sessionListSchema,
@@ -59,24 +65,50 @@ const retry = (failures: number, error: Error) => error instanceof TypeError && 
 const readSession = async (response: Response) =>
   sessionResponseSchema.parse(await response.json()).session;
 
+type SessionList = { sessions: Session[]; offset: number };
+
+/** Puts the server's reply into every list, so that it shows without asking again. */
+async function showSession(queryClient: QueryClient, userId: string, session: Session) {
+  const queryKey = ['sessions', userId];
+  // A fetch from before this would put the old state back.
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueriesData<SessionList>({ queryKey }, (list) => {
+    if (!list) return undefined;
+    const others = list.sessions.filter((one) => one.id !== session.id);
+    if (session.status === 'DISCARDED') return { ...list, sessions: others };
+    const sessions = [session, ...others].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    return { ...list, sessions };
+  });
+}
+
 export function useStartMutation(onStarted: () => void) {
   const queryClient = useQueryClient();
+  const { id } = useAccount();
   return useMutation({
-    mutationFn: async (input: StartSession) => readSession(await send('/sessions', 'POST', input)),
+    mutationFn: async (input: StartSession) => {
+      const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+      return readSession(await send('/sessions', 'POST', { ...input, timeZone }));
+    },
     retry,
-    onSuccess: onStarted,
-    // Blocks too, because a day of a repeat becomes a block of its own.
-    onSettled: () => refresh(queryClient, ['sessions', 'blocks']),
+    onSuccess: async (session) => {
+      await showSession(queryClient, id, session);
+      onStarted();
+    },
+    // Not waited for. Blocks too, because a day of a repeat becomes a block of its own.
+    onSettled: () => void refresh(queryClient, ['sessions', 'blocks']),
   });
 }
 
 export type SessionChange =
   | { action: 'pause' | 'resume' | 'discard' }
-  | { action: 'complete'; reflection: string }
+  /** `endedAt` is when the work stopped, if that was before now. */
+  | { action: 'complete'; reflection?: string; endedAt?: string }
   | { action: 'note'; reflection: string };
 
-export function useSessionChange(sessionId: string) {
+/** `onFinished` is called even if what asked has gone by then, as the focus view has. */
+export function useSessionChange(sessionId: string, onFinished?: (session: Session) => void) {
   const queryClient = useQueryClient();
+  const { id } = useAccount();
   return useMutation({
     // One at a time, so that an older note can never land after a newer one.
     scope: { id: `session:${sessionId}` },
@@ -86,11 +118,18 @@ export function useSessionChange(sessionId: string) {
         const body = { reflection: change.reflection };
         return readSession(await send(path, 'PATCH', body, { keepalive: true }));
       }
-      const body = change.action === 'complete' ? { reflection: change.reflection } : undefined;
-      return readSession(await send(`${path}/${change.action}`, 'POST', body));
+      const body =
+        change.action === 'complete'
+          ? { reflection: change.reflection, endedAt: change.endedAt }
+          : undefined;
+      return readSession(await send(`${path}/${change.action}`, 'POST', body, { keepalive: true }));
     },
     retry,
-    onSettled: () => refresh(queryClient, ['sessions']),
+    onSuccess: async (session) => {
+      await showSession(queryClient, id, session);
+      onFinished?.(session);
+    },
+    onSettled: () => void refresh(queryClient, ['sessions']),
   });
 }
 
@@ -102,6 +141,7 @@ export function useSessionEdit(sessionId: string) {
       changes
         ? send(`/sessions/${sessionId}`, 'PATCH', changes)
         : send(`/sessions/${sessionId}`, 'DELETE'),
-    onSettled: () => refresh(queryClient, ['sessions']),
+    // Blocks too, because a day of a repeat becomes a block of its own when it is linked.
+    onSettled: () => refresh(queryClient, ['sessions', 'blocks']),
   });
 }

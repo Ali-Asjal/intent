@@ -1,8 +1,12 @@
 'use client';
 
 import { createContext, use, useState, type ReactNode } from 'react';
+import type { Session } from '@/contracts/sessions';
 import { useStartMutation, useTodaySessions } from './api';
 import { FocusView } from './focus-view';
+import { StillWorking } from './still-working';
+import { TabTimer } from './tab-timer';
+import { WrapUp } from './wrap-up';
 
 /** Where focus goes when the focus view closes. */
 export const dockButtonId = 'session-dock-primary';
@@ -14,7 +18,10 @@ const FocusViewContext = createContext<FocusViewControls | null>(null);
 /** Keeps the running session's focus view above whichever workspace is open. */
 export function SessionProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [minimised, setMinimised] = useState(false);
+  /** The session just finished, until it has been looked over. */
+  const [finished, setFinished] = useState<Session | null>(null);
   const { live, data } = useTodaySessions();
+  const offset = data?.offset ?? 0;
 
   return (
     <FocusViewContext
@@ -25,16 +32,32 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
       }}
     >
       {children}
+      {live && <TabTimer session={live} offset={offset} />}
       {live && !minimised && (
         <FocusView
           key={live.id}
           session={live}
-          offset={data?.offset ?? 0}
+          offset={offset}
           onMinimise={() => {
             setMinimised(true);
           }}
+          onFinished={setFinished}
         />
       )}
+      {live && (
+        <StillWorking
+          key={`check:${live.id}`}
+          session={live}
+          offset={offset}
+          onFinished={setFinished}
+        />
+      )}
+      <WrapUp
+        session={finished}
+        onClose={() => {
+          setFinished(null);
+        }}
+      />
     </FocusViewContext>
   );
 }

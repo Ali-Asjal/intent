@@ -11,11 +11,18 @@ export function weekdayOf(date: LocalDate): number {
   return ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 }
 
-/** The weekdays a repeating block falls on, given the day it was first planned for. */
-export function weekdaysFor(repeat: Exclude<Repeat, 'none'>, date: LocalDate): number[] {
+/**
+ * The weekdays a repeating block falls on, given the day it was first planned for. A weekly one
+ * can have several of its own.
+ */
+export function weekdaysFor(
+  repeat: Exclude<Repeat, 'none'>,
+  date: LocalDate,
+  chosen: readonly number[] = [],
+): number[] {
   if (repeat === 'daily') return [1, 2, 3, 4, 5, 6, 7];
   if (repeat === 'weekdays') return [1, 2, 3, 4, 5];
-  return [weekdayOf(date)];
+  return chosen.length > 0 ? [...new Set(chosen)].sort((a, b) => a - b) : [weekdayOf(date)];
 }
 
 /** Every day from `from` to `to` (inclusive) on which the series happens. */

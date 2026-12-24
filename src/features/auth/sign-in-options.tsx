@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { timeZoneHeader } from '@/contracts/sign-in';
 import { authClient } from './client';
 
 export function SignInOptions({ github }: Readonly<{ github: boolean }>) {
@@ -23,8 +24,12 @@ export function SignInOptions({ github }: Readonly<{ github: boolean }>) {
   }
 
   async function continueAsGuest() {
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    const signedIn = await signIn(() =>
+      authClient.signIn.anonymous({ fetchOptions: { headers: { [timeZoneHeader]: timeZone } } }),
+    );
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached account data
-    if (await signIn(() => authClient.signIn.anonymous())) window.location.assign('/today');
+    if (signedIn) window.location.assign('/today');
   }
 
   return (
@@ -47,7 +52,9 @@ export function SignInOptions({ github }: Readonly<{ github: boolean }>) {
           </Button>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">Guests start with sample goals.</p>
+      <p className="text-sm text-muted-foreground">
+        Guests start with sample goals and a planned week. Guest accounts are deleted after a day.
+      </p>
       {error && (
         <p role="alert" className="text-sm">
           {error}
