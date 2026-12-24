@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { segmentedGroup, segmentedItem } from '@/components/layout/segmented';
 import { blockKinds } from '@/domain/schedule/blocks';
+import { useTimeFormat } from '../settings/use-clock';
 import type { BlockValues } from './block-form';
 import { kindLabels } from './block-style';
 import { anchorRect, cardClasses, cardSide } from './card';
 import { useCalendarChanges } from './changes';
 import { ColorPicker } from './color-picker';
 import { GoalFields } from './goal-fields';
-import { daySpan, timeRange } from './format';
+import { daySpan } from './format';
 import type { GridElements } from './grid-elements';
 
 type QuickAddProps = {
@@ -30,6 +31,7 @@ type QuickAddProps = {
 /** The small card beside a new block: a title, what it is, and Save. */
 export function QuickAdd({ draft, elements, onChange, onMore, onSaved, onClose }: QuickAddProps) {
   const { add } = useCalendarChanges();
+  const { timeRange } = useTimeFormat();
   const clickedAway = useRef(false);
   // Closing moves focus, which looks like leaving the card a second time.
   const closed = useRef(false);

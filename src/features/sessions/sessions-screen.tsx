@@ -8,12 +8,11 @@ import { FilterList } from '@/components/layout/filter-list';
 import { SidebarSection } from '@/components/layout/sidebar-section';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { formatMinute } from '@/domain/schedule/blocks';
 import { outcomeOf, plannedMinutes } from '@/domain/schedule/outcome';
 import { daysWorked, recordedSpans } from '@/domain/sessions/recorded';
 import { clockAt } from '@/domain/sessions/time-zone';
 import { useBlocks } from '../schedule/api';
-import { dayFormat, timeRange } from '../schedule/format';
+import { dayFormat } from '../schedule/format';
 import { formatMinutes } from '../schedule/outcomes';
 import { useNow } from '../schedule/use-now';
 import { StartDialog } from './start-dialog';
@@ -25,6 +24,7 @@ import { currentStreak } from '@/domain/sessions/streak';
 import { timeByGoal } from '@/domain/sessions/summary';
 import { activeMs, activeMsBetween, formatDuration } from '@/domain/sessions/time';
 import { goalColorClasses } from '../goals/colors';
+import { useTimeFormat } from '../settings/use-clock';
 import { segmentsOf, useSessions, useTodayStart } from './api';
 import { SessionDialog } from './session-dialog';
 
@@ -311,6 +311,7 @@ function Dot({ color }: Readonly<{ color: Session['goalColor'] }>) {
 }
 
 function SessionRow({ session, onManage }: Readonly<{ session: Session; onManage: () => void }>) {
+  const { formatTime, timeRange } = useTimeFormat();
   const segments = segmentsOf(session);
   const { minute } = startOf(session);
   const spans = recordedSpans(segments, 0, session.timeZone ?? undefined);
@@ -332,7 +333,7 @@ function SessionRow({ session, onManage }: Readonly<{ session: Session; onManage
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-medium wrap-anywhere">{session.title}</span>
           <span className="text-xs text-muted-foreground">
-            {until === null ? formatMinute(minute) : timeRange(minute, until)}
+            {until === null ? formatTime(minute) : timeRange(minute, until)}
             {session.goalTitle && ` · ${session.goalTitle}`}
           </span>
           {session.reflection && (

@@ -16,8 +16,9 @@ import { useToast } from '@/components/ui/toast';
 import type { Block, UpdateBlock } from '@/contracts/blocks';
 import { ApiError, refresh, send } from '../api-client';
 import { useGoals } from '../goals/api';
+import { useTimeFormat } from '../settings/use-clock';
 import { newBlock, type BlockValues } from './block-form';
-import { daySpan, timeRange } from './format';
+import { daySpan } from './format';
 import { keepOutbox, readOutbox } from './outbox';
 import {
   changed,
@@ -78,6 +79,7 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
   const { id: userId } = useAccount();
   const { data: goals } = useGoals();
   const toast = useToast();
+  const { timeRange } = useTimeFormat();
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const count = useRef(0);
   const waiting = useRef(0);

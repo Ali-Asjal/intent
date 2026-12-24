@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
@@ -36,9 +36,15 @@ export function MoveButtons({ name, isFirst, isLast, onMove }: MoveButtonsProps)
   ));
 }
 
-type DeleteButtonProps = { name: string; question: string; onDelete: () => void };
+type DeleteButtonProps = {
+  name: string;
+  question: string;
+  /** For rows with little room. */
+  iconOnly?: boolean;
+  onDelete: () => void;
+};
 
-export function DeleteButton({ name, question, onDelete }: DeleteButtonProps) {
+export function DeleteButton({ name, question, iconOnly = false, onDelete }: DeleteButtonProps) {
   const [asking, setAsking] = useState(false);
   // Sends focus back to the trigger after cancelling, but not on first render.
   const [cancelled, setCancelled] = useState(false);
@@ -47,14 +53,16 @@ export function DeleteButton({ name, question, onDelete }: DeleteButtonProps) {
     return (
       <Button
         variant="ghost"
-        size="sm"
+        size={iconOnly ? 'icon' : 'sm'}
+        className={cn(iconOnly && 'size-8')}
+        title={iconOnly ? 'Delete' : undefined}
         aria-label={`Delete ${name}`}
         autoFocus={cancelled}
         onClick={() => {
           setAsking(true);
         }}
       >
-        Delete
+        {iconOnly ? <Trash2 aria-hidden /> : 'Delete'}
       </Button>
     );
   }

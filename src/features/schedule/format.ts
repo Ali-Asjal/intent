@@ -1,4 +1,3 @@
-import { formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 
 // The dates carry no time zone, so format them in the zone they are parsed in.
@@ -22,10 +21,5 @@ export const nextHour = (now: Date) => Math.min(now.getHours() + 1, 23) * 60;
 /** A day, or the first and last of several. */
 export const daySpan = (date: LocalDate, endDate?: LocalDate | null) =>
   endDate ? `${dayFormat.format(date)} to ${dayFormat.format(endDate)}` : dayFormat.format(date);
-
-export function timeRange(startMinute: number | null, durationMin: number | null) {
-  if (startMinute === null || durationMin === null) return 'All day';
-  return `${formatMinute(startMinute)} – ${formatMinute(startMinute + durationMin)}`;
-}
 export const monthFormat = formatter({ month: 'long', year: 'numeric' });
 export const fullDayFormat = formatter({ weekday: 'long', day: 'numeric', month: 'long' });

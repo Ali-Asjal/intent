@@ -5,14 +5,14 @@ import { Circle, CircleCheck, Plus, Repeat as RepeatIcon } from 'lucide-react';
 import { Fragment, useId, useLayoutEffect, useState, type KeyboardEvent } from 'react';
 import { cn } from '@/components/ui/cn';
 import type { Block } from '@/contracts/blocks';
-import { formatMinute } from '@/domain/schedule/blocks';
 import { addDays, type LocalDate } from '@/domain/schedule/calendar';
 import { defaultLength, placeAt, resizeTo, step } from '@/domain/schedule/grid';
 import { dayMinutes, layoutDay, shortestShown, type Timed } from '@/domain/schedule/layout';
 import { coversDay, layoutSpans } from '@/domain/schedule/spans';
+import { useTimeFormat } from '../settings/use-clock';
 import { fillOf, kindLabels, spokenStart, type CalendarBlock } from './block-style';
 import type { GridElements } from './grid-elements';
-import { dayFormat, daySpan, timeRange } from './format';
+import { dayFormat, daySpan } from './format';
 import { keyOf } from './requests';
 import { useDaySelection } from './use-day-selection';
 import { useTimeSelection } from './use-time-selection';
@@ -60,6 +60,7 @@ const newBlockFill = fillOf({ color: null, goalColor: null, kind: 'EVENT', compl
 export function TimeGrid(props: Readonly<TimeGridProps>) {
   const { days, today, nowMinute, blocks, preview, elements } = props;
   const instructions = useId();
+  const { formatHour } = useTimeFormat();
   const columns = {
     gridTemplateColumns: `var(--hours) repeat(${String(days.length)}, minmax(0, 1fr))`,
   };
@@ -84,7 +85,7 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
       </p>
       <div
         className={cn(
-          'pb-36 [--hours:2.75rem] sm:[--hours:3.5rem]',
+          'flex min-h-full flex-col [--hours:2.75rem] sm:[--hours:3.5rem]',
           days.length > 1 && 'min-w-[44rem]',
         )}
       >
@@ -120,15 +121,15 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
           <AllDayRow instructions={instructions} {...props} />
         </div>
 
-        <div className="grid" style={{ ...columns, height: 24 * hourHeight }}>
+        <div className="grid shrink-0" style={{ ...columns, height: 24 * hourHeight }}>
           <div aria-hidden className="relative">
             {hours.slice(1).map((hour) => (
               <span
                 key={hour}
-                className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
+                className="absolute right-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted-foreground"
                 style={{ top: hour * hourHeight }}
               >
-                {formatMinute(hour * 60)}
+                {formatHour(hour)}
               </span>
             ))}
           </div>
@@ -150,6 +151,23 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
               {...props}
               preview={preview?.date === day && preview.startMinute !== null ? preview : null}
             />
+          ))}
+        </div>
+
+        {/* The grid runs on to the bottom, so the last hours can scroll clear of the dock. */}
+        <div
+          aria-hidden
+          data-testid="after-midnight"
+          className="grid min-h-36 flex-1"
+          style={columns}
+        >
+          <div className="relative">
+            <span className="absolute right-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted-foreground">
+              {formatHour(24)}
+            </span>
+          </div>
+          {days.map((day) => (
+            <div key={day} className="border-t border-l bg-background/40" />
           ))}
         </div>
       </div>
@@ -248,6 +266,7 @@ function DayColumn({
   elements,
   ...props
 }: DayColumnProps) {
+  const { formatTime, timeRange } = useTimeFormat();
   const { selection, surfaceProps } = useTimeSelection({
     day,
     elements,
@@ -383,7 +402,7 @@ function DayColumn({
           style={{ top: percent(nowMinute) }}
         >
           <span aria-hidden className="absolute -top-1 -left-1 size-2.5 rounded-full bg-rose-500" />
-          <span className="sr-only">Current time {formatMinute(nowMinute)}</span>
+          <span className="sr-only">Current time {formatTime(nowMinute)}</span>
         </div>
       )}
     </div>
@@ -394,6 +413,7 @@ function DayColumn({
 function Ghost({ slot, title, fill }: { slot: Timed; title: string; fill: string }) {
   // Too short for two lines. The time comes first, because it is what is being chosen.
   const short = slot.durationMin < 45;
+  const { timeRange } = useTimeFormat();
   const time = timeRange(slot.startMinute, slot.durationMin);
   return (
     <div
@@ -454,6 +474,7 @@ function BlockCard({
   });
   // Where the arrow keys have put it so far, until saved or cancelled.
   const [adjusted, setAdjusted] = useState<Slot | null>(null);
+  const { timeRange } = useTimeFormat();
   const time = timeRange(block.startMinute, block.durationMin);
   const result = block.result?.label;
   // Too short for two lines, so the time follows the title.

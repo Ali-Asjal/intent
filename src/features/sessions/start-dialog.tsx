@@ -7,8 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useGoals } from '../goals/api';
 import { lengthLabels, sessionLengths, useSessionLength } from '../settings/preferences';
+import { useTimeFormat } from '../settings/use-clock';
 import { useToday } from '../schedule/api';
-import { timeRange } from '../schedule/format';
 import { keyOf } from '../schedule/requests';
 import { sessionOnBlock } from '../schedule/session-on-block';
 import { useStartSession } from './session-provider';
@@ -36,6 +36,7 @@ export function StartDialog({ open, onClose }: Readonly<{ open: boolean; onClose
 
 /** Today's deep work and tasks that are not over yet. Any of them starts with one press. */
 function PlannedToday({ onStarted }: Readonly<{ onStarted: () => void }>) {
+  const { timeRange } = useTimeFormat();
   const today = useToday();
   if (!today) return null;
   const { now } = today;

@@ -24,6 +24,7 @@ import { useGoals } from '../goals/api';
 import { goalColorClasses } from '../goals/colors';
 import { useSessions } from '../sessions/api';
 import { useShowSessions } from '../settings/preferences';
+import { useTimeFormat } from '../settings/use-clock';
 import { calendarEntries } from '../sessions/calendar-entries';
 import { SessionDialog } from '../sessions/session-dialog';
 import { monthRange, useBlocks } from './api';
@@ -32,15 +33,7 @@ import { EditBlockDialog, NewBlockDialog, onlyThisDay, ScopeChoice } from './blo
 import { emptyValues, type BlockValues } from './block-form';
 import { fillOf, untitled, type CalendarBlock } from './block-style';
 import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
-import {
-  dayFormat,
-  daySpan,
-  monthFormat,
-  nextHour,
-  rangeFormat,
-  shortRangeFormat,
-  timeRange,
-} from './format';
+import { dayFormat, daySpan, monthFormat, nextHour, rangeFormat, shortRangeFormat } from './format';
 import { useCalendarChanges } from './changes';
 import { comparePlans } from './outcomes';
 import { keyOf } from './requests';
@@ -65,6 +58,7 @@ function moveChanges(block: Block, slot: Slot): UpdateBlock {
 
 export function ScheduleScreen() {
   const now = useNow();
+  const { timeRange } = useTimeFormat();
   const today = now && toLocalDate(now);
   const localNow = now && today && { date: today, minute: now.getHours() * 60 + now.getMinutes() };
   const [view, setView] = useStoredChoice<View>(

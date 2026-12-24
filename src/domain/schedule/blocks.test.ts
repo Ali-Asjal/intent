@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { byStartTime, datesInRange, formatMinute, parseTime, weekdaysFor } from './blocks';
+import {
+  byStartTime,
+  datesInRange,
+  formatHour,
+  formatMinute,
+  formatSpan,
+  parseTime,
+  weekdaysFor,
+} from './blocks';
 
 // 22 December 2026 is a Tuesday.
 describe('weekdaysFor', () => {
@@ -41,6 +49,26 @@ describe('times', () => {
     expect(formatMinute(1470)).toBe('00:30');
     expect(parseTime('24:00')).toBeNull();
     expect(parseTime('')).toBeNull();
+  });
+
+  it('writes times by the 12-hour clock', () => {
+    expect([0, 545, 720, 1325, 1440].map((minute) => formatMinute(minute, '12'))).toEqual([
+      '12:00 AM',
+      '9:05 AM',
+      '12:00 PM',
+      '10:05 PM',
+      '12:00 AM',
+    ]);
+    expect(formatHour(9, '12')).toBe('9 AM');
+    expect(formatHour(9, '24')).toBe('09:00');
+  });
+
+  it('writes AM or PM once when both ends of a range share it', () => {
+    expect(formatSpan(540, 630, '12')).toBe('9:00 – 10:30 AM');
+    expect(formatSpan(660, 780, '12')).toBe('11:00 AM – 1:00 PM');
+    expect(formatSpan(1380, 1440, '12')).toBe('11:00 PM – 12:00 AM');
+    expect(formatSpan(0, 1439, '12')).toBe('12:00 AM – 11:59 PM');
+    expect(formatSpan(540, 630, '24')).toBe('09:00 – 10:30');
   });
 
   it('lists all-day blocks first, then by start time', () => {

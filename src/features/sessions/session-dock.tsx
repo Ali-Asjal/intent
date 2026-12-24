@@ -46,7 +46,7 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
   return (
     <section
       aria-label="Focus session"
-      className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 flex items-center justify-between gap-1 rounded-3xl border border-input/50 bg-raised/95 p-2 whitespace-nowrap shadow-2xl shadow-black/25 backdrop-blur-md sm:inset-x-auto sm:bottom-10 sm:left-1/2 sm:w-max sm:-translate-x-1/2 sm:justify-start sm:gap-3 sm:rounded-full sm:py-2.5 sm:pr-7 sm:pl-2.5"
+      className="fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex items-center justify-between gap-1 rounded-3xl border-2 border-primary/60 bg-raised/95 p-2 whitespace-nowrap shadow-2xl shadow-black/40 backdrop-blur-md sm:inset-x-auto sm:bottom-14 sm:left-1/2 sm:w-max sm:-translate-x-1/2 sm:justify-start sm:gap-3 sm:rounded-full sm:py-2.5 sm:pr-7 sm:pl-2.5"
     >
       {modes.map((mode) => (
         <TabLink

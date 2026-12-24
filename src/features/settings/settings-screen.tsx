@@ -11,20 +11,25 @@ import { themes, type Theme } from '@/components/layout/theme';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { clocks, type Clock } from '@/domain/schedule/blocks';
 import { send } from '../api-client';
 import { ErrorMessage } from '../goals/controls';
 import { useSessions } from '../sessions/api';
 import { downloadSessions } from '../sessions/export';
 import { views } from '../schedule/view-picker';
 import { lengthLabels, sessionLengths, useSessionLength, useShowSessions } from './preferences';
+import { useClock } from './use-clock';
 import { useTheme } from './use-theme';
 
 const themeLabels: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+
+const clockLabels: Record<Clock, string> = { '24': '24-hour (14:30)', '12': 'AM/PM (2:30 PM)' };
 
 const sections = ['Appearance', 'Calendar', 'Sessions', 'Data', 'Account'] as const;
 
 export function SettingsScreen() {
   const [theme, setTheme] = useTheme();
+  const [clock, setClock] = useClock();
   const [view, setView] = useStoredChoice(
     'intent:view',
     views.map((one) => one.value),
@@ -57,6 +62,12 @@ export function SettingsScreen() {
               value={theme}
               options={themes.map((value) => [value, themeLabels[value]] as const)}
               onChange={setTheme}
+            />
+            <Choice
+              label="Clock"
+              value={clock}
+              options={clocks.map((value) => [value, clockLabels[value]] as const)}
+              onChange={setClock}
             />
           </Section>
 

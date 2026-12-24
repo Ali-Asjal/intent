@@ -5,11 +5,11 @@ import { Circle, CircleCheck } from 'lucide-react';
 import { Fragment } from 'react';
 import { cn } from '@/components/ui/cn';
 import type { Block } from '@/contracts/blocks';
-import { formatMinute } from '@/domain/schedule/blocks';
 import type { LocalDate } from '@/domain/schedule/calendar';
 import { coversDay, layoutSpans, type Segment } from '@/domain/schedule/spans';
+import { useTimeFormat } from '../settings/use-clock';
 import { fillOf, kindLabels, spokenStart, type CalendarBlock } from './block-style';
-import { dayFormat, daySpan, fullDayFormat, timeRange } from './format';
+import { dayFormat, daySpan, fullDayFormat } from './format';
 import type { GridElements } from './grid-elements';
 import { keyOf } from './requests';
 import type { Preview, Slot } from './time-grid';
@@ -172,6 +172,7 @@ function Bar({
     data: { type: 'move', block },
     disabled: block.sessionId !== undefined,
   });
+  const { formatTime, timeRange } = useTimeFormat();
   const Tick = block.completed ? CircleCheck : Circle;
 
   return (
@@ -198,7 +199,7 @@ function Bar({
         <>
           {' '}
           <span className="ml-auto shrink-0">
-            {block.result?.label ?? formatMinute(block.startMinute)}
+            {block.result?.label ?? formatTime(block.startMinute)}
           </span>
         </>
       )}

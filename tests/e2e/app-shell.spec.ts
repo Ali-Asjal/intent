@@ -157,7 +157,7 @@ test('the dock floats over a canvas that reaches the bottom of the window', asyn
     const dock = await boxOf(page.getByRole('region', { name: 'Focus session' }));
 
     expect(main.y + main.height).toBe(viewport.height);
-    expect(viewport.height - (dock.y + dock.height)).toBe(40);
+    expect(viewport.height - (dock.y + dock.height)).toBe(56);
     expect(dock.height).toBeLessThanOrEqual(72);
     expect(Math.abs(dock.x + dock.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
     expect(dock.y).toBeGreaterThan(main.y);
