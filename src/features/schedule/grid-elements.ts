@@ -72,6 +72,15 @@ export class GridElements {
     if (this.scroller) this.scroller.scrollTop = top;
   }
 
+  /** Scrolls sideways to a day, where there isn't room for all of them. */
+  bringDay(date: LocalDate) {
+    const [first] = this.columns.values();
+    const column = this.columns.get(date);
+    if (!this.scroller || !first || !column) return;
+    this.scroller.scrollLeft =
+      column.getBoundingClientRect().left - first.getBoundingClientRect().left;
+  }
+
   /** Scrolls only if `top` is out of view, leaving room above it. */
   reveal(top: number, room: number) {
     const view = this.scroller;

@@ -1,11 +1,12 @@
 'use client';
 
 import { DndContext, DragOverlay } from '@dnd-kit/core';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { Canvas } from '@/components/layout/canvas';
-import { useStoredChoice, useStoredSet } from '@/components/layout/browser-state';
+import { useMediaQuery, useStoredChoice, useStoredSet } from '@/components/layout/browser-state';
+import { useSwipe } from '@/components/layout/use-swipe';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { Dialog } from '@/components/ui/dialog';
@@ -33,7 +34,15 @@ import { EditBlockDialog, NewBlockDialog, onlyThisDay, ScopeChoice } from './blo
 import { emptyValues, type BlockValues } from './block-form';
 import { fillOf, untitled, type CalendarBlock } from './block-style';
 import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
-import { dayFormat, daySpan, monthFormat, nextHour, rangeFormat, shortRangeFormat } from './format';
+import {
+  dayFormat,
+  daySpan,
+  monthFormat,
+  nextHour,
+  rangeFormat,
+  shortMonthFormat,
+  shortRangeFormat,
+} from './format';
 import { useCalendarChanges } from './changes';
 import { comparePlans } from './outcomes';
 import { keyOf } from './requests';
@@ -177,6 +186,20 @@ export function ScheduleScreen() {
     else setSelected(addDays(date, view === 'week' ? by * 7 : by));
   }
 
+  const byTouch = useMediaQuery('(pointer: coarse)', false);
+  const swipe = useSwipe((direction) => {
+    const view = elements.scroller;
+    // Where the week is wider than the screen, sideways is how to see the rest of it.
+    if (preview || busy || (view && view.scrollWidth > view.clientWidth + 1)) return;
+    move(direction === -1 ? 1 : -1);
+  });
+
+  function startNew() {
+    if (date && now) {
+      setCreating({ ...emptyValues(date, nextHour(now), defaultLength), kind: lastKind });
+    }
+  }
+
   // A new block in a calendar that is switched off would seem not to have saved.
   function show({ kind, goalId }: BlockValues) {
     for (const key of [kindKey(kind), ...(goalId ? [goalKey(goalId)] : [])]) {
@@ -222,7 +245,7 @@ export function ScheduleScreen() {
         workspace="calendar"
         toolbar={
           <>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center sm:gap-1 max-[22.5rem]:*:w-8 max-[22.5rem]:*:px-0 max-[22.5rem]:*:nth-2:w-13">
               <Button
                 variant="ghost"
                 size="icon"
@@ -256,7 +279,10 @@ export function ScheduleScreen() {
             </div>
 
             {/* The Today button already says "Today", so the title shows only the date. */}
-            <h1 aria-live="polite" className="text-base font-semibold sm:text-lg">
+            <h1
+              aria-live="polite"
+              className="min-w-0 truncate text-[0.8125rem] font-semibold min-[22.5rem]:text-base sm:text-lg"
+            >
               <span className="sr-only">
                 {showsToday
                   ? { day: 'Today', week: 'This week', month: 'This month' }[view]
@@ -267,37 +293,51 @@ export function ScheduleScreen() {
                   dayFormat.format(date)
                 ) : view === 'week' ? (
                   <>
-                    <span className="max-sm:hidden">
+                    <span className="max-md:hidden">
                       {rangeFormat.range(week[0] ?? date, week[6] ?? date)}
                     </span>
-                    <span className="sm:hidden">
+                    <span className="md:hidden">
                       {shortRangeFormat.range(week[0] ?? date, week[6] ?? date)}
                     </span>
                   </>
                 ) : (
-                  monthFormat.format(date)
+                  <>
+                    <span className="max-sm:hidden">{monthFormat.format(date)}</span>
+                    <span className="sm:hidden">{shortMonthFormat.format(date)}</span>
+                  </>
                 ))}
             </h1>
           </>
         }
-        actions={<ViewPicker view={view} onChange={setView} />}
+        actions={
+          <>
+            {/* Where the sidebar, which has one, is a drawer. On phones a tap on the calendar adds. */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="max-sm:hidden lg:hidden"
+              aria-label="New block"
+              disabled={!date}
+              onClick={startNew}
+            >
+              <Plus aria-hidden />
+            </Button>
+            <ViewPicker view={view} onChange={setView} />
+          </>
+        }
         sidebar={
           <CalendarSidebar
             today={today}
             selected={date}
             onSelectDate={setSelected}
             known={isPending || !date ? null : { ...monthRange(date), blocks }}
-            onNew={() => {
-              if (date && now) {
-                setCreating({ ...emptyValues(date, nextHour(now), defaultLength), kind: lastKind });
-              }
-            }}
+            onNew={startNew}
             hidden={hidden}
             onToggle={toggleHidden}
           />
         }
       >
-        <Canvas className="relative h-full min-h-0 pb-0">
+        <Canvas className="relative h-full min-h-0 pb-0" {...swipe}>
           {error && (
             <p role="alert" className="border-b p-2 text-sm">
               {error.message}
@@ -309,15 +349,20 @@ export function ScheduleScreen() {
             recorded.length === 0 &&
             !busy &&
             !preview && (
-              <p className="pointer-events-none absolute top-28 left-1/2 z-[5] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full border bg-raised px-4 py-1.5 text-center text-sm text-muted-foreground shadow-lg">
-                Nothing planned yet. {view === 'month' ? 'Press a day' : 'Drag across the hours'} to
-                add a block.
+              <p className="pointer-events-none absolute top-28 left-1/2 z-[5] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full border bg-raised px-4 py-1.5 text-center text-sm text-muted-foreground shadow-float">
+                Nothing planned yet.{' '}
+                {view === 'month'
+                  ? 'Press a day'
+                  : byTouch
+                    ? 'Tap an hour'
+                    : 'Drag across the hours'}{' '}
+                to add a block.
               </p>
             )}
           {isPending && (
             <p
               role="status"
-              className="animate-late-in pointer-events-none absolute top-28 left-1/2 z-30 -translate-x-1/2 rounded-full border bg-raised px-3 py-1 text-sm text-muted-foreground shadow-lg"
+              className="animate-late-in pointer-events-none absolute top-28 left-1/2 z-30 -translate-x-1/2 rounded-full border bg-raised px-3 py-1 text-sm text-muted-foreground shadow-float"
             >
               Loading…
             </p>
@@ -372,7 +417,7 @@ export function ScheduleScreen() {
         {drag.carried && (
           <div
             className={cn(
-              'max-w-56 truncate rounded-md px-2 py-1 text-xs font-medium text-neutral-950 shadow-xl',
+              'max-w-56 truncate rounded-md px-2 py-1 text-xs font-medium text-neutral-950 shadow-float',
               goalColorClasses[drag.carried.goalColor],
             )}
           >

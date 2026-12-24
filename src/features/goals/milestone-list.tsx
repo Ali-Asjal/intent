@@ -22,9 +22,11 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Pencil, Plus } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useId, useState, type SyntheticEvent } from 'react';
+import { ActionMenu, actionClasses } from '@/components/ui/action-menu';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/input';
+import { Tooltip } from '@/components/ui/tooltip';
 import type { Goal, Milestone } from '@/contracts/goals';
 import { moveId, sortByIds } from '@/domain/goals/order';
 import { AddToCalendar } from '../schedule/add-to-calendar';
@@ -33,9 +35,16 @@ import { StartButton } from '../sessions/start-button';
 import { useTimeFormat } from '../settings/use-clock';
 import { useGoalChange, type GoalChange } from './api';
 import { DeleteButton, ErrorMessage } from './controls';
-import { formatDate } from './format';
+import { DueDate } from './due-date';
 
-export function MilestoneList({ goal }: Readonly<{ goal: Goal }>) {
+export function MilestoneList({
+  goal,
+  compact,
+}: Readonly<{
+  goal: Goal;
+  /** The card is narrow, so each milestone keeps what can be done with it in a menu. */
+  compact: boolean;
+}>) {
   const change = useGoalChange();
   const dndId = useId();
   // The order just chosen, shown until the server's copy catches up.
@@ -91,7 +100,7 @@ export function MilestoneList({ goal }: Readonly<{ goal: Goal }>) {
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1">
       {milestones.length > 0 && (
         <DndContext
           id={dndId}
@@ -101,13 +110,17 @@ export function MilestoneList({ goal }: Readonly<{ goal: Goal }>) {
           onDragEnd={onDragEnd}
         >
           <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-            <ul aria-label={`Milestones for ${goal.title}`} className="flex flex-col gap-1">
+            <ul
+              aria-label={`Milestones for ${goal.title}`}
+              className="flex flex-col divide-y divide-border/70"
+            >
               {milestones.map((milestone) => (
                 <MilestoneRow
                   key={milestone.id}
                   milestone={milestone}
                   goalId={goal.id}
                   active={goal.status === 'ACTIVE'}
+                  compact={compact}
                   onChange={(body) => {
                     change.mutate({
                       method: 'PATCH',
@@ -151,6 +164,7 @@ type MilestoneRowProps = {
   goalId: string;
   /** Whether its goal is being worked on. */
   active: boolean;
+  compact: boolean;
   /** Moves the milestone one place, for people who can't drag. */
   onMove: (step: -1 | 1) => void;
   onChange: (body: { title?: string; dueDate?: string | null; completed?: boolean }) => void;
@@ -161,6 +175,7 @@ function MilestoneRow({
   milestone,
   goalId,
   active,
+  compact,
   onMove,
   onChange,
   onDelete,
@@ -238,13 +253,46 @@ function MilestoneRow({
     );
   }
 
+  function edit() {
+    setTitle(milestone.title);
+    setDueDate(milestone.dueDate ?? '');
+    setEditing(true);
+  }
+
+  const start = (inMenu: boolean, close?: () => void) =>
+    !done &&
+    active && (
+      <StartButton
+        variant="ghost"
+        size={inMenu ? 'sm' : 'icon'}
+        className={inMenu ? actionClasses : 'size-8 text-muted-foreground hover:text-foreground'}
+        tooltip={inMenu ? undefined : 'Start session'}
+        aria-label={`Start session: ${milestone.title}`}
+        sessionOn={{ milestoneId: milestone.id }}
+        onStarted={close}
+      >
+        {inMenu && 'Start session'}
+      </StartButton>
+    );
+  const remove = (inMenu: boolean) => (
+    <DeleteButton
+      iconOnly={!inMenu}
+      inMenu={inMenu}
+      name={milestone.title}
+      question="Delete this milestone and its calendar entries?"
+      onDelete={onDelete}
+    />
+  );
+
   return (
     <li
       ref={setNodeRef}
       style={rowStyle}
       className={cn(
-        'flex flex-wrap items-center justify-between gap-x-2 rounded-md',
-        isDragging && 'relative z-10 bg-muted shadow-md',
+        'flex items-start gap-x-1 py-1 transition-colors first:border-t-0 hover:bg-muted/40',
+        // Where they are asked about, the question goes under the milestone.
+        !compact && 'flex-wrap items-center justify-between',
+        isDragging && 'relative z-10 rounded-md bg-muted shadow-float',
       )}
     >
       {/* Drag to move. A click without dragging offers the same moves as buttons. */}
@@ -254,7 +302,10 @@ function MilestoneRow({
             ref={setActivatorNodeRef}
             variant="ghost"
             size="icon"
-            className="size-8 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+            className={cn(
+              'cursor-grab touch-none text-muted-foreground/70 hover:text-foreground active:cursor-grabbing',
+              compact ? 'h-9 w-6 pointer-coarse:h-11 pointer-coarse:w-7' : 'size-8',
+            )}
             {...attributes}
             {...listeners}
             aria-label={`Reorder ${milestone.title}`}
@@ -270,7 +321,7 @@ function MilestoneRow({
             side="bottom"
             align="start"
             aria-label={`Move ${milestone.title}`}
-            className="animate-pop-in z-50 flex flex-col rounded-lg border bg-raised p-1 shadow-xl"
+            className="z-50 flex animate-pop-in flex-col rounded-lg border bg-raised p-1 shadow-float data-[state=closed]:animate-pop-out"
           >
             {([-1, 1] as const).map((step) => (
               <Button
@@ -289,10 +340,15 @@ function MilestoneRow({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      <label className="flex min-w-0 flex-1 basis-48 cursor-pointer flex-wrap items-center gap-x-2 py-1 text-sm">
+      <label
+        className={cn(
+          'flex min-w-0 flex-1 cursor-pointer gap-x-2.5 text-sm',
+          compact ? 'min-h-9 items-start py-2 pointer-coarse:py-3' : 'basis-48 items-center py-1',
+        )}
+      >
         <input
           type="checkbox"
-          className="size-4 shrink-0 accent-primary"
+          className={cn('size-4', compact && 'mt-0.5')}
           checked={done}
           onChange={(event) => {
             onChange({ completed: event.target.checked });
@@ -300,57 +356,68 @@ function MilestoneRow({
         />
         <span
           className={cn(
-            'min-w-0 flex-1 basis-32 wrap-anywhere',
-            done && 'text-muted-foreground line-through',
+            'flex min-w-0 flex-1',
+            compact ? 'flex-col gap-0.5' : 'flex-wrap items-center gap-x-3',
           )}
         >
-          {milestone.title}
+          <span
+            className={cn(
+              'min-w-0 wrap-anywhere transition-colors',
+              !compact && 'flex-1 basis-32',
+              done && 'text-muted-foreground line-through',
+            )}
+          >
+            {milestone.title}
+          </span>
+          {(milestone.dueDate ?? (milestone.next && !done)) && (
+            <span className="flex flex-wrap gap-x-3">
+              {milestone.dueDate && <DueDate word="Due" date={milestone.dueDate} done={done} />}
+              {milestone.next && !done && (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  Planned {dayFormat.format(milestone.next.date)}
+                  {milestone.next.startMinute !== null &&
+                    `, ${formatTime(milestone.next.startMinute)}`}
+                </span>
+              )}
+            </span>
+          )}
         </span>
-        {milestone.dueDate && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            Due {formatDate(milestone.dueDate)}
-          </span>
-        )}
-        {milestone.next && !done && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            Planned {dayFormat.format(milestone.next.date)}
-            {milestone.next.startMinute !== null && `, ${formatTime(milestone.next.startMinute)}`}
-          </span>
-        )}
       </label>
-      <div className="ml-auto flex items-center">
-        {!done && active && (
-          <StartButton
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={`Start session: ${milestone.title}`}
-            sessionOn={{ milestoneId: milestone.id }}
-          />
-        )}
-        {!done && <AddToCalendar milestone={milestone} goalId={goalId} />}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8"
-          title="Edit"
-          aria-label={`Edit ${milestone.title}`}
-          autoFocus={edited}
-          onClick={() => {
-            setTitle(milestone.title);
-            setDueDate(milestone.dueDate ?? '');
-            setEditing(true);
-          }}
-        >
-          <Pencil aria-hidden />
-        </Button>
-        <DeleteButton
-          iconOnly
-          name={milestone.title}
-          question="Delete this milestone and its calendar entries?"
-          onDelete={onDelete}
-        />
-      </div>
+      {compact ? (
+        <ActionMenu name={milestone.title} autoFocus={edited}>
+          {(close) => (
+            <>
+              {start(true, close)}
+              {!done && (
+                <AddToCalendar milestone={milestone} goalId={goalId} inMenu onClose={close} />
+              )}
+              <Button variant="edit" size="sm" className={actionClasses} onClick={edit}>
+                <Pencil aria-hidden />
+                Edit milestone
+              </Button>
+              {remove(true)}
+            </>
+          )}
+        </ActionMenu>
+      ) : (
+        <div className="ml-auto flex items-center">
+          {start(false)}
+          {!done && <AddToCalendar milestone={milestone} goalId={goalId} />}
+          <Tooltip label="Edit">
+            <Button
+              variant="edit"
+              size="icon"
+              className="size-8"
+              aria-label={`Edit ${milestone.title}`}
+              autoFocus={edited}
+              onClick={edit}
+            >
+              <Pencil aria-hidden />
+            </Button>
+          </Tooltip>
+          {remove(false)}
+        </div>
+      )}
     </li>
   );
 }

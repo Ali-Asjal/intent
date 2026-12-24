@@ -1,38 +1,22 @@
 @import 'tailwindcss';
+@import './themes.css';
 
 /*
- * Ink and paper with one warm accent. Each colour is given for light and dark; `data-theme` picks
- * one, and without it the system decides. `input` stays at 3:1 or more so field edges show.
+ * Served by the app, so no page asks another site for them. `scripts/fonts.ts` fetches Satoshi on
+ * install, because its licence keeps it out of the repository.
  */
-:root {
-  color-scheme: light dark;
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/satoshi-variable-1.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
 
-  --background: light-dark(#efede6, #0b0c0f);
-  --foreground: light-dark(#1d1b16, #eeebe4);
-  --card: light-dark(#f8f6f1, #121418);
-  --raised: light-dark(#fffefb, #1a1d23);
-  --muted: light-dark(#e9e6dc, #23262e);
-  --muted-foreground: light-dark(#59544a, #a5a198);
-  --border: light-dark(#dbd6c9, #2b2f38);
-  --input: light-dark(#7f796b, #747783);
-  --primary: light-dark(#8a4b0f, #e9ab55);
-  --primary-foreground: light-dark(#fffaf0, #1d1305);
-  --ring: light-dark(#8a4b0f, #e9ab55);
-  --scrollbar: light-dark(#c6c0b1, #343945);
-  /* For charts, in this order, which keeps neighbours apart for colour-blind readers. */
-  --series-1: light-dark(#257de0, #338ced);
-  --series-2: light-dark(#f47230, #e76624);
-  --series-3: light-dark(#00b894, #00a888);
-  --series-4: light-dark(#f2a600, #d28e05);
-  --series-5: light-dark(#ee7fac, #e24d8b);
-  --series-6: light-dark(#008a17, #0aac23);
-  --series-7: light-dark(#6a4ce2, #9887ef);
-  --series-8: light-dark(#ec4647, #eb6263);
-  --series-other: light-dark(#8d877a, #83868f);
-  --lift:
-    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.05)),
-    0 1px 2px light-dark(rgb(60 48 20 / 0.08), rgb(0 0 0 / 0.4)),
-    0 16px 32px -20px light-dark(rgb(60 48 20 / 0.3), rgb(0 0 0 / 0.75));
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('/fonts/instrument-serif-5.3.1.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
 }
 
 /*
@@ -43,18 +27,28 @@
   --main-center: 50%;
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 64rem) {
   :root:has(#sidebar[data-wide-open='true']):not(:has([data-focus-view])) {
     --main-center: calc(50% + 8rem);
   }
 }
 
-:root[data-theme='light'] {
-  color-scheme: light;
-}
+@theme {
+  --font-sans: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  /* For a few titles, through the `editorial` class. Not for numbers: its 1 looks like an l. */
+  --font-display: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
+  --radius-xs: 0.1875rem;
+  --radius-sm: 0.3125rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+
+  /* Quick to start and soft to stop, so that a press is answered at once. */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
@@ -68,10 +62,25 @@
   --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-highlight: var(--highlight);
   --color-ring: var(--ring);
+  --color-alert: var(--alert);
+  --color-alert-foreground: var(--alert-foreground);
+  --color-scrim: var(--scrim);
+  --color-goal-rose: var(--goal-rose);
+  --color-goal-red: var(--goal-red);
+  --color-goal-orange: var(--goal-orange);
+  --color-goal-amber: var(--goal-amber);
+  --color-goal-green: var(--goal-green);
+  --color-goal-teal: var(--goal-teal);
+  --color-goal-sky: var(--goal-sky);
+  --color-goal-indigo: var(--goal-indigo);
+  --color-goal-violet: var(--goal-violet);
+  --color-goal-slate: var(--goal-slate);
   --shadow-lift: var(--lift);
-  /* System serifs, so nothing is downloaded. */
-  --font-display: 'Palatino Linotype', 'Iowan Old Style', Palatino, P052, 'Book Antiqua', serif;
+  --shadow-float: var(--float);
+  --shadow-key: var(--key);
+  --shadow-key-glow: var(--key), var(--glow);
   /* A spring that settles after going a little too far. */
   --ease-spring: linear(
     0,
@@ -89,15 +98,28 @@
     1
   );
   --animate-calm-in: calm-in 400ms ease-out;
-  /* Cards, menus and dialogs. */
-  --animate-pop-in: pop-in 140ms cubic-bezier(0.2, 0, 0, 1);
-  --animate-fade-in: calm-in 140ms ease-out;
+  /* Cards, menus and dialogs. They leave faster than they come. */
+  --animate-pop-in: pop-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop-out: pop-out 110ms ease-in forwards;
+  --animate-fade-in: calm-in 200ms ease-out;
+  --animate-fade-out: fade-out 110ms ease-in forwards;
+  /* A bar growing from its foot. */
+  /* A sheet at the bottom of a phone. */
+  --animate-sheet-in: sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-sheet-out: sheet-out 180ms ease-in forwards;
+  --animate-grow-up: grow-up 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   /* A loading message, only if it takes long enough to notice. */
   --animate-late-in: late-in 1ms 300ms backwards;
 
   /* The focus view fades in over the workspace. */
   @keyframes calm-in {
     from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-out {
+    to {
       opacity: 0;
     }
   }
@@ -111,17 +133,67 @@
   @keyframes pop-in {
     from {
       opacity: 0;
-      scale: 0.97;
+      scale: 0.96;
+    }
+  }
+
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      scale: 0.98;
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      translate: -50% 100%;
+    }
+  }
+
+  @keyframes sheet-out {
+    to {
+      translate: -50% 100%;
+    }
+  }
+
+  @keyframes grow-up {
+    from {
+      scale: 1 0;
     }
   }
 }
 
+/* A phone on its side, or a very low window. */
+@custom-variant short (@media (max-height: 30rem));
+
+/* The serif, which has one weight. Set here together so that it is never made bold by the browser. */
+@utility editorial {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  --tw-leading: 1.04;
+  line-height: 1.04;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --default-transition-duration: 0s;
+  }
+
   .animate-calm-in,
   .animate-pop-in,
-  .animate-fade-in {
+  .animate-fade-in,
+  .animate-grow-up,
+  [role='dialog'],
+  [data-state='closed'] {
     animation: none;
   }
+}
+
+/* A change of theme fades the old colours into the new. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
 }
 
 @layer base {
@@ -134,8 +206,12 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
-    letter-spacing: 0.005em;
+    letter-spacing: -0.012em;
+  }
+
+  /* The page itself never moves, and a swipe turns the calendar, not the browser's history. */
+  html {
+    overscroll-behavior: none;
   }
 
   body {
@@ -144,8 +220,141 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  button,
+  a,
+  label,
+  select {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* Fingers need more than a pointer does, and the words beside a tick box are part of it. */
+  @media (pointer: coarse) {
+    label:has(input[type='checkbox']) {
+      min-height: 2.75rem;
+    }
+
+    button {
+      user-select: none;
+    }
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 38%, transparent);
+  }
+
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: var(--default-transition-duration);
+  }
+
+  /* A tick box in the app's own style. High-contrast modes keep the system's. */
+  @media not (forced-colors: active) {
+    input[type='checkbox']:not(.peer) {
+      appearance: none;
+      display: inline-grid;
+      flex-shrink: 0;
+      place-content: center;
+      border: 1.5px solid var(--input);
+      border-radius: var(--radius-sm);
+      background: var(--card);
+      cursor: pointer;
+
+      &::before {
+        content: '';
+        width: 0.65rem;
+        height: 0.65rem;
+        background: var(--primary-foreground);
+        clip-path: polygon(13% 47%, 0 61%, 39% 96%, 100% 21%, 86% 9%, 37% 68%);
+        scale: 0;
+        transition: scale 260ms var(--ease-spring);
+      }
+
+      &:hover {
+        border-color: var(--highlight);
+      }
+
+      &:checked {
+        /* On white, gold alone wouldn't show where the box is. */
+        border-color: light-dark(var(--highlight), var(--primary));
+        background: var(--primary);
+      }
+
+      &:checked::before {
+        scale: 1;
+      }
+    }
+  }
+
+  /* Where the browser allows it, the list that a menu opens looks like the rest of the app. */
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+
+    select {
+      align-items: center;
+      cursor: pointer;
+    }
+
+    select::picker-icon {
+      content: '';
+      align-self: center;
+      width: 0.6rem;
+      height: 0.6rem;
+      background: var(--muted-foreground);
+      clip-path: polygon(0 32%, 14% 18%, 50% 54%, 86% 18%, 100% 32%, 50% 82%);
+      transition: rotate var(--default-transition-duration) var(--ease-smooth);
+    }
+
+    select:open::picker-icon {
+      rotate: 180deg;
+    }
+
+    ::picker(select) {
+      margin-block: 0.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0.25rem;
+      background: var(--raised);
+      color: var(--foreground);
+      box-shadow: var(--float);
+    }
+
+    option {
+      border-radius: var(--radius-sm);
+      padding: 0.4rem 0.6rem;
+      font-size: 0.875rem;
+    }
+
+    option:hover,
+    option:focus-visible {
+      outline: none;
+      background: var(--muted);
+    }
+
+    option:checked {
+      font-weight: 600;
+    }
+
+    option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: var(--highlight);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type='checkbox']::before {
+    transition: none !important;
   }
 }

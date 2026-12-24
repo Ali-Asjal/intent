@@ -92,7 +92,14 @@ export function StillWorking({ session, offset, onFinished }: Readonly<StillWork
   const segments = segmentsOf(session);
   const open = segments.at(-1);
   // Only a gap the session was running through.
-  const away = gap && open?.endedAt === null && gap.from + offset >= open.startedAt ? gap : null;
+  // A pomodoro closes its own rounds on time, however long the computer slept.
+  const away =
+    session.timerMode !== 'POMODORO' &&
+    gap &&
+    open?.endedAt === null &&
+    gap.from + offset >= open.startedAt
+      ? gap
+      : null;
   const overdue = needsCheck(segments, session.plannedMinutes, now);
   const asking = open?.endedAt === null && (away !== null || (overdue && now >= quietUntil));
 

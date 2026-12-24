@@ -2,6 +2,7 @@
 
 import { useId, useState, type SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { fieldClasses, selectClasses } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Block, CreateBlock, UpdateBlock } from '@/contracts/blocks';
@@ -114,8 +115,6 @@ function lengthLabel(minutes: number) {
   return `${String(Math.floor(minutes / 60))} h ${String(minutes % 60)} min`;
 }
 
-const fieldClasses = 'rounded-md border border-input bg-card px-3 text-sm disabled:opacity-50';
-
 type BlockFormProps = {
   initial: BlockValues;
   /** Whether a repeat can be chosen, which is only when adding. */
@@ -141,6 +140,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
     none: 'Does not repeat',
     daily: 'Daily',
     weekdays: 'Every weekday (Monday to Friday)',
+    weekends: 'Every weekend (Saturday and Sunday)',
     weekly: 'Weekly',
   };
 
@@ -177,14 +177,14 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
           }}
         />
       </div>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 max-sm:*:flex-1 max-sm:*:basis-32">
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-date`}>Date</Label>
           <Input
             id={`${id}-date`}
             type="date"
             required
-            className="w-40"
+            className="w-40 max-sm:w-full pointer-coarse:w-44"
             value={values.date}
             onChange={(event) => {
               const date = event.target.value;
@@ -204,7 +204,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
               id={`${id}-end`}
               type="date"
               min={values.date}
-              className="w-40"
+              className="w-40 max-sm:w-full pointer-coarse:w-44"
               value={values.endDate ?? values.date}
               onChange={(event) => {
                 set({ endDate: event.target.value || null });
@@ -219,7 +219,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
             type="time"
             required={!allDay}
             disabled={allDay}
-            className="w-28"
+            className="w-32 max-sm:w-full pointer-coarse:w-36"
             value={time}
             onChange={(event) => {
               setTime(event.target.value);
@@ -231,7 +231,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
           <select
             id={`${id}-length`}
             disabled={allDay}
-            className={`h-9 ${fieldClasses}`}
+            className={selectClasses}
             value={length}
             onChange={(event) => {
               set({ durationMin: Number(event.target.value) });
@@ -249,7 +249,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
-          className="size-4 accent-primary"
+          className="size-4"
           checked={allDay}
           onChange={(event) => {
             set(
@@ -266,7 +266,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
           <Label htmlFor={`${id}-repeat`}>Repeat</Label>
           <select
             id={`${id}-repeat`}
-            className={`h-9 ${fieldClasses}`}
+            className={selectClasses}
             value={values.repeat}
             onChange={(event) => {
               set({
@@ -295,7 +295,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
         <Label htmlFor={`${id}-kind`}>Type</Label>
         <select
           id={`${id}-kind`}
-          className={`h-9 ${fieldClasses}`}
+          className={selectClasses}
           value={values.kind}
           onChange={(event) => {
             set({ kind: blockKinds.find((kind) => kind === event.target.value) ?? 'EVENT' });
@@ -319,7 +319,7 @@ export function BlockForm({ initial, repeatable, repeating = false, onSubmit }: 
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="size-4 accent-primary"
+            className="size-4"
             checked={values.isImportant}
             onChange={(event) => {
               set({ isImportant: event.target.checked });

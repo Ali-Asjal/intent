@@ -64,11 +64,11 @@ export function MonthView({
       : preview !== null && coversDay(preview, day);
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto rounded-t-xl select-none">
-      <div className="flex min-h-full min-w-[40rem] flex-col pb-32">
+    <div className="@container min-h-0 flex-1 touch-pan-y overflow-auto overscroll-contain rounded-t-xl select-none">
+      <div className="flex min-h-full flex-col pb-32">
         <div aria-hidden className="grid grid-cols-7 border-b">
           {weekdays.map((day) => (
-            <span key={day} className="py-2 text-center text-sm text-muted-foreground">
+            <span key={day} className="py-2 text-center text-xs text-muted-foreground @xl:text-sm">
               {day}
             </span>
           ))}
@@ -137,7 +137,7 @@ export function MonthView({
                     {hidden > 0 && (
                       <button
                         type="button"
-                        className="relative z-10 cursor-pointer self-start justify-self-start rounded px-1 text-xs font-medium hover:bg-muted"
+                        className="relative z-10 cursor-pointer self-start justify-self-start rounded px-1 text-xs font-medium whitespace-nowrap hover:bg-muted"
                         style={{ gridColumn: column + 1, gridRow: lines + 2 }}
                         onClick={() => {
                           onShowDay(day);
@@ -182,7 +182,7 @@ function Bar({
       {...(block.sessionId === undefined ? listeners : {})}
       aria-label={`${spokenStart(block, timeRange(block.startMinute, block.durationMin))}, ${daySpan(block.date, block.endDate)}, ${kindLabels[block.kind]}${block.completed ? ', done' : ''}${block.seriesId ? ', repeats' : ''}${block.sessionId === undefined ? '' : ', recorded session'}${block.result?.state === 'worked' ? ', worked' : ''}`}
       className={cn(
-        'relative z-10 mx-0.5 mb-px flex min-w-0 cursor-pointer touch-manipulation items-center gap-1 rounded px-1 text-left text-xs hover:brightness-110',
+        'relative z-10 mx-0.5 mb-px flex min-w-0 cursor-pointer touch-manipulation items-center gap-1 rounded px-1 text-left text-[0.6875rem] @xl:text-xs hover:brightness-110',
         before && 'ml-0 rounded-l-none',
         after && 'mr-0 rounded-r-none',
         fillOf(block),
@@ -193,12 +193,18 @@ function Bar({
         onOpen(block, event.currentTarget);
       }}
     >
-      {block.kind === 'TASK' && <Tick aria-hidden className="size-3 shrink-0" />}
+      {block.kind === 'TASK' && <Tick aria-hidden className="size-3 shrink-0 @max-xl:hidden" />}
       <span className="truncate font-medium">{block.title}</span>
       {block.startMinute !== null && (
         <>
           {' '}
-          <span className="ml-auto shrink-0">
+          {/* The title comes first where there isn't room for both. */}
+          <span
+            className={cn(
+              'ml-auto shrink-0 @max-xl:hidden',
+              block.result?.label && '@max-4xl:hidden',
+            )}
+          >
             {block.result?.label ?? formatTime(block.startMinute)}
           </span>
         </>

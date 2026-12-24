@@ -18,13 +18,13 @@ export function SidebarSection({
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <h2
         id={titleId}
-        className="font-sans text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase"
+        className="text-[0.8125rem] font-semibold tracking-normal text-muted-foreground"
       >
         {collapsible ? (
           <button
             type="button"
             aria-expanded={open}
-            className="flex w-full cursor-pointer items-center justify-between rounded-md py-1 tracking-[0.14em] uppercase hover:text-foreground"
+            className="flex w-full cursor-pointer items-center justify-between rounded-md py-1 transition-colors pointer-coarse:py-2.5 hover:text-foreground"
             onClick={() => {
               setOpen(!open);
             }}
@@ -32,7 +32,10 @@ export function SidebarSection({
             {title}
             <ChevronDown
               aria-hidden
-              className={cn('size-4 text-muted-foreground', !open && '-rotate-90')}
+              className={cn(
+                'size-4 text-muted-foreground transition-[rotate] motion-reduce:transition-none',
+                !open && '-rotate-90',
+              )}
             />
           </button>
         ) : (

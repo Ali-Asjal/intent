@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronUp, Pause, Play, VideoOff } from 'lucide-react';
+import { ChevronUp, Coffee, Pause, Play, Settings, VideoOff } from 'lucide-react';
 import Link from 'next/link';
 import {
   useEffect,
@@ -17,13 +17,14 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { plannedMinutes } from '@/domain/schedule/outcome';
 import { isLive } from '@/domain/sessions/session';
-import { activeMs, activeMsBetween, formatDuration, formatTimer } from '@/domain/sessions/time';
+import { activeMsBetween, formatDuration } from '@/domain/sessions/time';
 import { useRecording } from '../recording/context';
 import { useToday } from '../schedule/api';
 import { formatMinutes } from '../schedule/outcomes';
 import { segmentsOf, useTodaySessions } from './api';
 import { dockButtonId, useFocusView } from './session-provider';
 import { StartDialog } from './start-dialog';
+import { isResting, isTicking, readingOf, timerText } from './timer-words';
 import { useTicker } from './use-ticker';
 
 const dockButton = 'h-11 rounded-full sm:px-6 sm:text-base';
@@ -114,7 +115,7 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
   const plan = useToday();
   const planned = plan ? plannedMinutes(plan.blocks) : 0;
   const running = live?.status === 'ACTIVE';
-  const now = useTicker(running) + (data?.offset ?? 0);
+  const now = useTicker(live !== null && isTicking(live)) + (data?.offset ?? 0);
   const focused =
     today === null
       ? 0
@@ -137,7 +138,9 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
       </TabLink>
     ));
 
-  const timer = live ? formatTimer(activeMs(segmentsOf(live), now)) : null;
+  const reading = live && readingOf(live, now);
+  const timer = reading && timerText(reading);
+  const resting = reading !== null && isResting(reading);
 
   return (
     <>
@@ -169,23 +172,24 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
           >
             {!raised && !live && (
               <>
-                <Play aria-hidden className="size-4 fill-primary text-primary" />
+                <Play aria-hidden className="size-4 fill-highlight text-highlight" />
                 Start a session
               </>
             )}
             {!raised && timer && (
               <>
                 {phase === 'recording' && (
-                  <span className="size-2.5 rounded-full bg-red-600 ring-2 ring-red-600/30" />
+                  <span className="size-2.5 rounded-full bg-alert ring-2 ring-alert/30" />
                 )}
                 {cameraStopped && <VideoOff className="size-3.5" />}
+                {resting && <Coffee aria-hidden className="size-4 text-highlight" />}
                 <span className="text-base">{timer}</span>
               </>
             )}
             <ChevronUp
               aria-hidden
               className={cn(
-                'size-4 text-primary transition-transform duration-300 motion-reduce:transition-none',
+                'size-4 text-highlight transition-transform duration-300 motion-reduce:transition-none',
                 raised && 'rotate-180',
               )}
             />
@@ -193,7 +197,7 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
         </div>
         <div
           className={cn(
-            'pointer-events-auto relative flex items-center justify-between gap-1 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] origin-bottom transition-[opacity,scale] duration-200 motion-reduce:transition-none sm:gap-4 sm:px-36 sm:pt-7 sm:pb-3',
+            'pointer-events-auto relative flex items-center justify-between gap-1 px-3 pt-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] origin-bottom transition-[opacity,scale] duration-200 motion-reduce:transition-none sm:gap-4 sm:px-28 sm:pt-7 sm:pb-3 @min-[60rem]/main:px-36',
             // Never moved out of the window: focus landing on it there would scroll the page.
             raised
               ? // The dome has to be around it first.
@@ -204,16 +208,22 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
           {tabs(modes.slice(0, 2))}
           {live && isLive(live.status) ? (
             <Button id={dockButtonId} className={cn(dockButton, 'tabular-nums')} onClick={show}>
-              {running ? <Play aria-hidden /> : <Pause aria-hidden />}
+              {resting ? (
+                <Coffee aria-hidden />
+              ) : running ? (
+                <Play aria-hidden />
+              ) : (
+                <Pause aria-hidden />
+              )}
               <span className="sr-only">
-                {running ? 'Return to session, running ' : 'Return to session, paused '}
+                {`Return to session, ${resting ? 'on a break' : running ? 'running' : 'paused'} `}
               </span>
               {timer}
               {phase === 'recording' && (
                 <>
                   <span
                     aria-hidden
-                    className="size-2.5 rounded-full bg-red-600 ring-2 ring-white"
+                    className="size-2.5 rounded-full bg-[#c4281c] ring-2 ring-white"
                   />
                   <span className="sr-only">, camera recording</span>
                 </>
@@ -241,12 +251,15 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
             </Button>
           )}
           {tabs(modes.slice(2))}
-          <p className="text-sm text-muted-foreground tabular-nums max-[22rem]:sr-only sm:pl-1 sm:text-base">
-            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Focused today: </span>
+          {/* Last in the sidebar on wider screens. Here a fourth evens out the bar. */}
+          <TabLink href="/settings" label="Settings" current={workspace === 'settings'}>
+            <Settings aria-hidden />
+          </TabLink>
+          {/* Good to know, but the controls come first where there isn't room for both. */}
+          <p className="hidden pl-1 text-base text-muted-foreground tabular-nums @min-[46rem]/main:block">
+            Focused today:{' '}
             <span className="font-semibold text-foreground">{formatDuration(focused)}</span>
-            {planned > 0 && (
-              <span className="max-sm:sr-only"> of {formatMinutes(planned)} planned</span>
-            )}
+            {planned > 0 && <> of {formatMinutes(planned)} planned</>}
           </p>
         </div>
       </section>
@@ -277,7 +290,7 @@ function Dome({
         // While it is down it glows a little, so that it isn't missed.
         lit
           ? 'drop-shadow-[0_-3px_14px_color-mix(in_oklab,var(--primary)_45%,transparent)]'
-          : 'drop-shadow-[0_-6px_18px_rgb(0_0_0/0.15)]',
+          : 'drop-shadow-[0_-6px_18px_light-dark(rgb(70_54_14/0.14),rgb(0_0_0/0.6))]',
         className,
       )}
     >
@@ -319,11 +332,14 @@ function TabLink({
     <Button
       asChild
       variant="ghost"
-      size="icon"
-      className={cn('size-11 rounded-full sm:hidden', current && 'bg-muted text-primary')}
+      className={cn(
+        'h-12 min-w-0 flex-1 flex-col gap-0.5 px-0 text-[0.625rem] leading-none text-muted-foreground active:bg-muted sm:hidden pointer-coarse:h-12 [&_svg]:size-5',
+        current && 'text-highlight',
+      )}
     >
-      <Link href={href} aria-label={label} aria-current={current ? 'page' : undefined}>
+      <Link href={href} aria-current={current ? 'page' : undefined}>
         {children}
+        {label}
       </Link>
     </Button>
   );

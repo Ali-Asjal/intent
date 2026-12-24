@@ -1,18 +1,22 @@
 'use client';
 
-import { Minimize2, Pause, Play, Square } from 'lucide-react';
+import { Coffee, Minimize2, Pause, Play, SkipForward, Square } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useEffectEvent, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
+import { fieldClasses } from '@/components/ui/field';
 import type { Session } from '@/contracts/sessions';
 import { recoveryEnd } from '@/domain/capture/capture';
+import type { Phase, Pomodoro } from '@/domain/sessions/pomodoro';
 import { activeMs, formatDuration, formatTimer } from '@/domain/sessions/time';
+import type { Reading } from '@/domain/sessions/timer';
 import { goalColorClasses } from '../goals/colors';
 import { CameraPanel, CameraPreview } from '../recording/camera-panel';
 import { useRecording } from '../recording/context';
 import { segmentsOf, useSessionChange } from './api';
 import { dockButtonId } from './session-provider';
+import { isResting, isTicking, readingOf, stateText, timerText } from './timer-words';
 import { useTicker } from './use-ticker';
 
 type FocusViewProps = {
@@ -22,6 +26,44 @@ type FocusViewProps = {
   onMinimise: () => void;
   onFinished: (session: Session) => void;
 };
+
+function goneOf(session: Session, { phase, ms, kind }: Reading, elapsed: number): number | null {
+  if (kind === 'over') return 1;
+  if (session.pomodoro && phase) {
+    const { focusMinutes, breakMinutes, longBreakMinutes } = session.pomodoro;
+    const minutes = { focus: focusMinutes, break: breakMinutes, 'long-break': longBreakMinutes };
+    return 1 - ms / (minutes[phase.name] * 60_000);
+  }
+  return session.plannedMinutes === null ? null : elapsed / (session.plannedMinutes * 60_000);
+}
+
+/** The rounds up to the next long break, and which of them are done. */
+function RoundMarks({ pomodoro, phase }: Readonly<{ pomodoro: Pomodoro; phase: Phase }>) {
+  const { longBreakEvery } = pomodoro;
+  const done = phase.name === 'focus' ? phase.round - 1 : phase.round;
+  // A long break shows the set it ends, not an empty new one.
+  const inSet = phase.name === 'long-break' ? longBreakEvery : done % longBreakEvery;
+  return (
+    <span aria-hidden className="mt-3 flex items-center gap-1.5">
+      {Array.from({ length: longBreakEvery }, (_, index) => (
+        <span
+          key={index}
+          className={cn(
+            'size-2 rounded-full bg-muted transition-colors',
+            index < inSet && 'bg-highlight',
+            phase.name === 'focus' && index === inSet && 'ring-2 ring-highlight/60',
+          )}
+        />
+      ))}
+      <Coffee
+        className={cn(
+          'ml-0.5 size-3.5 text-muted-foreground',
+          phase.name === 'long-break' && 'text-highlight',
+        )}
+      />
+    </span>
+  );
+}
 
 /** The running session and nothing else. */
 export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<FocusViewProps>) {
@@ -37,9 +79,15 @@ export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<
   const paused = session.status === 'PAUSED';
   const { stream } = useRecording();
   const watching = stream !== null;
-  const now = useTicker(!paused);
+  const now = useTicker(isTicking(session));
   const elapsed = activeMs(segmentsOf(session), now + offset);
   const planned = session.plannedMinutes === null ? null : session.plannedMinutes * 60_000;
+  const reading = readingOf(session, now + offset);
+  const { phase } = reading;
+  const resting = isResting(reading);
+  const over = reading.kind === 'over';
+  /** How much of the round, break or plan has gone, from 0 to 1. */
+  const gone = goneOf(session, reading, elapsed);
 
   function saveNote() {
     if (draft === null || draft.trim() === (session.reflection ?? '')) return;
@@ -73,7 +121,7 @@ export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<
         <Dialog.Content
           aria-describedby={undefined}
           data-focus-view
-          className="animate-calm-in fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background px-4 py-3"
+          className="animate-calm-in fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
           // What opened the view may be gone by now, so focus goes to the dock.
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -94,7 +142,7 @@ export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<
             className={cn(
               'm-auto w-full py-4 text-center',
               watching
-                ? 'grid max-w-[100rem] items-center gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'
+                ? 'grid max-w-[100rem] items-center gap-6 short:items-start md:landscape:grid-cols-[minmax(0,1fr)_20rem] lg:grid-cols-[minmax(0,1fr)_22rem]'
                 : 'max-w-md',
             )}
           >
@@ -102,11 +150,11 @@ export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<
             <div
               className={cn(
                 'mx-auto flex w-full max-w-md flex-col items-center',
-                watching ? 'gap-4' : 'gap-6',
+                watching ? 'gap-4' : 'gap-6 short:gap-4',
               )}
             >
               <div className="flex flex-col items-center gap-2">
-                <Dialog.Title className="font-display text-3xl font-semibold wrap-anywhere">
+                <Dialog.Title className="editorial text-4xl wrap-anywhere">
                   {session.title}
                 </Dialog.Title>
                 {session.goalTitle && (
@@ -126,55 +174,87 @@ export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<
               <div className="flex flex-col items-center gap-1">
                 <p
                   role="timer"
-                  aria-label="Focused time"
+                  aria-label={
+                    resting ? 'Break' : reading.kind === 'worked' ? 'Focused time' : 'Time left'
+                  }
                   className={cn(
-                    'font-display text-7xl tabular-nums',
-                    !watching && 'sm:text-9xl',
-                    paused && 'text-muted-foreground',
+                    'text-6xl leading-none min-[22.5rem]:text-7xl font-medium tracking-[-0.045em] tabular-nums transition-colors',
+                    !watching && 'sm:text-9xl short:text-7xl',
+                    paused && !resting && 'text-muted-foreground',
+                    over && 'text-highlight',
                   )}
                 >
-                  {formatTimer(elapsed)}
+                  {timerText(reading)}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  <span role="status">{paused ? 'Paused' : 'Focusing'}</span>
-                  {planned !== null &&
+                  <span role="status">{stateText(reading, paused)}</span>
+                  {phase && ` · round ${String(phase.round)} · ${formatDuration(elapsed)} focused`}
+                  {session.timerMode === 'COUNTDOWN' &&
+                    ` · ${formatDuration(elapsed)} of ${formatDuration(planned ?? 0)}`}
+                  {reading.kind === 'worked' &&
+                    planned !== null &&
                     ` · planned ${formatDuration(planned)} · ${
                       elapsed < planned
                         ? `${formatTimer(planned - elapsed)} left`
                         : `${formatTimer(elapsed - planned)} over`
                     }`}
                 </p>
-                {planned !== null && (
+                {gone !== null && (
                   <span
                     aria-hidden
                     className="mt-2 h-1.5 w-56 overflow-hidden rounded-full bg-muted"
                   >
                     <span
-                      className="block h-full bg-primary"
-                      style={{ width: `${String(Math.min(elapsed / planned, 1) * 100)}%` }}
+                      className="block h-full rounded-full bg-primary transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
+                      style={{ width: `${String(Math.min(gone, 1) * 100)}%` }}
                     />
                   </span>
+                )}
+                {session.pomodoro && phase && (
+                  <RoundMarks pomodoro={session.pomodoro} phase={phase} />
                 )}
               </div>
 
               <div className="flex flex-wrap justify-center gap-2">
                 <Button
                   autoFocus
-                  variant="outline"
+                  // Going on is the thing to do once a break is over.
+                  variant={resting && over ? 'primary' : 'outline'}
                   className="rounded-full px-6"
-                  disabled={change.isPending}
+                  // A round that has just ended is still being closed.
+                  disabled={change.isPending || (resting && !paused)}
                   onClick={() => {
                     change.mutate({ action: paused ? 'resume' : 'pause' });
                   }}
                 >
-                  {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
-                  {paused ? 'Resume' : 'Pause'}
+                  {resting && !over ? (
+                    <SkipForward aria-hidden />
+                  ) : paused ? (
+                    <Play aria-hidden />
+                  ) : (
+                    <Pause aria-hidden />
+                  )}
+                  {resting && phase
+                    ? over
+                      ? `Start round ${String(phase.round + 1)}`
+                      : 'Skip break'
+                    : paused
+                      ? 'Resume'
+                      : 'Pause'}
                 </Button>
                 <Button
+                  variant={resting && over ? 'outline' : 'primary'}
                   className="rounded-full px-6"
                   disabled={finish.isPending}
                   onClick={() => {
-                    finish.mutate({ action: 'complete', reflection: note });
+                    finish.mutate({
+                      action: 'complete',
+                      reflection: note,
+                      // A round left running past its end stops where the break began.
+                      ...(phase &&
+                        phase.name !== 'focus' &&
+                        !paused && { endedAt: new Date(phase.startedAt).toISOString() }),
+                    });
                   }}
                 >
                   <Square aria-hidden />
@@ -202,7 +282,7 @@ export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<
                   id={noteId}
                   rows={3}
                   maxLength={2000}
-                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
+                  className={`w-full py-2 ${fieldClasses}`}
                   value={note}
                   onChange={(event) => {
                     setDraft(event.target.value);

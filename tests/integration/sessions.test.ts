@@ -225,6 +225,59 @@ describe('a session', () => {
   });
 });
 
+describe('timers', () => {
+  const rounds = { focusMinutes: 25, breakMinutes: 5, longBreakMinutes: 15, longBreakEvery: 4 };
+
+  it('keeps how a session is timed, a stopwatch unless told otherwise', async () => {
+    const guest = await newGuest();
+    const plain = await started(guest);
+    expect(plain).toMatchObject({ timerMode: 'STOPWATCH', pomodoro: null });
+    await act(complete, guest, plain.id, {});
+
+    const session = await started(guest, { timerMode: 'POMODORO', pomodoro: rounds });
+    expect(session).toMatchObject({ timerMode: 'POMODORO', pomodoro: rounds });
+    expect((await sessionsOf(guest))[0]).toEqual(session);
+  });
+
+  it('refuses rounds that are missing, out of range or not for a pomodoro', async () => {
+    const guest = await newGuest();
+    for (const body of [
+      { timerMode: 'POMODORO' },
+      { pomodoro: rounds },
+      { timerMode: 'POMODORO', pomodoro: { ...rounds, focusMinutes: 0 } },
+      { timerMode: 'COUNTDOWN' },
+    ] as Partial<StartSession>[]) {
+      expect((await start(guest, body)).status).toBe(400);
+    }
+    expect((await start(guest, { timerMode: 'COUNTDOWN', plannedMinutes: 20 })).status).toBe(201);
+  });
+
+  it('closes a round when it ended, however late that is sent', async () => {
+    const guest = await newGuest();
+    const session = await started(guest, { timerMode: 'POMODORO', pomodoro: rounds });
+    // As if the computer had slept through the end of the round.
+    const begun = new Date(Date.now() - 60 * 60_000);
+    await db().focusSession.update({ where: { id: session.id }, data: { startedAt: begun } });
+    await db().sessionSegment.updateMany({
+      where: { focusSessionId: session.id },
+      data: { startedAt: begun },
+    });
+
+    const tooEarly = new Date(begun.getTime() - 1000).toISOString();
+    expect((await act(pause, guest, session.id, { endedAt: tooEarly })).status).toBe(400);
+    const endedAt = new Date(begun.getTime() + 25 * 60_000).toISOString();
+    const paused = await act(pause, guest, session.id, { endedAt });
+    const resting = sessionResponseSchema.parse(await paused.json()).session;
+    expect(resting).toMatchObject({ status: 'PAUSED', segments: [{ endedAt }] });
+
+    // Another tab saying the same, or late for the round before, does no harm.
+    expect((await act(pause, guest, session.id, { endedAt })).status).toBe(200);
+    await act(resume, guest, session.id);
+    expect((await act(pause, guest, session.id, { endedAt })).status).toBe(400);
+    expect((await sessionsOf(guest))[0]?.status).toBe('ACTIVE');
+  });
+});
+
 describe('links', () => {
   it('takes its title from the goal, and keeps its history when the goal goes', async () => {
     const guest = await newGuest();

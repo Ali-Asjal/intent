@@ -174,7 +174,7 @@ test.describe('on a fixed day', () => {
     await quickAdd.getByLabel('Milestone').selectOption('Put it online');
     await expect(quickAdd.getByLabel('Title')).toHaveValue('Put it online');
     await quickAdd.getByRole('button', { name: 'Save' }).click();
-    await expect(blockNamed(page, 'Put it online')).toHaveClass(/bg-indigo-400/);
+    await expect(blockNamed(page, 'Put it online')).toHaveClass(/bg-goal-indigo/);
 
     await drag(page, await pointAt(day, 13), await pointAt(day, 14));
     await expect(quickAdd.getByRole('button', { name: 'Deep work' })).toHaveAttribute(

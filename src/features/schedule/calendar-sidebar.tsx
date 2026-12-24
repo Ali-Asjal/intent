@@ -61,7 +61,7 @@ export function CalendarSidebar({
 
   return (
     <>
-      <Button disabled={!selected} onClick={onNew}>
+      <Button data-dismiss disabled={!selected} onClick={onNew}>
         <Plus aria-hidden />
         New block
       </Button>
@@ -121,7 +121,7 @@ type CalendarToggleProps = {
 function CalendarToggle({ label, fill, checked, onChange }: CalendarToggleProps) {
   return (
     <li>
-      <label className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm hover:bg-muted">
+      <label className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm transition-colors hover:bg-muted">
         <span className="relative flex size-4 shrink-0">
           <input
             type="checkbox"
@@ -170,14 +170,15 @@ function Horizon({
         const shown = group === 'later' && !all ? items.slice(0, shortList) : items;
         return (
           <div key={group} className="flex flex-col">
-            <h3 className="font-sans text-xs font-medium text-muted-foreground">{label}</h3>
+            <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
             <ul aria-label={label} className="flex flex-col">
               {shown.map((item) => (
                 <li key={`${item.type}:${item.id}`}>
                   <button
                     type="button"
+                    data-dismiss
                     title={`${typeLabels[item.type]}: ${item.title}`}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-left text-sm hover:bg-muted"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-left text-sm transition-colors pointer-coarse:min-h-11 hover:bg-muted"
                     onClick={() => {
                       onSelectDate(item.date);
                     }}

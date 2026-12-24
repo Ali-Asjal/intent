@@ -21,9 +21,10 @@ export function FilterList<Option extends string>({
             variant="ghost"
             size="sm"
             aria-pressed={option === selected}
+            data-dismiss
             className={cn(
-              'w-full justify-start',
-              option === selected && 'bg-muted shadow-[inset_3px_0_0_var(--primary)]',
+              'w-full justify-between text-muted-foreground after:size-1.5 after:scale-0 after:rounded-full after:bg-highlight after:transition-[scale] hover:text-foreground',
+              option === selected && 'bg-muted font-semibold text-foreground after:scale-100',
             )}
             onClick={() => {
               onSelect(option);

@@ -106,7 +106,7 @@ function SessionStudio({
   return (
     <Message>
       <Clock aria-hidden strokeWidth={1.25} className="size-14" />
-      <p className="font-display text-4xl font-semibold text-foreground tabular-nums">
+      <p className="text-4xl font-semibold tracking-[-0.03em] text-foreground">
         {formatDuration(focusedMs(session))}
       </p>
       <p>{formatStart(session, clock)}</p>
@@ -166,7 +166,7 @@ function Editor({ session, clip: latest, capture }: Readonly<EditorProps>) {
   }, [player, edit, extras]);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start">
+    <div className="grid gap-5 md:landscape:grid-cols-[minmax(0,1fr)_21rem] md:landscape:items-start lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start">
       {url ? (
         <Preview
           player={player}

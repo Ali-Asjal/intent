@@ -39,6 +39,8 @@ const stored = (page: Page, store: 'frames' | 'renders') =>
 test('a recorded session becomes a clip that can be edited live, downloaded and cleared', async ({
   page,
 }) => {
+  // It records in real time, which takes most of the usual limit by itself.
+  test.slow();
   const elsewhere: string[] = [];
   const sent: number[] = [];
   page.on('request', (request) => {
@@ -82,7 +84,7 @@ test('a recorded session becomes a clip that can be edited live, downloaded and 
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
   await expect(revert).toBeDisabled();
 
-  await changes(() => page.getByRole('button', { name: 'Classic' }).click());
+  await changes(() => page.getByRole('button', { name: 'Signature' }).click());
   await changes(() => page.getByRole('textbox', { name: 'Tag' }).fill('Building'));
   await tab('Timers');
   await changes(() => page.getByRole('button', { name: 'Ring' }).click());
@@ -242,7 +244,7 @@ test('a browser that cannot make H.264 gets WebM instead', async ({ page }) => {
   await page.getByRole('list', { name: 'Gallery' }).getByRole('button').click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
   // Edited, so that the clip is read back and encoded again.
-  await page.getByRole('button', { name: 'Classic' }).click();
+  await page.getByRole('button', { name: 'Signature' }).click();
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download' }).click(),
@@ -266,6 +268,8 @@ test('a long gallery is shown some at a time, and returns to where it was', asyn
       title: `Session ${String(index + 1)}`,
       status: 'COMPLETED',
       plannedMinutes: null,
+      timerMode: 'STOPWATCH',
+      pomodoro: null,
       timeZone: 'UTC',
       reflection: null,
       timeBlockId: null,

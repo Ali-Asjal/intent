@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
+import { selectClasses } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useGoals } from '../goals/api';
@@ -11,7 +12,7 @@ import { useTimeFormat } from '../settings/use-clock';
 import { useToday } from '../schedule/api';
 import { keyOf } from '../schedule/requests';
 import { sessionOnBlock } from '../schedule/session-on-block';
-import { LengthPicker } from './length-picker';
+import { TimerPicker, useTimerChoice } from './timer-picker';
 import { useStartSession } from './session-provider';
 import { StartButton } from './start-button';
 import { StartModeButtons } from './start-mode';
@@ -52,7 +53,7 @@ function PlannedToday({ onStarted }: Readonly<{ onStarted: () => void }>) {
 
   return (
     <section aria-label="Planned today" className="flex flex-col gap-2 border-b pb-4">
-      <h3 className="font-sans text-sm font-medium">Planned today</h3>
+      <h3 className="text-sm font-medium">Planned today</h3>
       {blocks.map((block) => (
         <StartButton
           key={keyOf(block)}
@@ -84,7 +85,7 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
   const goal = goals.data?.find((one) => one.id === goalId);
   const milestones = goal?.milestones.filter((one) => one.completedAt === null) ?? [];
   const [preferred] = useSessionLength();
-  const [length, setLength] = useState(preferred);
+  const timer = useTimerChoice(preferred);
   // One ID for this form, so pressing Start again after a lost reply starts nothing new.
   const [id] = useState(() => crypto.randomUUID());
 
@@ -100,7 +101,8 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
         <Label htmlFor={titleId}>What are you working on? (optional)</Label>
         <Input
           id={titleId}
-          autoFocus
+          // On a phone this would bring up the keyboard over the rest, and it can be left empty.
+          autoFocus={window.matchMedia('(pointer: fine)').matches}
           maxLength={120}
           value={title}
           onChange={(event) => {
@@ -112,7 +114,7 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
         <Label htmlFor={goalFieldId}>Goal (optional)</Label>
         <select
           id={goalFieldId}
-          className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+          className={selectClasses}
           value={goalId}
           onChange={(event) => {
             setGoalId(event.target.value);
@@ -136,7 +138,7 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
           <Label htmlFor={milestoneFieldId}>Milestone (optional)</Label>
           <select
             id={milestoneFieldId}
-            className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+            className={selectClasses}
             value={milestoneId}
             onChange={(event) => {
               setMilestoneId(event.target.value);
@@ -151,7 +153,7 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
           </select>
         </div>
       )}
-      <LengthPicker value={length} onChange={setLength} />
+      <TimerPicker choice={timer} stopwatchLength />
       {start.error && (
         <p role="alert" className="text-sm">
           {start.error.message}
@@ -167,7 +169,7 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
               goalId: goalId || null,
               milestoneId: milestoneId || null,
               tag: goalId ? null : tag,
-              plannedMinutes: length || null,
+              ...timer.request,
               record,
             },
             { onSuccess: onStarted },

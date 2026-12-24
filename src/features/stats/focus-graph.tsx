@@ -123,14 +123,15 @@ export function FocusGraph({
                   .map((part) => `, ${part.name} ${formatDuration(part.ms)}`)
                   .join('')}`}
                 className={cn(
-                  'flex size-full items-end justify-center rounded-sm hover:bg-muted/60',
+                  'flex size-full items-end justify-center rounded-sm transition-colors hover:bg-muted/60',
                   onOpen ? 'cursor-pointer' : 'cursor-default',
                 )}
                 onPointerEnter={() => {
                   setActive(index);
                 }}
-                onPointerLeave={() => {
-                  setActive(null);
+                onPointerLeave={(event) => {
+                  // A finger lifts as soon as it taps, so then it stays until the next one.
+                  if (event.pointerType !== 'touch') setActive(null);
                 }}
                 onFocus={() => {
                   setReached(index);
@@ -146,7 +147,7 @@ export function FocusGraph({
               >
                 <span
                   aria-hidden
-                  className="flex min-h-1 w-3/5 max-w-6 flex-col-reverse gap-0.5 empty:hidden"
+                  className="flex min-h-1 w-3/5 max-w-6 origin-bottom animate-grow-up flex-col-reverse gap-0.5 empty:hidden"
                   style={{ height: share(total) }}
                 >
                   {parts.map((part) => (
@@ -181,7 +182,7 @@ export function FocusGraph({
         {shown && (
           <div
             aria-hidden
-            className="pointer-events-none absolute z-10 mb-2 w-max max-w-64 rounded-lg border bg-raised px-3 py-2 text-xs shadow-xl"
+            className="pointer-events-none absolute z-10 mb-2 w-max max-w-64 rounded-lg border bg-raised px-3 py-2 text-xs shadow-float"
             style={{
               bottom: share(shown.total),
               left: `${String(across)}%`,

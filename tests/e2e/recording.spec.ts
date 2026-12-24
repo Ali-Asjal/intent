@@ -55,6 +55,8 @@ async function startRecording(page: Page) {
 test('the camera records only when asked, and stops for a pause and at the end', async ({
   page,
 }) => {
+  // It records in real time, which takes most of the usual limit by itself.
+  test.slow();
   const sent: string[] = [];
   const elsewhere: string[] = [];
   page.on('request', (request) => {

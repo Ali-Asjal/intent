@@ -22,4 +22,6 @@ export const nextHour = (now: Date) => Math.min(now.getHours() + 1, 23) * 60;
 export const daySpan = (date: LocalDate, endDate?: LocalDate | null) =>
   endDate ? `${dayFormat.format(date)} to ${dayFormat.format(endDate)}` : dayFormat.format(date);
 export const monthFormat = formatter({ month: 'long', year: 'numeric' });
+/** The same for narrow screens. */
+export const shortMonthFormat = formatter({ month: 'short', year: 'numeric' });
 export const fullDayFormat = formatter({ weekday: 'long', day: 'numeric', month: 'long' });

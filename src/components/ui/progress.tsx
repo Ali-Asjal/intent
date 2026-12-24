@@ -37,7 +37,10 @@ export function Progress({
       {...props}
     >
       <ProgressPrimitive.Indicator
-        className={cn('h-full bg-primary', indicatorClassName)}
+        className={cn(
+          'h-full bg-primary transition-[width] duration-500 motion-reduce:transition-none',
+          indicatorClassName,
+        )}
         style={{ width: `${String(percent)}%` }}
       />
     </ProgressPrimitive.Root>

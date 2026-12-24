@@ -5,7 +5,7 @@ const cardWidth = 344;
 const anchorWidth = 240;
 
 export const cardClasses =
-  'animate-pop-in z-50 max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border bg-raised p-3 shadow-2xl';
+  'animate-pop-in z-50 max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border bg-raised p-3 shadow-float';
 
 /**
  * A day view column fills the window, leaving no room beside it. Anchoring to its left part keeps

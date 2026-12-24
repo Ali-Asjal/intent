@@ -13,14 +13,14 @@ fixed columns, then slide-out drawers, then popover cards over a single canvas.
 Use a workspace layout, in the style of Google Calendar and Latent:
 
 - A left sidebar whose contents follow the active workspace. It can be hidden with a header button
-  or `Ctrl+B`, and starts closed on narrow windows.
+  or `Ctrl+B`. In windows under 1024px it is a drawer over the canvas, and starts closed.
 - A header with the logo and the page's title or date on the left. On the right is how the page is
   viewed, such as Day or Week in Calendar and Gallery or Stats in Sessions, then the switcher for
   Calendar, Goals and Sessions, the same on every page.
 - Settings and sign-out at the foot of the sidebar, beside the account's name.
 - A dock that rises from the bottom edge of the main area, with the session controls and today's
   focused time. Only its top shows until it is pointed at, clicked or reached by keyboard. On phones
-  it stays up and also holds the workspace links.
+  it stays up as a bottom bar that also holds the links to the workspaces and Settings.
 - One route per workspace: `/today`, `/goals` and `/sessions`.
 
 ## Consequences

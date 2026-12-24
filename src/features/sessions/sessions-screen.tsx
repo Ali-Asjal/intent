@@ -54,7 +54,11 @@ export function SessionsScreen() {
   return (
     <AppShell
       workspace="sessions"
-      toolbar={<h1 className="sr-only">Sessions</h1>}
+      toolbar={
+        <h1 className="min-w-0 truncate px-1 text-base font-semibold max-[22.5rem]:sr-only sm:sr-only">
+          Sessions
+        </h1>
+      }
       actions={
         <div role="group" aria-label="Sessions view" className="flex">
           {views.map(({ name, address, Icon }) => (
@@ -64,8 +68,8 @@ export function SessionsScreen() {
               size="sm"
               aria-pressed={view === name}
               className={cn(
-                'relative rounded-b-none text-muted-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full',
-                view === name && 'text-foreground after:bg-primary',
+                'relative rounded-b-none text-muted-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:scale-x-0 after:rounded-full after:bg-highlight after:transition-[scale]',
+                view === name && 'text-foreground after:scale-x-100',
               )}
               onClick={() => {
                 window.history.replaceState(null, '', address);

@@ -32,7 +32,7 @@ export function MiniMonth({ today, selected, onSelect }: Readonly<MiniMonthProps
               key={by}
               variant="ghost"
               size="icon"
-              className="size-7"
+              className="size-7 pointer-coarse:size-10"
               aria-label={by === -1 ? 'Show the month before' : 'Show the month after'}
               onClick={() => {
                 setMonth(addMonths(month, by));
@@ -56,11 +56,13 @@ export function MiniMonth({ today, selected, onSelect }: Readonly<MiniMonthProps
             aria-label={`Go to ${fullDayFormat.format(day)}`}
             aria-current={day === today ? 'date' : undefined}
             aria-pressed={day === selected}
+            data-dismiss
             className={cn(
-              'size-7 cursor-pointer rounded-full hover:bg-muted',
+              'size-7 cursor-pointer rounded-full pointer-coarse:h-9 pointer-coarse:w-full pointer-coarse:max-w-9 lg:pointer-coarse:h-8 pointer-coarse:text-sm tabular-nums transition-colors hover:bg-muted',
               day.slice(0, 7) !== month.slice(0, 7) && 'text-muted-foreground',
               day === selected && 'bg-muted font-semibold ring-1 ring-input',
-              day === today && 'bg-primary text-primary-foreground hover:bg-primary/90',
+              day === today &&
+                'bg-primary font-semibold text-primary-foreground hover:bg-primary/90',
             )}
             onClick={() => {
               onSelect(day);

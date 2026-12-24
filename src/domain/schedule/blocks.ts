@@ -3,7 +3,7 @@ import { addDays, type LocalDate } from './calendar';
 export const blockKinds = ['EVENT', 'TASK', 'DEEP_WORK'] as const;
 export type BlockKind = (typeof blockKinds)[number];
 
-export const repeats = ['none', 'daily', 'weekdays', 'weekly'] as const;
+export const repeats = ['none', 'daily', 'weekdays', 'weekends', 'weekly'] as const;
 export type Repeat = (typeof repeats)[number];
 
 /** 1 = Monday, 7 = Sunday. */
@@ -22,6 +22,7 @@ export function weekdaysFor(
 ): number[] {
   if (repeat === 'daily') return [1, 2, 3, 4, 5, 6, 7];
   if (repeat === 'weekdays') return [1, 2, 3, 4, 5];
+  if (repeat === 'weekends') return [6, 7];
   return chosen.length > 0 ? [...new Set(chosen)].sort((a, b) => a - b) : [weekdayOf(date)];
 }
 

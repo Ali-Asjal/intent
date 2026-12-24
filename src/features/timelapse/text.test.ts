@@ -13,6 +13,8 @@ const session: Session = {
   startedAt: at('21:50:00'),
   endedAt: at('22:20:00'),
   plannedMinutes: null,
+  timerMode: 'STOPWATCH',
+  pomodoro: null,
   timeZone: 'Europe/Paris',
   reflection: null,
   timeBlockId: null,

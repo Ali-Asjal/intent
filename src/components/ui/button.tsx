@@ -4,14 +4,20 @@ import type { ComponentProps } from 'react';
 import { cn } from './cn';
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] active:scale-[0.97] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
+        // Gold means this is the thing to do, so there is seldom more than one in sight.
         primary:
-          'bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_2px_rgb(0_0_0/0.25)] hover:bg-primary/90',
-        outline: 'border border-input bg-raised hover:bg-muted',
+          'bg-primary font-semibold text-primary-foreground shadow-key hover:bg-[color-mix(in_oklab,var(--primary)_88%,white)] hover:shadow-key-glow',
+        outline: 'border bg-raised hover:border-input hover:bg-muted',
         ghost: 'hover:bg-muted',
+        /** Quiet until pointed at, then gold for changing something and red for removing it. */
+        edit: 'text-muted-foreground hover:bg-highlight/12 hover:text-highlight active:text-highlight',
+        remove: 'text-muted-foreground hover:bg-alert/12 hover:text-alert active:text-alert',
+        /** For what can't be undone. */
+        danger: 'bg-alert font-semibold text-alert-foreground hover:bg-alert/88',
       },
       size: {
         // Fingers need more than a pointer does.

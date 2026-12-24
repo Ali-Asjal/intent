@@ -4,6 +4,7 @@ import { Copy } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { fieldClasses, selectClasses } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Session, UpdateSession } from '@/contracts/sessions';
@@ -127,7 +128,7 @@ function SessionForm({
           <Label htmlFor={goalId}>Goal</Label>
           <select
             id={goalId}
-            className="h-9 rounded-md border border-input bg-card px-2 text-sm pointer-coarse:h-11 pointer-coarse:text-base"
+            className={selectClasses}
             value={goal}
             onChange={(event) => {
               setGoal(event.target.value);
@@ -147,7 +148,7 @@ function SessionForm({
             <Label htmlFor={blockId}>Planned block</Label>
             <select
               id={blockId}
-              className="h-9 rounded-md border border-input bg-card px-2 text-sm pointer-coarse:h-11 pointer-coarse:text-base"
+              className={selectClasses}
               value={chosenKey}
               onChange={(event) => {
                 setBlockKey(event.target.value);
@@ -168,7 +169,7 @@ function SessionForm({
             id={noteId}
             rows={3}
             maxLength={2000}
-            className="rounded-md border border-input bg-card px-3 py-2 text-sm pointer-coarse:text-base"
+            className={`py-2 ${fieldClasses}`}
             value={note}
             onChange={(event) => {
               setNote(event.target.value);

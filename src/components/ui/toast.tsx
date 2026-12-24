@@ -58,7 +58,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
             onOpenChange={(open) => {
               if (!open && current.current?.id === toast.id) replace(null);
             }}
-            className="animate-pop-in flex items-center gap-2 rounded-xl border bg-raised py-2 pr-2 pl-4 text-sm shadow-2xl"
+            className="animate-pop-in flex items-center gap-2 rounded-xl border bg-raised py-2 pr-2 pl-4 text-sm shadow-float"
           >
             <ToastPrimitive.Description className="min-w-0 flex-1 wrap-anywhere">
               {toast.message}

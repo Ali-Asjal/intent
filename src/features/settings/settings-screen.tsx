@@ -12,18 +12,26 @@ import { themes, type Theme } from '@/components/layout/theme';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { selectClasses } from '@/components/ui/field';
 import { clocks, type Clock } from '@/domain/schedule/blocks';
+import { timerModes } from '@/domain/sessions/timer';
 import { send } from '../api-client';
 import { ErrorMessage } from '../goals/controls';
 import { useSessions } from '../sessions/api';
 import { downloadSessions } from '../sessions/export';
 import { LengthPicker } from '../sessions/length-picker';
 import { views } from '../schedule/view-picker';
-import { useSessionLength, useShowSessions } from './preferences';
+import { timerLabels } from '../sessions/timer-picker';
+import { useSessionLength, useShowSessions, useTimerMode, useTimerSound } from './preferences';
 import { useClock } from './use-clock';
 import { useTheme } from './use-theme';
 
-const themeLabels: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+const themeLabels: Record<Theme, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+  grey: 'Grey',
+};
 
 const clockLabels: Record<Clock, string> = { '24': '24-hour (14:30)', '12': 'AM/PM (2:30 PM)' };
 
@@ -39,6 +47,8 @@ export function SettingsScreen() {
   );
   const [showSessions, setShowSessions] = useShowSessions();
   const [length, setLength] = useSessionLength();
+  const [timer, setTimer] = useTimerMode();
+  const [sound, setSound] = useTimerSound();
   const sessions = useSessions(undefined);
   const { name, isGuest, signOut } = useAccount();
 
@@ -50,7 +60,9 @@ export function SettingsScreen() {
         <nav aria-label="Settings sections" className="flex flex-col">
           {sections.map((section) => (
             <Button key={section} asChild variant="ghost" size="sm" className="justify-start">
-              <a href={`#${section.toLowerCase()}`}>{section}</a>
+              <a href={`#${section.toLowerCase()}`} data-dismiss>
+                {section}
+              </a>
             </Button>
           ))}
         </nav>
@@ -85,7 +97,7 @@ export function SettingsScreen() {
                 <input
                   id={id}
                   type="checkbox"
-                  className="size-5 accent-primary"
+                  className="size-5"
                   checked={showSessions}
                   onChange={(event) => {
                     setShowSessions(event.target.checked);
@@ -96,6 +108,25 @@ export function SettingsScreen() {
           </Section>
 
           <Section title="Sessions">
+            <Choice
+              label="Timer"
+              value={timer}
+              options={timerModes.map((mode) => [mode, timerLabels[mode]] as const)}
+              onChange={setTimer}
+            />
+            <Row label="Sound when a round, break or countdown ends">
+              {(id) => (
+                <input
+                  id={id}
+                  type="checkbox"
+                  className="size-5"
+                  checked={sound}
+                  onChange={(event) => {
+                    setSound(event.target.checked);
+                  }}
+                />
+              )}
+            </Row>
             <div className="py-3">
               <LengthPicker value={length} onChange={setLength} label="Default session length" />
             </div>
@@ -200,6 +231,7 @@ function DeleteAccount() {
               Keep my account
             </Button>
             <Button
+              variant="danger"
               disabled={removal.isPending || removal.isSuccess}
               onClick={() => {
                 removal.mutate();
@@ -261,7 +293,7 @@ function Choice<Value extends string>({
       {(id) => (
         <select
           id={id}
-          className="h-9 min-w-40 rounded-md border border-input bg-card px-2 text-sm pointer-coarse:h-11 pointer-coarse:text-base"
+          className={`min-w-40 ${selectClasses}`}
           value={value}
           onChange={(event) => {
             const chosen = options.find(([option]) => option === event.target.value);

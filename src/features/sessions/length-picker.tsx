@@ -128,9 +128,9 @@ export function LengthPicker({ value, onChange, label = 'Length' }: Readonly<Len
           cy={knob.y}
           r="10"
           strokeWidth="3"
-          className="fill-raised stroke-primary drop-shadow-md"
+          className="fill-raised stroke-highlight"
         />
-        <circle cx={knob.x} cy={knob.y} r="3" className="fill-primary" />
+        <circle cx={knob.x} cy={knob.y} r="3" className="fill-highlight" />
         {hours.map((hour) => (
           <text
             key={hour.text}

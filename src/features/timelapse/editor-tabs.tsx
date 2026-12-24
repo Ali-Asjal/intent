@@ -17,6 +17,7 @@ import {
 import { tagLength } from '@/domain/goals/tag';
 import type { AspectRatio } from '@/domain/timelapse/timelapse';
 import { drawChoice } from '@/media/render/draw';
+import { loadPageFonts } from '@/media/render/fonts';
 import type { Player } from '@/media/render/player';
 import type { Extras } from '@/media/render/renderer';
 import { formatClip } from './format';
@@ -24,11 +25,11 @@ import { TrimTab } from './trim-tab';
 
 const stickers: { value: Sticker; label: string }[] = [
   { value: 'none', label: 'None' },
-  { value: 'classic', label: 'Classic' },
-  { value: 'tag-duration', label: 'Tag + duration' },
-  { value: 'duration-date', label: 'Duration + date' },
-  { value: 'duration', label: 'Duration' },
-  { value: 'tag', label: 'Tag' },
+  { value: 'classic', label: 'Signature' },
+  { value: 'tag-duration', label: 'Headline' },
+  { value: 'duration-date', label: 'Ruled' },
+  { value: 'duration', label: 'Seal' },
+  { value: 'tag', label: 'Bookplate' },
 ];
 
 const timers: { value: Timer; label: string }[] = [
@@ -124,14 +125,14 @@ export function EditorTabs({ edit, extras, player, url, onChange }: Readonly<Edi
   return (
     <Tabs.Root
       defaultValue="Stickers"
-      className="flex flex-col gap-4 rounded-2xl border bg-raised p-3 shadow-lift"
+      className="flex flex-col gap-4 rounded-2xl bg-raised p-3 shadow-lift"
     >
       <Tabs.List aria-label="Edit the clip" className="flex rounded-xl bg-muted p-1">
         {tabs.map((tab) => (
           <Tabs.Trigger
             key={tab}
             value={tab}
-            className="h-9 min-w-0 flex-1 cursor-pointer rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-raised data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:text-sm pointer-coarse:h-11"
+            className="h-9 min-w-0 flex-1 cursor-pointer rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-raised data-[state=active]:text-foreground data-[state=active]:shadow-lift sm:text-sm pointer-coarse:h-11"
           >
             {tab}
           </Tabs.Trigger>
@@ -176,8 +177,8 @@ function Choice({ label, selected, onSelect, children }: Readonly<ChoiceProps>) 
       <span
         className={cn(
           // Dark in both themes, because the words are always white on the video.
-          'flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border bg-[#23262e] text-white/70 group-hover:bg-[#2c303a]',
-          selected && 'border-primary outline-1 outline-primary',
+          'flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border bg-[#1c1912] text-white/70 transition-colors group-hover:bg-[#2b271d]',
+          selected && 'border-highlight outline-1 outline-highlight',
         )}
       >
         {children}
@@ -204,7 +205,16 @@ function Art({
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
-    if (context) drawChoice(context, 384, 216, choice, extras);
+    if (!context) return;
+    let gone = false;
+    const draw = () => {
+      if (!gone) drawChoice(context, 384, 216, choice, extras);
+    };
+    draw();
+    void loadPageFonts().then(draw);
+    return () => {
+      gone = true;
+    };
   });
   return <canvas ref={canvas} aria-hidden width={384} height={216} className="size-full" />;
 }

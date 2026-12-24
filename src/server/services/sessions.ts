@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { Session, startSessionSchema, UpdateSession } from '@/contracts/sessions';
 import { toColor } from '@/domain/goals/goal';
+import type { Pomodoro } from '@/domain/sessions/pomodoro';
 import {
   endTime,
   isLive,
@@ -25,6 +26,21 @@ const withDetails = {
 
 type Row = Prisma.FocusSessionGetPayload<{ include: typeof withDetails }>;
 
+/** The rounds of a pomodoro, or `null` for any other session. */
+function roundsOf(row: Row): Pomodoro | null {
+  const { focusMinutes, breakMinutes, longBreakMinutes, longBreakEvery } = row;
+  if (
+    row.timerMode !== 'POMODORO' ||
+    focusMinutes === null ||
+    breakMinutes === null ||
+    longBreakMinutes === null ||
+    longBreakEvery === null
+  ) {
+    return null;
+  }
+  return { focusMinutes, breakMinutes, longBreakMinutes, longBreakEvery };
+}
+
 function toSession(row: Row): Session {
   return {
     id: row.id,
@@ -33,6 +49,8 @@ function toSession(row: Row): Session {
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt?.toISOString() ?? null,
     plannedMinutes: row.plannedMinutes,
+    timerMode: row.timerMode,
+    pomodoro: roundsOf(row),
     timeZone: row.timeZone,
     reflection: row.reflection,
     timeBlockId: row.timeBlockId,
@@ -144,12 +162,17 @@ export async function startSession(
   if (await hasLiveSession(userId)) throw new ConflictError(alreadyRunning);
 
   const about = await describe(userId, input);
+  if (input.timerMode === 'COUNTDOWN' && about.plannedMinutes === null) {
+    throw new InvalidRequestError('Choose how long to count down from.');
+  }
   const now = new Date();
   const state = newState(now.getTime());
   try {
     await db().focusSession.create({
       data: {
         ...about,
+        ...input.pomodoro,
+        timerMode: input.timerMode,
         tag: about.goalId === null ? input.tag : null,
         id: input.id,
         userId,
@@ -181,7 +204,10 @@ const stateOf = (row: Row): SessionState => ({
   })),
 });
 
-/** Pauses, resumes or ends a session. Sending the same action again changes nothing. */
+/**
+ * Pauses, resumes or ends a session, now or when `endedAt` says the work stopped. Sending the same
+ * action again changes nothing.
+ */
 export async function changeSession(
   userId: string,
   id: string,
@@ -194,7 +220,11 @@ export async function changeSession(
   // The browser may say when the work stopped, but only between its last start and now.
   const at = endedAt === undefined ? now : endTime(current.segments, Date.parse(endedAt), now);
   if (at === null && isLive(row.status)) {
-    throw new InvalidRequestError('A session cannot end before its last work began.');
+    throw new InvalidRequestError(
+      action === 'pause'
+        ? 'A session cannot pause before its last work began.'
+        : 'A session cannot end before its last work began.',
+    );
   }
   const next = transition(current, action, at ?? now);
   if (!next) throw new ConflictError('This session has already moved on. Reload to see it.');

@@ -109,7 +109,9 @@ export function useStartMutation(onStarted: () => void) {
 }
 
 export type SessionChange =
-  | { action: 'pause' | 'resume' | 'discard' }
+  | { action: 'resume' | 'discard' }
+  /** `endedAt` is when a round ended, if that was before now. */
+  | { action: 'pause'; endedAt?: string }
   /** `endedAt` is when the work stopped, if that was before now. */
   | { action: 'complete'; reflection?: string; endedAt?: string }
   /** Ends a session whose recording was interrupted, when it stopped. */
@@ -133,7 +135,7 @@ export function useSessionChange(sessionId: string, onFinished?: (session: Sessi
       const body =
         change.action === 'complete'
           ? { reflection: change.reflection, endedAt: change.endedAt }
-          : change.action === 'recover'
+          : change.action === 'recover' || (change.action === 'pause' && change.endedAt)
             ? { endedAt: change.endedAt }
             : undefined;
       return readSession(await send(`${path}/${change.action}`, 'POST', body, { keepalive: true }));

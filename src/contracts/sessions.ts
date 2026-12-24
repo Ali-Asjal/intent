@@ -2,7 +2,9 @@ import { tagSchema } from './goals';
 import { z } from './zod';
 import { goalColors } from '@/domain/goals/goal';
 import { sessionStatuses } from '@/domain/sessions/session';
+import { pomodoroLimits } from '@/domain/sessions/pomodoro';
 import { isTimeZone } from '@/domain/sessions/time-zone';
+import { timerModes } from '@/domain/sessions/timer';
 
 const id = z.string().min(1).max(100);
 const occurrence = z.strictObject({ seriesId: id, date: z.iso.date() });
@@ -12,6 +14,13 @@ const timeZone = z
   .max(100)
   .nullable()
   .transform((name) => (name !== null && isTimeZone(name) ? name : null));
+const minutes = ({ min, max }: { min: number; max: number }) => z.number().int().min(min).max(max);
+const pomodoro = z.strictObject({
+  focusMinutes: minutes(pomodoroLimits.focusMinutes),
+  breakMinutes: minutes(pomodoroLimits.breakMinutes),
+  longBreakMinutes: minutes(pomodoroLimits.longBreakMinutes),
+  longBreakEvery: minutes(pomodoroLimits.longBreakEvery),
+});
 const reflection = z.string().trim().max(2000, 'Keep the note under 2000 characters.').nullable();
 
 /**
@@ -33,6 +42,11 @@ export const startSessionSchema = z
     plannedMinutes: z.number().int().min(1).max(1440).nullable().default(null),
     /** Where the visitor is, such as `Europe/London`. */
     timeZone: timeZone.default(null),
+    timerMode: z.enum(timerModes).default('STOPWATCH'),
+    pomodoro: pomodoro.nullable().default(null),
+  })
+  .refine((input) => (input.timerMode === 'POMODORO') === (input.pomodoro !== null), {
+    error: 'Only a pomodoro has rounds, and it needs them.',
   })
   .refine((input) => input.timeBlockId === null || input.occurrence === null, {
     error: 'Start a session on one block.',
@@ -43,6 +57,9 @@ export const startSessionSchema = z
       (input.goalId === null && input.milestoneId === null),
     { error: 'A session on a block takes its goal from the block.' },
   );
+
+/** `endedAt` is when a round ended, which can be before this is sent. */
+export const pauseSessionSchema = z.strictObject({ endedAt: z.iso.datetime().optional() });
 
 export const completeSessionSchema = z.strictObject({
   reflection: reflection.optional(),
@@ -83,6 +100,8 @@ export const sessionSchema = z.object({
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
   plannedMinutes: z.number().int().nullable(),
+  timerMode: z.enum(timerModes),
+  pomodoro: pomodoro.nullable(),
   timeZone,
   reflection: z.string().nullable(),
   timeBlockId: z.string().nullable(),

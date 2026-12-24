@@ -64,7 +64,7 @@ export function FocusCalendar({
     <div role="group" aria-label="Days with focus" className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         {turn(-1)}
-        <h2 aria-live="polite" className="text-2xl font-semibold">
+        <h2 aria-live="polite" className="editorial text-3xl">
           {monthFormat.format(month)}
         </h2>
         {turn(1)}
@@ -94,7 +94,7 @@ export function FocusCalendar({
               aria-current={day === today ? 'date' : undefined}
               aria-pressed={isChosen}
               className={cn(
-                'flex h-11 cursor-pointer items-center justify-center rounded-lg bg-muted/50 text-sm tabular-nums transition-shadow hover:ring-2 hover:ring-input motion-reduce:transition-none sm:h-14 disabled:cursor-default disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-60 disabled:hover:ring-0',
+                'flex h-11 cursor-pointer items-center justify-center rounded-lg bg-muted/50 text-sm tabular-nums transition-[box-shadow,background-color] hover:ring-2 hover:ring-input motion-reduce:transition-none sm:h-14 disabled:cursor-default disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-60 disabled:hover:ring-0',
                 ms > 0 && shadeOf(ms),
                 ms > 0 && 'font-semibold',
                 isChosen && day <= today && 'ring-2 ring-foreground/70 hover:ring-foreground',
