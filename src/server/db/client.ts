@@ -1,23 +1,25 @@
 import { PrismaPg } from '@prisma/adapter-pg';
+import { Pool } from 'pg';
 import { requireEnv } from '../env';
 import { Prisma, PrismaClient } from './generated/prisma/client';
 
-// Kept on `globalThis` so that hot reloading doesn't open a new pool on every change. The class is
-// remembered too: regenerating the client makes a new one, which needs a new instance.
-const cache = globalThis as { prisma?: { from: typeof PrismaClient; client: PrismaClient } };
+// A build can load this file more than once, as it does for pages and for API routes. The pool is
+// kept on `globalThis` so that the copies share it, and `DATABASE_POOL_MAX` holds for the process.
+const shared = globalThis as { databasePool?: Pool };
+
+// Not shared: hot reloading loads this file again after the client is regenerated.
+let client: PrismaClient | undefined;
 
 export function db(): PrismaClient {
-  if (cache.prisma?.from !== PrismaClient) {
-    const client = new PrismaClient({
-      adapter: new PrismaPg({
-        connectionString: requireEnv('DATABASE_URL'),
-        // `prisma dev` mixes up the replies to parallel connections, so it needs a limit of 1.
-        max: Number(process.env.DATABASE_POOL_MAX || 10),
-      }),
+  if (!client) {
+    shared.databasePool ??= new Pool({
+      connectionString: requireEnv('DATABASE_URL'),
+      // `prisma dev` mixes up the replies to parallel connections, so it needs a limit of 1.
+      max: Number(process.env.DATABASE_POOL_MAX || 10),
     });
-    cache.prisma = { from: PrismaClient, client };
+    client = new PrismaClient({ adapter: new PrismaPg(shared.databasePool) });
   }
-  return cache.prisma.client;
+  return client;
 }
 
 /** The database, or a transaction on it. */
