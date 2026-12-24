@@ -3,6 +3,7 @@
 import { createContext, use, useState, type ReactNode } from 'react';
 import { useStartMutation, useTodaySessions } from './api';
 import { FocusView } from './focus-view';
+import { StillWorking } from './still-working';
 
 /** Where focus goes when the focus view closes. */
 export const dockButtonId = 'session-dock-primary';
@@ -35,6 +36,7 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
           }}
         />
       )}
+      {live && <StillWorking key={`check:${live.id}`} session={live} offset={data?.offset ?? 0} />}
     </FocusViewContext>
   );
 }

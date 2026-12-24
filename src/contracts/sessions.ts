@@ -1,8 +1,16 @@
 import { z } from 'zod';
 import { goalColors } from '@/domain/goals/goal';
 import { sessionStatuses } from '@/domain/sessions/session';
+import { isTimeZone } from '@/domain/sessions/time-zone';
 
 const id = z.string().min(1).max(100);
+const occurrence = z.strictObject({ seriesId: id, date: z.iso.date() });
+/** One that isn't known here is dropped, so that a new name can't stop a session. */
+const timeZone = z
+  .string()
+  .max(100)
+  .nullable()
+  .transform((name) => (name !== null && isTimeZone(name) ? name : null));
 const reflection = z.string().trim().max(2000, 'Keep the note under 2000 characters.').nullable();
 
 /**
@@ -17,9 +25,11 @@ export const startSessionSchema = z
     goalId: id.nullable().default(null),
     milestoneId: id.nullable().default(null),
     timeBlockId: id.nullable().default(null),
-    occurrence: z.strictObject({ seriesId: id, date: z.iso.date() }).nullable().default(null),
+    occurrence: occurrence.nullable().default(null),
     /** How long the session is meant to last. A block with a length supplies its own. */
     plannedMinutes: z.number().int().min(1).max(1440).nullable().default(null),
+    /** Where the visitor is, such as `Europe/London`. */
+    timeZone: timeZone.default(null),
   })
   .refine((input) => input.timeBlockId === null || input.occurrence === null, {
     error: 'Start a session on one block.',
@@ -31,7 +41,11 @@ export const startSessionSchema = z
     { error: 'A session on a block takes its goal from the block.' },
   );
 
-export const completeSessionSchema = z.strictObject({ reflection: reflection.optional() });
+export const completeSessionSchema = z.strictObject({
+  reflection: reflection.optional(),
+  /** When the work really stopped, for a session that was left running. */
+  endedAt: z.iso.datetime().optional(),
+});
 export const updateSessionSchema = z
   .strictObject({
     title: z
@@ -41,8 +55,15 @@ export const updateSessionSchema = z
       .max(120, 'Keep the title under 120 characters.'),
     goalId: id.nullable(),
     reflection,
+    /** Puts the session on a block, or takes it off with `null`. */
+    timeBlockId: id.nullable(),
+    /** The same for an unchanged day of a repeat. */
+    occurrence,
   })
   .partial()
+  .refine((changes) => changes.timeBlockId === undefined || changes.occurrence === undefined, {
+    error: 'Put a session on one block.',
+  })
   .refine((changes) => Object.keys(changes).length > 0, { error: 'There is nothing to change.' });
 
 /** Without `since`, every session. With it, those still running or ended at or after it. */
@@ -55,6 +76,7 @@ export const sessionSchema = z.object({
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
   plannedMinutes: z.number().int().nullable(),
+  timeZone,
   reflection: z.string().nullable(),
   timeBlockId: z.string().nullable(),
   goalId: z.string().nullable(),

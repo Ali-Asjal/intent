@@ -23,7 +23,7 @@ import { useShowSessions } from '../settings/preferences';
 import { calendarEntries } from '../sessions/calendar-entries';
 import { SessionDialog } from '../sessions/session-dialog';
 import { useBlockChange, useBlocks } from './api';
-import { EditBlockDialog, NewBlockDialog, ScopeChoice } from './block-dialogs';
+import { EditBlockDialog, NewBlockDialog, onlyThisDay, ScopeChoice } from './block-dialogs';
 import { emptyValues, type BlockValues } from './block-form';
 import { untitled, type CalendarBlock } from './block-style';
 import { CalendarSidebar, goalKey, kindKey } from './calendar-sidebar';
@@ -89,7 +89,10 @@ export function ScheduleScreen() {
     (view === 'month' ? date?.slice(0, 7) === today.slice(0, 7) : days.includes(today));
   const blocks = useBlocks(days[0] ?? null, days.at(-1) ?? null);
   const firstDay = days[0];
-  const sessions = useSessions(firstDay ? new Date(`${firstDay}T00:00:00`).toISOString() : null);
+  // A day more, for work done in a time zone where the first day began earlier.
+  const sessions = useSessions(
+    firstDay ? new Date(`${addDays(firstDay, -1)}T00:00:00`).toISOString() : null,
+  );
   const sessionNow = (now?.getTime() ?? 0) + (sessions.data?.offset ?? 0);
   const [showSessions] = useShowSessions();
   const shownSessions = showSessions ? (sessions.data?.sessions ?? []) : [];
@@ -344,6 +347,7 @@ export function ScheduleScreen() {
         {placed && (
           <ScopeChoice
             pending={change.isPending}
+            dayOnly={onlyThisDay(placed.block, moveChanges(placed.block, placed.slot))}
             onChoose={(scope) => {
               save(editRequest(placed.block, moveChanges(placed.block, placed.slot), scope));
             }}

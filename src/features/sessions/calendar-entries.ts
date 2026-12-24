@@ -9,7 +9,7 @@ import { segmentsOf } from './api';
  */
 export function calendarEntries(sessions: readonly Session[], now: number): CalendarBlock[] {
   return sessions.flatMap((session) =>
-    recordedSpans(segmentsOf(session), now).map((span, index) => ({
+    recordedSpans(segmentsOf(session), now, session.timeZone ?? undefined).map((span, index) => ({
       ...span,
       id: `session:${session.id}:${String(index)}:${span.date}`,
       sessionId: session.id,
@@ -21,6 +21,8 @@ export function calendarEntries(sessions: readonly Session[], now: number): Cale
       endDate: null,
       isImportant: false,
       completed: false,
+      completedAt: null,
+      weekdays: [],
       goalId: session.goalId,
       milestoneId: session.milestoneId,
       color: null,

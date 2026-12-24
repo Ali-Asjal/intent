@@ -216,6 +216,7 @@ model FocusSession {
   startedAt      DateTime
   endedAt        DateTime?
   plannedMinutes Int?
+  timeZone       String? // where it was started, such as Europe/London
   captureMode    CaptureMode      @default(NONE)
   reflection     String?
   timeBlockId    String?
