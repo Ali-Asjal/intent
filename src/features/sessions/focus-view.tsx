@@ -72,6 +72,7 @@ export function FocusView({ session, offset, onMinimise, onFinished }: Readonly<
       <Dialog.Portal>
         <Dialog.Content
           aria-describedby={undefined}
+          data-focus-view
           className="animate-calm-in fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background px-4 py-3"
           // What opened the view may be gone by now, so focus goes to the dock.
           onCloseAutoFocus={(event) => {

@@ -20,6 +20,7 @@ export async function addSampleData(userId: string, timeZone?: string | null, no
       title: 'Ship a portfolio project',
       why: 'Show what I can build from start to finish.',
       color: 'indigo',
+      tag: 'Business',
       targetDate: inDays(60),
       milestones: [
         { title: 'Sketch the main screens', completedAt: new Date(now) },
@@ -31,6 +32,7 @@ export async function addSampleData(userId: string, timeZone?: string | null, no
       title: 'Run a 10K',
       why: 'More energy during the week.',
       color: 'teal',
+      tag: 'Health',
       targetDate: inDays(90),
       milestones: [{ title: 'Run 5 km without stopping', dueDate: inDays(30) }],
     },

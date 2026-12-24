@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import type { Session } from '@/contracts/sessions';
 import { activeMs, formatDuration } from '@/domain/sessions/time';
 import { useGoalChange, useGoals } from '../goals/api';
+import { JobStatus } from '../timelapse/job-status';
 import { segmentsOf, useSessionChange } from './api';
 import { dockButtonId } from './session-provider';
 
@@ -85,6 +86,7 @@ function WrapUpForm({ session, onClose }: { session: Session; onClose: () => voi
           {session.title}
         </p>
       </div>
+      <JobStatus sessionId={session.id} />
       {milestone?.completedAt === null && (
         <label className="flex items-start gap-2 text-sm">
           <input

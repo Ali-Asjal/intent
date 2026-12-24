@@ -41,10 +41,18 @@ type DeleteButtonProps = {
   question: string;
   /** For rows with little room. */
   iconOnly?: boolean;
+  /** What the button says, where "Delete" alone would not say what. */
+  label?: string;
   onDelete: () => void;
 };
 
-export function DeleteButton({ name, question, iconOnly = false, onDelete }: DeleteButtonProps) {
+export function DeleteButton({
+  name,
+  question,
+  iconOnly = false,
+  label = 'Delete',
+  onDelete,
+}: DeleteButtonProps) {
   const [asking, setAsking] = useState(false);
   // Sends focus back to the trigger after cancelling, but not on first render.
   const [cancelled, setCancelled] = useState(false);
@@ -62,7 +70,7 @@ export function DeleteButton({ name, question, iconOnly = false, onDelete }: Del
           setAsking(true);
         }}
       >
-        {iconOnly ? <Trash2 aria-hidden /> : 'Delete'}
+        {iconOnly ? <Trash2 aria-hidden /> : label}
       </Button>
     );
   }

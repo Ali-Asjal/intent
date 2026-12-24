@@ -239,7 +239,36 @@ describe('links', () => {
       params: { goalId: goal?.id ?? '' },
     });
 
-    expect(await sessionsOf(guest)).toMatchObject([{ id: session.id, goalId: null }]);
+    // The kind of work it was outlives the goal too.
+    expect(goal?.tag).toBe('Business');
+    expect(await sessionsOf(guest)).toMatchObject([
+      { id: session.id, goalId: null, tag: 'Business' },
+    ]);
+  });
+
+  it('has the tag of its goal, and its own only without one', async () => {
+    const guest = await newGuest();
+    const [goal] = await goalsOf(guest);
+    const own = await started(guest, { tag: ' academics ' });
+    expect(own.tag).toBe('Academics');
+    await act(complete, guest, own.id, {});
+    const tied = await started(guest, { goalId: goal?.id, tag: 'Personal' });
+    expect(tied.tag).toBe('Business');
+    await act(discard, guest, tied.id);
+
+    const edit = async (body: unknown) => {
+      await call(patchSession, {
+        cookie: guest.cookie,
+        method: 'PATCH',
+        params: { sessionId: own.id },
+        body,
+      });
+      return (await sessionsOf(guest))[0]?.tag;
+    };
+    expect(await edit({ tag: 'Side project' })).toBe('Side project');
+    expect(await edit({ goalId: goal?.id })).toBe('Business');
+    expect(await edit({ goalId: null })).toBe('Side project');
+    expect(await edit({ tag: null })).toBeNull();
   });
 
   it('can be planned for less than its block, when it starts late', async () => {

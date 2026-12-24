@@ -91,6 +91,7 @@ model Goal {
   userId        String
   title         String
   why           String?
+  tag           String? // the kind of work, such as Academics
   status        GoalStatus     @default(ACTIVE)
   color         String
   targetDate    DateTime?      @db.Date
@@ -219,6 +220,7 @@ model FocusSession {
   timeZone       String? // where it was started, such as Europe/London
   captureMode    CaptureMode      @default(NONE)
   reflection     String?
+  tag            String? // counts only without a goal, which has a tag of its own
   timeBlockId    String?
   goalId         String?
   milestoneId    String?
@@ -228,7 +230,9 @@ model FocusSession {
   goal           Goal?            @relation(fields: [goalId], references: [id], onDelete: SetNull)
   milestone      Milestone?       @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   segments       SessionSegment[]
+  timelapses     Timelapse[]
 
+  @@unique([id, userId])
   @@index([userId, startedAt])
   @@index([timeBlockId])
   @@index([goalId])
@@ -243,5 +247,27 @@ model SessionSegment {
   endedAt        DateTime?
   focusSession   FocusSession @relation(fields: [focusSessionId], references: [id], onDelete: Cascade)
 
+  @@index([focusSessionId])
+}
+
+// Details of a video only. The file and its footage stay in the browser that made it.
+model Timelapse {
+  id             String       @id // created in the browser, so retries are safe
+  userId         String
+  focusSessionId String
+  deviceId       String // the browser that holds the file
+  aspectRatio    String
+  width          Int
+  height         Int
+  fps            Int
+  durationMs     Int
+  sizeBytes      Int
+  mimeType       String
+  renderer       String
+  createdAt      DateTime     @default(now())
+  // Both columns, so the database itself refuses a video on another user's session.
+  focusSession   FocusSession @relation(fields: [focusSessionId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([userId, createdAt])
   @@index([focusSessionId])
 }

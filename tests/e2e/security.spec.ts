@@ -36,7 +36,7 @@ test('the content security policy lets every page work and stops the rest', asyn
   await page.getByRole('button', { name: 'New block' }).click();
   await page.keyboard.press('Escape');
   await page
-    .getByRole('region', { name: 'Focus session' })
+    .getByRole('navigation', { name: 'Workspace' })
     .getByRole('link', { name: 'Sessions' })
     .click();
   for (const path of ['/goals', '/sessions', '/settings', '/today', '/nowhere']) {

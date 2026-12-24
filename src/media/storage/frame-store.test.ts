@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { createFrameStore } from './frame-store';
+import { unedited } from '@/domain/timelapse/edit';
 
 const image = (text: string) => new Blob([text], { type: 'image/jpeg' });
 
@@ -106,5 +107,73 @@ describe('ownership', () => {
     expect(await store.find(sessionId)).toBeNull();
     await store.open(sessionId, 0);
     expect(await store.frameKeys(sessionId)).toEqual([]);
+  });
+});
+
+const video = (sessionId: string, id: string = crypto.randomUUID()) => ({
+  id,
+  sessionId,
+  createdAt: 1,
+  video: new Blob(['video']),
+  width: 1920,
+  height: 1080,
+  fps: 30,
+  durationMs: 1000,
+  mimeType: 'video/mp4',
+  aspectRatio: '16:9' as const,
+  times: [0],
+});
+
+describe('a clip and its edits', () => {
+  it('replaces the clip made before it', async () => {
+    const { store, sessionId } = await recorded(1);
+    await store.saveRender(video(sessionId, 'old'));
+    await store.saveRender(video(sessionId, 'new'));
+
+    expect((await store.renders()).map((one) => one.id)).toEqual(['new']);
+  });
+
+  it('keeps the edits apart from the clip, for its own account only', async () => {
+    const { store, sessionId } = await recorded(1);
+    const edit = { ...unedited, speed: 2 };
+    await store.setEdit(sessionId, edit);
+    await createFrameStore(crypto.randomUUID()).setEdit(sessionId, unedited);
+    await store.removeFrames(sessionId);
+
+    expect((await store.find(sessionId))?.edit).toEqual(edit);
+  });
+
+  it('are kept when the frames are cleared, and go with the session', async () => {
+    const { store, sessionId } = await recorded(3);
+    await store.saveRender(video(sessionId));
+    expect(await store.frameBytes(sessionId)).toBe(3);
+
+    await store.removeFrames(sessionId);
+    expect(await store.frameKeys(sessionId)).toEqual([]);
+    expect(await store.find(sessionId)).toMatchObject({ frameCount: 0, status: 'stopped' });
+    expect(await store.renders()).toHaveLength(1);
+
+    await store.remove(sessionId);
+    expect(await store.renders()).toEqual([]);
+  });
+
+  it('are seen and deleted only by their own account', async () => {
+    const { store, sessionId } = await recorded(1);
+    await store.saveRender(video(sessionId));
+    const other = createFrameStore(crypto.randomUUID());
+
+    await other.removeFrames(sessionId);
+    await other.remove(sessionId);
+    expect(await other.renders()).toEqual([]);
+    await expect(other.saveRender(video(sessionId))).rejects.toThrow();
+    expect(await store.renders()).toHaveLength(1);
+    expect(await store.frameKeys(sessionId)).toHaveLength(1);
+  });
+
+  it('are not saved for a session deleted meanwhile', async () => {
+    const { store, sessionId } = await recorded(1);
+    await store.remove(sessionId);
+
+    await expect(store.saveRender(video(sessionId))).rejects.toThrow();
   });
 });

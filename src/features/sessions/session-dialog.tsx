@@ -13,6 +13,7 @@ import { coversDay } from '@/domain/schedule/spans';
 import { clockAt } from '@/domain/sessions/time-zone';
 import { useGoals } from '../goals/api';
 import { DeleteButton } from '../goals/controls';
+import { TagField } from '../goals/tag-field';
 import { useBlocks } from '../schedule/api';
 import { keyOf } from '../schedule/requests';
 import { linkTo } from '../schedule/session-on-block';
@@ -54,6 +55,9 @@ function SessionForm({
   const edit = useSessionEdit(session.id);
   const [title, setTitle] = useState(session.title);
   const [goal, setGoal] = useState(session.goalId ?? '');
+  // A goal's tag is changed on the goal.
+  const ownTag = session.goalId === null ? session.tag : null;
+  const [tag, setTag] = useState(ownTag);
   const [note, setNote] = useState(session.reflection ?? '');
   const blockId = useId();
   const { date } = clockAt(Date.parse(session.startedAt), session.timeZone ?? undefined);
@@ -74,6 +78,7 @@ function SessionForm({
     const changes: UpdateSession = {};
     if (title.trim() !== session.title) changes.title = title;
     if (goal !== (session.goalId ?? '')) changes.goalId = goal || null;
+    if (!goal && tag !== ownTag) changes.tag = tag;
     if (note.trim() !== (session.reflection ?? '')) changes.reflection = note;
     if (blockKey !== null && blockKey !== (current ? keyOf(current) : '')) {
       const chosen = sameDay.find((one) => keyOf(one) === blockKey);
@@ -136,6 +141,7 @@ function SessionForm({
             ))}
           </select>
         </div>
+        {!goal && <TagField value={tag} onChange={setTag} />}
         {sameDay.length > 0 && (
           <div className="flex flex-col gap-1">
             <Label htmlFor={blockId}>Planned block</Label>
@@ -187,6 +193,7 @@ function SessionForm({
               title: session.title,
               goalId: session.goalId,
               milestoneId: session.milestoneId,
+              tag: ownTag,
             }}
             onStarted={onClose}
           >

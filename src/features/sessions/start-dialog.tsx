@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useGoals } from '../goals/api';
+import { TagField } from '../goals/tag-field';
 import { useSessionLength } from '../settings/preferences';
 import { useTimeFormat } from '../settings/use-clock';
 import { useToday } from '../schedule/api';
@@ -77,12 +78,11 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
   const start = useStartSession();
   const [title, setTitle] = useState('');
   const [goalId, setGoalId] = useState('');
+  const [tag, setTag] = useState<string | null>(null);
   const milestoneFieldId = useId();
   const [milestoneId, setMilestoneId] = useState('');
-  const milestones =
-    goals.data
-      ?.find((goal) => goal.id === goalId)
-      ?.milestones.filter((one) => one.completedAt === null) ?? [];
+  const goal = goals.data?.find((one) => one.id === goalId);
+  const milestones = goal?.milestones.filter((one) => one.completedAt === null) ?? [];
   const [preferred] = useSessionLength();
   const [length, setLength] = useState(preferred);
   // One ID for this form, so pressing Start again after a lost reply starts nothing new.
@@ -121,14 +121,16 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
         >
           <option value="">No goal</option>
           {goals.data
-            ?.filter((goal) => goal.status === 'ACTIVE')
-            .map((goal) => (
-              <option key={goal.id} value={goal.id}>
-                {goal.title}
+            ?.filter((one) => one.status === 'ACTIVE')
+            .map((one) => (
+              <option key={one.id} value={one.id}>
+                {one.title}
               </option>
             ))}
         </select>
+        {goal?.tag && <p className="text-xs text-muted-foreground">Counts as {goal.tag}.</p>}
       </div>
+      {!goal && <TagField value={tag} onChange={setTag} />}
       {milestones.length > 0 && (
         <div className="flex flex-col gap-1">
           <Label htmlFor={milestoneFieldId}>Milestone (optional)</Label>
@@ -164,6 +166,7 @@ function StartForm({ onStarted }: Readonly<{ onStarted: () => void }>) {
               title,
               goalId: goalId || null,
               milestoneId: milestoneId || null,
+              tag: goalId ? null : tag,
               plannedMinutes: length || null,
               record,
             },

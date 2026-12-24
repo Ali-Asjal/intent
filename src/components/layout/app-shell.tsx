@@ -1,10 +1,11 @@
 'use client';
 
-import { PanelLeft, Settings } from 'lucide-react';
+import { PanelLeft } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
+import { Logo } from '@/components/ui/logo';
 import { SessionDock } from '@/features/sessions/session-dock';
 import { AccountSection } from './account';
 import { modes, type Workspace } from './modes';
@@ -13,15 +14,16 @@ import { sidebarId, sidebarToggleId, useSidebar } from './use-sidebar';
 
 type AppShellProps = {
   workspace: Workspace;
-  /** The page title and controls on the left of the header. */
+  /** The page title and controls, on the left of the header. */
   toolbar: ReactNode;
-  /** Page controls on the right, before the workspace switcher. */
+  /** How the page is viewed, on the right before the workspaces. */
   actions?: ReactNode;
-  sidebar: ReactNode;
+  /** Left out by a view that needs the whole width. */
+  sidebar?: ReactNode;
   children: ReactNode;
 };
 
-/** The frame around every workspace: header, sidebar, main area and floating dock. */
+/** The frame around every workspace: header, sidebar, main area and the dock at its foot. */
 export function AppShell({ workspace, toolbar, actions, sidebar, children }: AppShellProps) {
   const { open, wideOpen, narrowOpen, toggle } = useSidebar();
 
@@ -35,22 +37,22 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
       </a>
 
       <header className="flex flex-wrap items-center gap-x-1 gap-y-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:gap-x-3 sm:px-3">
-        <Button
-          id={sidebarToggleId}
-          variant="ghost"
-          size="icon"
-          aria-label="Sidebar"
-          aria-expanded={open}
-          aria-controls={sidebarId}
-          aria-keyshortcuts="Control+B Meta+B"
-          title="Show or hide the sidebar (Ctrl+B)"
-          onClick={toggle}
-        >
-          <PanelLeft aria-hidden />
-        </Button>
-        <span className="hidden font-display text-xl font-semibold tracking-wide sm:inline">
-          Intent
-        </span>
+        {sidebar && (
+          <Button
+            id={sidebarToggleId}
+            variant="ghost"
+            size="icon"
+            aria-label="Sidebar"
+            aria-expanded={open}
+            aria-controls={sidebarId}
+            aria-keyshortcuts="Control+B Meta+B"
+            title="Show or hide the sidebar (Ctrl+B)"
+            onClick={toggle}
+          >
+            <PanelLeft aria-hidden />
+          </Button>
+        )}
+        <Logo className="hidden size-8 sm:block" line={32} />
         {toolbar}
         <div className="ml-auto flex items-center justify-end gap-2 sm:gap-3">
           {actions}
@@ -78,52 +80,40 @@ export function AppShell({ workspace, toolbar, actions, sidebar, children }: App
               );
             })}
           </nav>
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className={cn('max-sm:hidden', workspace === 'settings' && 'bg-muted')}
-          >
-            <Link
-              href="/settings"
-              aria-label="Settings"
-              title="Settings"
-              aria-current={workspace === 'settings' ? 'page' : undefined}
-            >
-              <Settings aria-hidden />
-            </Link>
-          </Button>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-        {/* Below 60rem the dock reaches under the sidebar, so it needs room to scroll clear. */}
-        <aside
-          id={sidebarId}
-          aria-label="Sidebar"
-          className={cn(
-            'flex shrink-0 flex-col gap-6 overflow-y-auto px-4 transition-[max-height,padding,margin,visibility] duration-200 motion-reduce:transition-none md:w-64 md:pt-3 md:pb-36 min-[60rem]:pb-3',
-            narrowOpen ? 'max-md:max-h-[60dvh] max-md:py-3' : 'max-md:invisible max-md:max-h-0',
-            !wideOpen && 'md:invisible md:-ml-64',
-          )}
-        >
-          {sidebar}
-          <AccountSection />
-        </aside>
-        <main
-          id="main"
-          tabIndex={-1}
-          // The sidebar provides the left gap while it is showing.
-          className={cn(
-            'min-h-0 min-w-0 flex-1 scroll-pb-36 overflow-y-auto px-2',
-            wideOpen && 'md:pl-0',
-          )}
-        >
-          {children}
-        </main>
+        {sidebar && (
+          <aside
+            id={sidebarId}
+            aria-label="Sidebar"
+            data-wide-open={wideOpen}
+            className={cn(
+              'flex shrink-0 flex-col gap-6 overflow-y-auto px-4 transition-[max-height,padding,margin,visibility] duration-200 motion-reduce:transition-none md:w-64 md:pt-3',
+              narrowOpen ? 'max-md:max-h-[60dvh] max-md:pt-3' : 'max-md:invisible max-md:max-h-0',
+              !wideOpen && 'md:invisible md:-ml-64',
+            )}
+          >
+            {sidebar}
+            <AccountSection onSettings={workspace === 'settings'} />
+          </aside>
+        )}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <main
+            id="main"
+            tabIndex={-1}
+            // The sidebar provides the left gap while it is showing.
+            className={cn(
+              'min-h-0 min-w-0 flex-1 scroll-pb-36 overflow-y-auto px-2',
+              sidebar && wideOpen && 'md:pl-0',
+            )}
+          >
+            {children}
+          </main>
+          <SessionDock workspace={workspace} />
+        </div>
       </div>
-
-      <SessionDock workspace={workspace} />
     </div>
   );
 }

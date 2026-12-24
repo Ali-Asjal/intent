@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { z } from 'zod';
 import { sessionListSchema } from '../../src/contracts/sessions';
-import { continueAsGuest, finish, timerOnly } from './guest';
+import { continueAsGuest, finish, raiseDock, timerOnly } from './guest';
 
 // Each test starts sessions, and a guest can only run one at a time.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -15,6 +15,7 @@ const dock = (page: Page) => page.getByRole('region', { name: 'Focus session' })
 const focusView = (page: Page, title: string) => page.getByRole('dialog', { name: title });
 
 async function startUnscheduled(page: Page, title: string) {
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   await dialog.getByLabel('What are you working on?').fill(title);
@@ -41,7 +42,8 @@ test('a session can be started, paused, resumed, finished and found again', asyn
   await expect(view).toBeHidden();
   await expect(dock(page).getByRole('button', { name: 'Start session' })).toBeFocused();
 
-  await dock(page).getByRole('link', { name: 'Sessions' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Open history' }).click();
   const done = page.getByRole('list', { name: 'Completed sessions' });
   await expect(done).toContainText('Draft the notes');
   await expect(done).toContainText('Got the outline down');
@@ -139,8 +141,8 @@ test('a discarded session is not kept', async ({ page }) => {
   await view.getByRole('button', { name: 'Yes, discard' }).click();
   await expect(view).toBeHidden();
 
-  await page.goto('/sessions');
-  await expect(page.getByRole('main')).toContainText('No completed sessions this week.');
+  await page.goto('/settings/history');
+  await expect(page.getByRole('main')).toContainText('No completed sessions yet.');
 });
 
 test('a session can be started from a goal and from a block', async ({ page }) => {
@@ -191,7 +193,7 @@ test('a session shows on the calendar as deep work that cannot be moved', async 
 test('a finished session can be renamed, started again and deleted', async ({ page }) => {
   await startUnscheduled(page, 'Rough name');
   await finish(page);
-  await page.goto('/sessions');
+  await page.goto('/settings/history');
 
   await page.getByRole('button', { name: /^Rough name/ }).click();
   const details = page.getByRole('dialog', { name: 'Rough name' });
@@ -213,10 +215,11 @@ test('a finished session can be renamed, started again and deleted', async ({ pa
   await page.getByRole('button', { name: 'Better name' }).click();
   await page.getByRole('button', { name: 'Delete Better name' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByRole('main')).toContainText('No completed sessions this week.');
+  await expect(page.getByRole('main')).toContainText('No completed sessions yet.');
 });
 
 test('a timed session counts down, and the history can be exported', async ({ page }) => {
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   // Twenty-five minutes on the dial: from none, a quarter hour and ten steps.
@@ -235,6 +238,7 @@ test('a timed session counts down, and the history can be exported', async ({ pa
 });
 
 test('the length is set on the dial, where the top means open-ended', async ({ page }) => {
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   const dial = dialog.getByRole('slider', { name: 'Length dial' });
@@ -279,7 +283,10 @@ test.describe('on a phone', () => {
   test('the bottom bar moves between workspaces and starts a session', async ({ page }) => {
     await dock(page).getByRole('link', { name: 'Goals' }).click();
     await expect(page).toHaveURL('/goals');
-    await dock(page).getByRole('link', { name: 'Settings' }).click();
+    await dock(page).getByRole('link', { name: 'Sessions' }).click();
+    await expect(page).toHaveURL('/sessions');
+    await page.getByRole('button', { name: 'Sidebar' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page).toHaveURL('/settings');
     await startUnscheduled(page, 'On the go');
     const overflow = await page.evaluate(
@@ -317,7 +324,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const view = focusView(page, 'Check contrast');
       await finish(page);
       await expect(view).toBeHidden();
-      await page.goto('/sessions');
+      await page.goto('/settings/history');
       await expect(page.getByRole('list', { name: 'Completed sessions' })).toContainText(
         'Check contrast',
       );

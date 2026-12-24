@@ -88,6 +88,7 @@ function toGoal(row: GoalRow, milestones: Milestone[]): Goal {
     id: row.id,
     title: row.title,
     why: row.why,
+    tag: row.tag,
     status: row.status,
     color: toColor(row.color) ?? 'indigo',
     targetDate: row.targetDate && toLocalDate(row.targetDate),
@@ -147,7 +148,7 @@ export async function updateGoal(userId: string, goalId: string, input: UpdateGo
 }
 
 export async function deleteGoal(userId: string, goalId: string) {
-  await requireGoal(userId, goalId);
+  const goal = await requireGoal(userId, goalId);
   const milestones = await db().milestone.findMany({
     where: { userId, goalId },
     select: { id: true },
@@ -157,6 +158,8 @@ export async function deleteGoal(userId: string, goalId: string) {
       userId,
       milestones.map((milestone) => milestone.id),
     ),
+    // Its sessions stay in the history, and so does what kind of work they were.
+    db().focusSession.updateMany({ where: { userId, goalId }, data: { tag: goal.tag } }),
     db().goal.deleteMany({ where: { id: goalId, userId } }),
   ]);
 }
@@ -179,8 +182,9 @@ export async function reorderGoals(userId: string, status: GoalStatus, ids: stri
 }
 
 async function requireGoal(userId: string, goalId: string) {
-  const goal = await db().goal.findFirst({ where: { id: goalId, userId }, select: { id: true } });
+  const goal = await db().goal.findFirst({ where: { id: goalId, userId }, select: { tag: true } });
   if (!goal) throw new NotFoundError();
+  return goal;
 }
 
 export async function createMilestone(

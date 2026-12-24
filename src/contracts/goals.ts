@@ -1,5 +1,6 @@
 import { z } from './zod';
 import { goalColors, goalStatuses } from '@/domain/goals/goal';
+import { cleanTag, suggestedTags, tagLength } from '@/domain/goals/tag';
 
 const title = z
   .string()
@@ -8,10 +9,17 @@ const title = z
   .max(120, 'Keep the title under 120 characters.');
 const why = z.string().trim().max(500, 'Keep the reason under 500 characters.');
 const localDate = z.iso.date();
+export const tagSchema = z
+  .string()
+  .trim()
+  .max(tagLength, `Keep the tag under ${String(tagLength + 1)} characters.`)
+  .nullable()
+  .transform((tag) => (tag === null ? null : cleanTag(tag, suggestedTags)));
 
 export const createGoalSchema = z.strictObject({
   title,
   why: why.nullable().default(null),
+  tag: tagSchema.default(null),
   color: z.enum(goalColors).default('indigo'),
   targetDate: localDate.nullable().default(null),
 });
@@ -20,6 +28,7 @@ export const updateGoalSchema = z
   .strictObject({
     title,
     why: why.nullable(),
+    tag: tagSchema,
     color: z.enum(goalColors),
     targetDate: localDate.nullable(),
     status: z.enum(goalStatuses),
@@ -60,6 +69,7 @@ export const goalSchema = z.object({
   id: z.string(),
   title: z.string(),
   why: z.string().nullable(),
+  tag: z.string().nullable(),
   status: z.enum(goalStatuses),
   color: z.enum(goalColors),
   targetDate: localDate.nullable(),

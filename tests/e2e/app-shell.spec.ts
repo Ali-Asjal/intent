@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { chooseView } from './guest';
+import { chooseView, raiseDock } from './guest';
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -25,7 +25,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme });
 
-    for (const path of ['/', '/today', '/goals', '/sessions', '/settings']) {
+    for (const path of [
+      '/',
+      '/today',
+      '/goals',
+      '/sessions',
+      '/sessions?view=stats',
+      '/settings',
+      '/settings/history',
+    ]) {
       test(`${path} has no accessibility violations`, async ({ page }) => {
         await page.goto(path);
 
@@ -78,21 +86,24 @@ test('the header and dock move between workspaces, each with its own sidebar', a
   await sidebar.getByRole('button', { name: 'Paused' }).click();
   await expect(page.getByRole('main')).toContainText('No paused goals yet.');
 
-  await dock.getByRole('link', { name: 'Sessions' }).click();
+  await expect(dock.getByRole('link')).toHaveCount(0);
+  await modes.getByRole('link', { name: 'Sessions' }).click();
   await expect(page).toHaveURL('/sessions');
-  await expect(dock.getByRole('link', { name: 'Sessions' })).toHaveAttribute(
+  await expect(modes.getByRole('link', { name: 'Sessions' })).toHaveAttribute(
     'aria-current',
     'page',
   );
+  await expect(sidebar.getByRole('heading', { name: 'Show' })).toBeVisible();
+
+  await sidebar.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL('/settings');
   await expect(modes.locator('[aria-current]')).toHaveCount(0);
-  await expect(sidebar.getByRole('heading', { name: 'This week' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
 
   await modes.getByRole('link', { name: 'Calendar' }).click();
   await expect(page).toHaveURL('/today');
 });
 
-test('the header has date controls on the left and both switchers on the right', async ({
+test('the header has the date on the left, then the view and the workspaces on the right', async ({
   page,
 }) => {
   await openCalendar(page);
@@ -106,10 +117,14 @@ test('the header has date controls on the left and both switchers on the right',
   expect(toggle.x).toBeLessThan(20);
   expect(date.x + date.width).toBeLessThan(width / 2);
   expect(views.x).toBeGreaterThan(width / 2);
-  const settings = await boxOf(page.getByRole('link', { name: 'Settings' }));
   expect(views.x + views.width).toBeLessThan(modes.x);
-  expect(modes.x + modes.width).toBeLessThan(settings.x);
-  expect(width - (settings.x + settings.width)).toBeLessThanOrEqual(12);
+  expect(width - (modes.x + modes.width)).toBeLessThanOrEqual(12);
+  await expect(page.getByRole('banner').getByRole('img', { name: 'Intent' })).toBeVisible();
+
+  await page.goto('/sessions');
+  const tabs = await boxOf(page.getByRole('group', { name: 'Sessions view' }));
+  expect(tabs.x).toBeGreaterThan(width / 2);
+  expect(tabs.x + tabs.width).toBeLessThan(modes.x);
 });
 
 test('the sidebar can be hidden, and stays hidden across views and reloads', async ({ page }) => {
@@ -142,26 +157,87 @@ test('the sidebar can be hidden, and stays hidden across views and reloads', asy
   await expect(toggle).toBeFocused();
 });
 
-test('the account controls sit at the bottom of the sidebar', async ({ page }) => {
+test('settings and sign-out stay at the bottom of a long sidebar', async ({ page }) => {
+  // Short enough that the calendar's sidebar has to scroll.
+  await page.setViewportSize({ width: 1280, height: 600 });
   await openCalendar(page);
-  const signOut = await boxOf(page.getByRole('button', { name: 'Sign out' }));
-
-  expect((page.viewportSize()?.height ?? 0) - (signOut.y + signOut.height)).toBeLessThanOrEqual(16);
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+  for (const control of [
+    sidebar.getByRole('link', { name: 'Settings' }),
+    sidebar.getByRole('button', { name: 'Sign out' }),
+  ]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const box = await boxOf(control);
+    expect(600 - (box.y + box.height)).toBeLessThanOrEqual(16);
+  }
 });
 
-test('the dock floats over a canvas that reaches the bottom of the window', async ({ page }) => {
-  for (const path of ['/today', '/goals', '/sessions']) {
-    await page.goto(path);
-    const viewport = page.viewportSize() ?? { width: 0, height: 0 };
-    const main = await boxOf(page.getByRole('main'));
-    const dock = await boxOf(page.getByRole('region', { name: 'Focus session' }));
+test('the dock waits at the bottom edge of the main area and rises when wanted', async ({
+  page,
+}) => {
+  await page.goto('/today');
+  const main = page.getByRole('main');
+  const dock = page.getByRole('region', { name: 'Focus session' });
+  const handle = page.getByRole('button', { name: 'Session controls' });
+  const start = dock.getByRole('button', { name: 'Start session' });
+  const height = page.viewportSize()?.height ?? 0;
+  const middle = async (locator: Locator) => {
+    const box = await boxOf(locator);
+    return box.x + box.width / 2;
+  };
 
-    expect(main.y + main.height).toBe(viewport.height);
-    expect(viewport.height - (dock.y + dock.height)).toBe(56);
-    expect(dock.height).toBeLessThanOrEqual(72);
-    expect(Math.abs(dock.x + dock.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(1);
-    expect(dock.y).toBeGreaterThan(main.y);
+  // Only its top shows, in the middle of the main area whatever the sidebar does.
+  expect((await boxOf(main)).y + (await boxOf(main)).height).toBe(height);
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+  await expect(handle).toHaveText('Start a session');
+  expect(height - (await boxOf(handle)).y).toBeLessThanOrEqual(48);
+  expect(Math.abs((await middle(dock)) - (await middle(main)))).toBeLessThanOrEqual(5);
+  await page.getByRole('button', { name: 'Sidebar' }).click();
+  await expect
+    .poll(async () => Math.abs((await middle(dock)) - (await middle(main))))
+    .toBeLessThanOrEqual(5);
+
+  await handle.hover();
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
+  const box = await boxOf(dock);
+  expect(box.y + box.height).toBe(height);
+  expect(box.height).toBeLessThanOrEqual(96);
+  await page.mouse.move(400, 200);
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+
+  // What it opens is centred over it, not over the whole window.
+  for (const sidebarOpen of [false, true]) {
+    if (sidebarOpen) await page.getByRole('button', { name: 'Sidebar' }).click();
+    await raiseDock(page);
+    // Measured first, because an open dialog hides the page behind it from role queries.
+    const over = await middle(dock);
+    await start.click();
+    const dialog = page.getByRole('dialog', { name: 'Start a session' });
+    expect(Math.abs((await middle(dialog)) - over)).toBeLessThanOrEqual(5);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   }
+  await page.getByRole('banner').click({ position: { x: 600, y: 5 } });
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+
+  // A click holds it up until the next one elsewhere.
+  await handle.click();
+  await page.mouse.move(400, 200);
+  await page.waitForTimeout(400);
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('banner').click({ position: { x: 600, y: 5 } });
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+
+  // Tabbing to what it holds raises it too, without moving the page. Escape puts it away.
+  await handle.focus();
+  await page.keyboard.press('Tab');
+  await expect(start).toBeFocused();
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
+  expect((await boxOf(page.getByRole('banner'))).y).toBe(0);
+  expect((await boxOf(dock)).y + (await boxOf(dock)).height).toBe(height);
+  await page.keyboard.press('Escape');
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+  await expect(handle).toBeFocused();
 });
 
 test('the date and view controls move through the schedule', async ({ page }) => {
@@ -200,7 +276,7 @@ for (const width of [320, 390]) {
       const dock = await boxOf(page.getByRole('region', { name: 'Focus session' }));
       expect(dock.x).toBeGreaterThanOrEqual(0);
       expect(dock.x + dock.width).toBeLessThanOrEqual(width);
-      expect(dock.height).toBeLessThanOrEqual(72);
+      expect(dock.height).toBeLessThanOrEqual(80);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );

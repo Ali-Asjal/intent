@@ -19,10 +19,34 @@
   --primary-foreground: light-dark(#fffaf0, #1d1305);
   --ring: light-dark(#8a4b0f, #e9ab55);
   --scrollbar: light-dark(#c6c0b1, #343945);
+  /* For charts, in this order, which keeps neighbours apart for colour-blind readers. */
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);
+  --series-4: light-dark(#f2a600, #d28e05);
+  --series-5: light-dark(#ee7fac, #e24d8b);
+  --series-6: light-dark(#008a17, #0aac23);
+  --series-7: light-dark(#6a4ce2, #9887ef);
+  --series-8: light-dark(#ec4647, #eb6263);
+  --series-other: light-dark(#8d877a, #83868f);
   --lift:
     inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.05)),
     0 1px 2px light-dark(rgb(60 48 20 / 0.08), rgb(0 0 0 / 0.4)),
     0 16px 32px -20px light-dark(rgb(60 48 20 / 0.3), rgb(0 0 0 / 0.75));
+}
+
+/*
+ * The middle of the main area, for windows drawn over everything. An open sidebar moves it, unless
+ * the focus view covers the sidebar too.
+ */
+:root {
+  --main-center: 50%;
+}
+
+@media (min-width: 48rem) {
+  :root:has(#sidebar[data-wide-open='true']):not(:has([data-focus-view])) {
+    --main-center: calc(50% + 8rem);
+  }
 }
 
 :root[data-theme='light'] {
@@ -48,6 +72,22 @@
   --shadow-lift: var(--lift);
   /* System serifs, so nothing is downloaded. */
   --font-display: 'Palatino Linotype', 'Iowan Old Style', Palatino, P052, 'Book Antiqua', serif;
+  /* A spring that settles after going a little too far. */
+  --ease-spring: linear(
+    0,
+    0.02 3%,
+    0.09 7%,
+    0.34 15%,
+    0.62 23%,
+    0.85 31%,
+    0.99 39%,
+    1.05 47%,
+    1.06 54%,
+    1.04 63%,
+    1.01 74%,
+    0.998 84%,
+    1
+  );
   --animate-calm-in: calm-in 400ms ease-out;
   /* Cards, menus and dialogs. */
   --animate-pop-in: pop-in 140ms cubic-bezier(0.2, 0, 0, 1);

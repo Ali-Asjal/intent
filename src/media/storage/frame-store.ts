@@ -6,6 +6,8 @@ import {
   thinned,
   type Gap,
 } from '@/domain/capture/capture';
+import type { Edit } from '@/domain/timelapse/edit';
+import type { AspectRatio } from '@/domain/timelapse/timelapse';
 
 /**
  * `recording` while the camera should be on, so finding one like that with no tab recording means
@@ -25,13 +27,34 @@ export type Capture = {
   /** Set when the camera is turned off on purpose, so that the wait isn't counted as a gap. */
   resting: boolean;
   gaps: Gap[];
+  /** How its clip has been changed in the studio. The clip itself stays as it was made. */
+  edit?: Edit;
 };
 
 export type Frame = { sessionId: string; seq: number; capturedAt: number; image: Blob };
 
+/** A session's unedited clip. Its details also go to the account, but the file stays here. */
+export type Render = {
+  id: string;
+  sessionId: string;
+  ownerId: string;
+  createdAt: number;
+  video: Blob;
+  width: number;
+  height: number;
+  fps: number;
+  durationMs: number;
+  mimeType: string;
+  aspectRatio: AspectRatio;
+  /** When each frame was taken. Missing from clips made before the studio could edit them. */
+  times?: number[];
+  poster?: Blob;
+};
+
 interface Schema extends DBSchema {
   captures: { key: string; value: Capture; indexes: { ownerId: string } };
   frames: { key: [string, number]; value: Frame };
+  renders: { key: string; value: Render; indexes: { sessionId: string; ownerId: string } };
 }
 
 /**
@@ -51,17 +74,36 @@ export interface FrameStore {
   /** The kept frames' numbers, in order. */
   frameKeys: (sessionId: string) => Promise<number[]>;
   frame: (sessionId: string, seq: number) => Promise<Frame | null>;
+  setEdit: (sessionId: string, edit: Edit) => Promise<void>;
+  /** Deletes a session's frames to free space. Its clip is kept. */
+  removeFrames: (sessionId: string) => Promise<void>;
+  /** Saves a clip in place of any earlier one, unless its recording has been deleted meanwhile. */
+  saveRender: (render: Omit<Render, 'ownerId'>) => Promise<void>;
+  /** This account's clips, newest first. */
+  renders: () => Promise<Render[]>;
+  /** How much room a session's frames take. */
+  frameBytes: (sessionId: string) => Promise<number>;
+  /** Deletes a session's frames, clip and edits. */
   remove: (sessionId: string) => Promise<void>;
   removeAll: () => Promise<void>;
 }
 
 const open = () =>
-  openDB<Schema>('intent-media', 1, {
-    upgrade(database) {
-      database
-        .createObjectStore('captures', { keyPath: 'sessionId' })
-        .createIndex('ownerId', 'ownerId');
-      database.createObjectStore('frames', { keyPath: ['sessionId', 'seq'] });
+  openDB<Schema>('intent-media', 2, {
+    upgrade(database, oldVersion) {
+      if (oldVersion < 1) {
+        database
+          .createObjectStore('captures', { keyPath: 'sessionId' })
+          .createIndex('ownerId', 'ownerId');
+        database.createObjectStore('frames', { keyPath: ['sessionId', 'seq'] });
+      }
+      const renders = database.createObjectStore('renders', { keyPath: 'id' });
+      renders.createIndex('sessionId', 'sessionId');
+      renders.createIndex('ownerId', 'ownerId');
+    },
+    // A newer version of the app in another tab must not be held up by this one.
+    blocking(_current, _next, event) {
+      (event.target as IDBDatabase).close();
     },
   });
 
@@ -94,11 +136,18 @@ export function createFrameStore(ownerId: string, { ceiling = frameCeiling } = {
   };
 
   async function remove(sessionId: string) {
-    const transaction = (await database()).transaction(['captures', 'frames'], 'readwrite');
+    const transaction = (await database()).transaction(
+      ['captures', 'frames', 'renders'],
+      'readwrite',
+    );
     const captures = transaction.objectStore('captures');
     if ((await captures.get(sessionId))?.ownerId === ownerId) {
       await captures.delete(sessionId);
       await transaction.objectStore('frames').delete(framesOf(sessionId));
+      const renders = transaction.objectStore('renders');
+      for (const id of await renders.index('sessionId').getAllKeys(sessionId)) {
+        await renders.delete(id);
+      }
     }
     await transaction.done;
   }
@@ -176,6 +225,8 @@ export function createFrameStore(ownerId: string, { ceiling = frameCeiling } = {
       // Resting afterwards, so that the same wait isn't counted again by the next frame.
       change(sessionId, (capture) => ({ ...withGap(capture, at), resting: true })),
 
+    setEdit: (sessionId, edit) => change(sessionId, (capture) => ({ ...capture, edit })),
+
     async frameKeys(sessionId) {
       if (!(await find(sessionId))) return [];
       const keys = await (await database()).getAllKeys('frames', framesOf(sessionId));
@@ -185,6 +236,45 @@ export function createFrameStore(ownerId: string, { ceiling = frameCeiling } = {
     async frame(sessionId, seq) {
       if (!(await find(sessionId))) return null;
       return (await (await database()).get('frames', [sessionId, seq])) ?? null;
+    },
+
+    async removeFrames(sessionId) {
+      const transaction = (await database()).transaction(['captures', 'frames'], 'readwrite');
+      const captures = transaction.objectStore('captures');
+      const capture = await captures.get(sessionId);
+      if (capture?.ownerId === ownerId) {
+        await transaction.objectStore('frames').delete(framesOf(sessionId));
+        await captures.put({ ...capture, status: 'stopped', frameCount: 0 });
+      }
+      await transaction.done;
+    },
+
+    async saveRender(render) {
+      const transaction = (await database()).transaction(['captures', 'renders'], 'readwrite');
+      const capture = await transaction.objectStore('captures').get(render.sessionId);
+      if (capture?.ownerId !== ownerId) throw new Error('There is no such recording.');
+      const renders = transaction.objectStore('renders');
+      for (const id of await renders.index('sessionId').getAllKeys(render.sessionId)) {
+        await renders.delete(id);
+      }
+      await renders.put({ ...render, ownerId });
+      await transaction.done;
+    },
+
+    async renders() {
+      const all = await (await database()).getAllFromIndex('renders', 'ownerId', ownerId);
+      return all.sort((a, b) => b.createdAt - a.createdAt);
+    },
+
+    async frameBytes(sessionId) {
+      if (!(await find(sessionId))) return 0;
+      const transaction = (await database()).transaction('frames');
+      let total = 0;
+      // One at a time, so that thousands of frames are never all in memory.
+      for await (const cursor of transaction.store.iterate(framesOf(sessionId))) {
+        total += cursor.value.image.size;
+      }
+      return total;
     },
 
     async removeAll() {

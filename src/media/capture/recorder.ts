@@ -55,11 +55,19 @@ type Options = {
   now?: () => number;
   /** Called once the first frame of a session is safely saved. */
   onFirstFrame?: (sessionId: string) => void;
+  /** Called once a followed session has ended and its recording here is closed. */
+  onSessionEnd?: (sessionId: string) => void;
 };
 
 const broken: readonly Phase[] = ['disconnected', 'storage-full', 'failed'];
 
-export function createRecorder({ store, source, now = Date.now, onFirstFrame }: Options) {
+export function createRecorder({
+  store,
+  source,
+  now = Date.now,
+  onFirstFrame,
+  onSessionEnd,
+}: Options) {
   let state = idle;
   let target: RecordedSession | null = null;
   /** The session last looked at, so that its recording can be closed when it ends. */
@@ -131,13 +139,18 @@ export function createRecorder({ store, source, now = Date.now, onFirstFrame }: 
     }
   }
 
-  /** Closes the recording of a session that has ended while the camera was already off. */
+  /**
+   * Closes the recording of a session that has ended while the camera was already off. False if
+   * another tab still has it.
+   */
   async function close(sessionId: string) {
     const capture = await store.find(sessionId);
-    if (!capture || capture.status === 'stopped' || (await source.isBusy())) return;
+    if (!capture || capture.status === 'stopped') return true;
+    if (await source.isBusy()) return false;
     // An interrupted session ends at its last frame, so nothing is missing from it.
     if (broken.includes(state.phase)) await store.noteGap(sessionId, now());
     await store.setStatus(sessionId, 'stopped');
+    return true;
   }
 
   async function reconcile() {
@@ -150,7 +163,8 @@ export function createRecorder({ store, source, now = Date.now, onFirstFrame }: 
       await halt(pausing ? 'paused' : 'stopped');
     }
     if (followed !== null && followed !== wanted?.id) {
-      if (followed !== halted) await close(followed);
+      // The lock this tab has just let go of isn't asked about.
+      if (followed === halted || (await close(followed))) onSessionEnd?.(followed);
       followed = null;
     }
     if (!wanted) {

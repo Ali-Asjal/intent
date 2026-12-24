@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { column, drag, pointAt } from './calendar-page';
-import { chooseView, continueAsGuest, finish, timerOnly } from './guest';
+import { chooseView, continueAsGuest, finish, raiseDock, timerOnly } from './guest';
 
 // How plans, sessions and goals affect one another.
 
@@ -35,6 +35,7 @@ test('a plan is started from the start dialog, and shows the work done on it', a
   await continueAsGuest(page);
   await planNow(page, 'API routes');
   await expect(dock(page)).toContainText('of 1h planned');
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   await page
     .getByRole('region', { name: 'Planned today' })
@@ -78,13 +79,14 @@ test('finishing work on a milestone can complete it, and the goal shows the time
   await expect(page.getByRole('article', { name: 'Ship a portfolio project' })).toContainText(
     'Focused <1m this week, <1m in total',
   );
-  await page.goto('/sessions');
+  await page.goto('/settings/history');
   await expect(page.getByRole('list', { name: 'Completed sessions' })).toContainText('It is live');
 });
 
 test('the start dialog lists what is planned today first', async ({ page }) => {
   await continueAsGuest(page);
   await planNow(page, 'API routes');
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   await dialog.getByLabel('Goal').selectOption({ label: 'Run a 10K' });
@@ -99,6 +101,7 @@ test('the start dialog lists what is planned today first', async ({ page }) => {
 
 test('a session can be put on its block afterwards', async ({ page }) => {
   await continueAsGuest(page);
+  await raiseDock(page);
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   await dialog.getByLabel('What are you working on?').fill('Forgot to link');
@@ -152,7 +155,8 @@ test.describe('on a fixed day', () => {
     expect(await violations(page)).toEqual([]);
 
     await page.getByRole('link', { name: 'Sessions' }).click();
-    await expect(sidebar(page)).toContainText('1 block');
+    await page.getByRole('button', { name: 'Stats' }).click();
+    await expect(page.getByRole('main')).toContainText('1 block');
     await page.getByRole('link', { name: 'Calendar' }).click();
 
     await missed.click();
@@ -233,9 +237,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(blocks.filter({ hasText: ' of 1h 30m' })).not.toHaveCount(0);
       expect(await violations(page)).toEqual([]);
 
-      for (const path of ['/sessions', '/goals']) {
+      for (const [path, text] of [
+        ['/sessions', 'Portfolio project'],
+        ['/sessions?view=stats', 'focused this week'],
+        ['/settings/history', 'Portfolio project'],
+        ['/goals', 'Portfolio project'],
+      ] as const) {
         await page.goto(path);
-        await expect(page.getByRole('main')).toContainText('Portfolio project', {
+        await expect(page.getByRole('main')).toContainText(text, {
           ignoreCase: true,
         });
         await page.waitForLoadState('networkidle');

@@ -212,6 +212,24 @@ describe('goals and milestones', () => {
     });
     expect((await goalsOf(owner)).at(-1)?.id).toBe(goal.id);
 
+    // A change to one thing leaves the rest alone.
+    await call(patchGoal, {
+      cookie: owner.cookie,
+      method: 'PATCH',
+      body: { tag: 'Music' },
+      params,
+    });
+    await call(patchGoal, {
+      cookie: owner.cookie,
+      method: 'PATCH',
+      body: { status: 'ACTIVE' },
+      params,
+    });
+    expect((await goalsOf(owner)).find((one) => one.id === goal.id)).toMatchObject({
+      tag: 'Music',
+      status: 'ACTIVE',
+    });
+
     await call(removeGoal, { cookie: owner.cookie, method: 'DELETE', params });
     expect(await db().milestone.findUnique({ where: { id } })).toBeNull();
   });

@@ -237,3 +237,38 @@ describe('when something goes wrong', () => {
     expect(await store.find(id)).toMatchObject({ status: 'recording' });
   });
 });
+
+describe('telling when a session has ended', () => {
+  async function followed() {
+    const all = await recording();
+    const onSessionEnd = vi.fn();
+    return { ...all, onSessionEnd };
+  }
+
+  it('does, once, whether or not the camera was still on', async () => {
+    for (const cameraOff of [false, true]) {
+      const { store, source, id, active, onSessionEnd } = await followed();
+      const recorder = createRecorder({ store, source, onSessionEnd });
+      await recorder.sync(active);
+      await recorder.record();
+      if (cameraOff) await recorder.turnOff();
+      expect(onSessionEnd).not.toHaveBeenCalled();
+
+      await recorder.sync(null);
+      await recorder.sync(null);
+
+      expect(onSessionEnd).toHaveBeenCalledExactlyOnceWith(id);
+    }
+  });
+
+  it('leaves it to the tab that has the camera', async () => {
+    const { camera, store, source, active, onSessionEnd } = await followed();
+    camera.busy = true;
+    const other = createRecorder({ store, source, onSessionEnd });
+
+    await other.sync(active);
+    await other.sync(null);
+
+    expect(onSessionEnd).not.toHaveBeenCalled();
+  });
+});

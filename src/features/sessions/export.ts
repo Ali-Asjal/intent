@@ -6,10 +6,11 @@ import { segmentsOf } from './api';
 /** Saves the session history as a spreadsheet file. It is made in the browser. */
 export function downloadSessions(sessions: readonly Session[], now: number) {
   const csv = toCsv([
-    ['Title', 'Goal', 'Started', 'Ended', 'Focused minutes', 'Note'],
+    ['Title', 'Goal', 'Tag', 'Started', 'Ended', 'Focused minutes', 'Note'],
     ...sessions.map((session) => [
       session.title,
       session.goalTitle ?? '',
+      session.tag ?? '',
       session.startedAt,
       session.endedAt ?? '',
       String(Math.round(activeMs(segmentsOf(session), now) / 60_000)),
