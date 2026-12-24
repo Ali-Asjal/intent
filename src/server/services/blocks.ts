@@ -120,19 +120,20 @@ export async function listBlocks(userId: string, from: string, to: string): Prom
 }
 
 export async function createBlock(userId: string, input: z.output<typeof createBlockSchema>) {
-  const { date, endDate, repeat, isImportant, goalId, milestoneId, ...fields } = input;
+  const { id, newMilestoneId, date, endDate, repeat, isImportant, goalId, milestoneId, ...fields } =
+    input;
   // Together, so that a task that can't be saved leaves no milestone behind.
-  await db().$transaction(async (tx) => {
+  const save = db().$transaction(async (tx) => {
     const links = await resolveLinks(
       tx,
       userId,
       { goalId: null, milestoneId: null },
       { goalId: goalId ?? undefined, milestoneId: milestoneId ?? undefined },
     );
-    const data = { ...fields, ...links, userId };
+    const data = { ...fields, ...links, id, userId };
     // A new task becomes a new milestone on its goal.
     if (data.kind === 'TASK' && data.milestoneId === null) {
-      data.milestoneId = await addMilestone(tx, userId, data.goalId, data.title);
+      data.milestoneId = await addMilestone(tx, userId, data.goalId, data.title, newMilestoneId);
     }
 
     if (repeat === 'none') {
@@ -150,16 +151,33 @@ export async function createBlock(userId: string, input: z.output<typeof createB
       });
     }
   });
+
+  try {
+    await save;
+  } catch (error) {
+    if (!isDuplicate(error)) throw error;
+    // Sent twice, which is fine, unless the ID belongs to something else.
+    const where = { id, userId };
+    const saved =
+      (await db().timeBlock.findFirst({ where })) ?? (await db().blockSeries.findFirst({ where }));
+    if (!id || !saved) throw new NotFoundError();
+  }
 }
 
-async function addMilestone(tx: Database, userId: string, goalId: string | null, title: string) {
+async function addMilestone(
+  tx: Database,
+  userId: string,
+  goalId: string | null,
+  title: string,
+  newId?: string,
+) {
   if (goalId === null) throw new InvalidRequestError('Choose a goal for this task.');
   const { _max } = await tx.milestone.aggregate({
     where: { userId, goalId },
     _max: { position: true },
   });
   const { id } = await tx.milestone.create({
-    data: { userId, goalId, title, position: (_max.position ?? -1) + 1 },
+    data: { id: newId, userId, goalId, title, position: (_max.position ?? -1) + 1 },
     select: { id: true },
   });
   return id;
@@ -440,10 +458,20 @@ async function updateEveryDay(
   }
 }
 
-export const updateSeries = (
+export async function updateSeries(userId: string, seriesId: string, input: UpdateSeries) {
+  try {
+    await changeSeries(userId, seriesId, input);
+  } catch (error) {
+    // The ID offered for the new series is taken.
+    if (isDuplicate(error)) throw new NotFoundError();
+    throw error;
+  }
+}
+
+const changeSeries = (
   userId: string,
   seriesId: string,
-  { from, all, date: newDate, ...changes }: UpdateSeries,
+  { from, all, nextId, date: newDate, ...changes }: UpdateSeries,
 ) =>
   db().$transaction(async (tx) => {
     const { series, stored } = await requireOccurrence(tx, userId, seriesId, from);
@@ -451,7 +479,7 @@ export const updateSeries = (
       throw new InvalidRequestError('Only one day of this repeat can move to another day.');
     }
     if (all) await updateEveryDay(tx, userId, series, from, newDate, changes);
-    else await updateFollowing(tx, userId, { series, stored, from, newDate, changes });
+    else await updateFollowing(tx, userId, { series, stored, from, newDate, nextId, changes });
   });
 
 /** Ends the series the day before `from`, and starts a changed one there. */
@@ -463,12 +491,14 @@ async function updateFollowing(
     stored,
     from,
     newDate,
+    nextId: chosenId,
     changes,
   }: {
     series: SeriesRow;
     stored: BlockRow | null;
     from: string;
     newDate: string | undefined;
+    nextId: string | undefined;
     changes: UpdateBlock;
   },
 ) {
@@ -494,6 +524,7 @@ async function updateFollowing(
   const { id: nextId } = await tx.blockSeries.create({
     data: {
       ...next,
+      id: chosenId,
       userId,
       weekdays: split.next.weekdays,
       startsOn: toDate(split.next.startsOn),

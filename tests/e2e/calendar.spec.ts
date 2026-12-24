@@ -32,6 +32,7 @@ test('a milestone can be added to the calendar as a repeat and removed', async (
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await block.click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Delete all events' }).click();
   await expect(block).toHaveCount(0);
 });

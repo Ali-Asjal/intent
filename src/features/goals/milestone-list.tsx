@@ -256,7 +256,7 @@ function MilestoneRow({ milestone, goalId, onMove, onChange, onDelete }: Milesto
             side="bottom"
             align="start"
             aria-label={`Move ${milestone.title}`}
-            className="z-50 flex flex-col rounded-lg border bg-raised p-1 shadow-xl"
+            className="animate-pop-in z-50 flex flex-col rounded-lg border bg-raised p-1 shadow-xl"
           >
             {([-1, 1] as const).map((step) => (
               <Button

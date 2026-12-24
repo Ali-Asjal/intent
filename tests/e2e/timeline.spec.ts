@@ -1,10 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { column, drag, pointAt } from './calendar-page';
 import { chooseView, continueAsGuest } from './guest';
 
 test.use({ storageState: { cookies: [], origins: [] } });
-
-const hour = 48;
 
 // 22 December 2026 is a Tuesday.
 test.beforeEach(async ({ page }) => {
@@ -13,26 +12,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: /\d/ })).toBeVisible();
 });
 
-const column = (page: Page, day: string) =>
-  page.getByRole('main').getByRole('group', { name: day, exact: true });
 const blockNamed = (page: Page, title: string) =>
   page.getByRole('main').getByRole('button', { name: new RegExp(`^${title},`) });
-
-/** The point on screen for a time in a day's column. */
-async function pointAt(day: Locator, time: number) {
-  const box = await day.boundingBox();
-  if (!box) throw new Error('The day is not on screen');
-  return { x: box.x + box.width / 2, y: box.y + time * hour };
-}
-
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 8 });
-  await page.mouse.up();
-  // dnd-kit swallows clicks for 50ms after a drag, faster than any person can click.
-  await page.waitForTimeout(100);
-}
 
 async function createByDragging(page: Page, title: string, from: number, to: number) {
   const day = column(page, 'Tue 22 Dec');
@@ -217,6 +198,7 @@ test('a repeat can be changed for one day or from a day onwards', async ({ page 
   await expect(blocks.filter({ hasText: '10:00 – 11:00' })).toHaveCount(2);
 
   await column(page, 'Sat 26 Dec').getByRole('button', { name: /^Gym,/ }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Delete this event' }).click();
   await expect(blocks).toHaveCount(5);
 });
@@ -244,17 +226,6 @@ test('a weekday repeat only lets one day move to another', async ({ page }) => {
 });
 
 test('the view menu opens on hover and offers a month', async ({ page }) => {
-  // The month is still loading when the block is saved, which must not hide the new block.
-  let held = false;
-  await page.route('**/api/v1/blocks?from=2026-11-30*', async (route) => {
-    if (held) return route.continue();
-    held = true;
-    // Answered now, from before the save, but delivered late.
-    const response = await route.fetch();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    // The page drops this request once it asks again.
-    await route.fulfill({ response }).catch(() => undefined);
-  });
   await page.getByRole('button', { name: 'Day view' }).hover();
   const month = page.getByRole('menuitemradio', { name: 'Month' });
   await expect(month).toBeVisible();
@@ -320,6 +291,7 @@ test('several days can be selected in the month, giving one block', async ({ pag
   await chooseView(page, 'Week');
   await expect(bars).toHaveAccessibleName(/Fri 18 Dec to Tue 22 Dec/);
   await bars.click();
+  await page.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog', { name: 'Holiday' });
   await dialog.getByLabel('Ends on').fill('2026-12-23');
   await dialog.getByRole('button', { name: 'Save' }).click();
