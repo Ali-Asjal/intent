@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { column, drag, pointAt } from './calendar-page';
-import { chooseView, continueAsGuest, finish } from './guest';
+import { chooseView, continueAsGuest, finish, timerOnly } from './guest';
 
 // How plans, sessions and goals affect one another.
 
@@ -31,18 +31,23 @@ async function planNow(page: Page, title: string) {
   await expect(form).toBeHidden();
 }
 
-test('a plan is started from the dock, and shows the work done on it', async ({ page }) => {
+test('a plan is started from the start dialog, and shows the work done on it', async ({ page }) => {
   await continueAsGuest(page);
   await planNow(page, 'API routes');
   await expect(dock(page)).toContainText('of 1h planned');
-  await dock(page).getByRole('button', { name: 'Start: API routes' }).click();
+  await dock(page).getByRole('button', { name: 'Start session' }).click();
+  await page
+    .getByRole('region', { name: 'Planned today' })
+    .getByRole('button', { name: /^API routes/ })
+    .click();
+  await timerOnly(page);
 
   const view = page.getByRole('dialog', { name: 'API routes' });
   await expect(view).toContainText('left');
   await expect(page).toHaveTitle(/left · API routes$/);
   await finish(page);
   await expect(page).toHaveTitle('Today · Intent');
-  await expect(dock(page).getByRole('button', { name: 'Start: API routes' })).toBeFocused();
+  await expect(dock(page).getByRole('button', { name: 'Start session' })).toBeFocused();
 
   const block = blockNamed(page, 'API routes');
   await expect(block).toHaveCount(1);
@@ -60,6 +65,7 @@ test('finishing work on a milestone can complete it, and the goal shows the time
   await continueAsGuest(page);
   await page.goto('/goals');
   await page.getByRole('button', { name: 'Start session: Put it online' }).click();
+  await timerOnly(page);
   await page.getByRole('button', { name: 'Finish session' }).click();
   const wrapUp = page.getByRole('dialog', { name: 'Session finished' });
   await expect(wrapUp).toContainText('Put it online');
@@ -79,7 +85,7 @@ test('finishing work on a milestone can complete it, and the goal shows the time
 test('the start dialog lists what is planned today first', async ({ page }) => {
   await continueAsGuest(page);
   await planNow(page, 'API routes');
-  await dock(page).getByRole('button', { name: 'Start something else' }).click();
+  await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   await dialog.getByLabel('Goal').selectOption({ label: 'Run a 10K' });
   await expect(dialog.getByLabel('Milestone')).toContainText('Run 5 km without stopping');
@@ -87,6 +93,7 @@ test('the start dialog lists what is planned today first', async ({ page }) => {
 
   const planned = dialog.getByRole('region', { name: 'Planned today' });
   await planned.getByRole('button', { name: /^API routes/ }).click();
+  await timerOnly(page);
   await expect(page.getByRole('dialog', { name: 'API routes' })).toBeVisible();
 });
 
@@ -95,7 +102,7 @@ test('a session can be put on its block afterwards', async ({ page }) => {
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   await dialog.getByLabel('What are you working on?').fill('Forgot to link');
-  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
+  await timerOnly(page);
   await finish(page);
   await planNow(page, 'API routes');
   await expect(blockNamed(page, 'API routes')).not.toHaveAccessibleName(/worked/);

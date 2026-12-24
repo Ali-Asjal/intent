@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { continueAsGuest, finish } from './guest';
+import { continueAsGuest, finish, timerOnly } from './guest';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -45,6 +45,7 @@ test('the content security policy lets every page work and stops the rest', asyn
   }
   await page.goto('/goals');
   await page.getByRole('button', { name: 'Start session: Put it online' }).click();
+  await timerOnly(page);
   await finish(page);
   expect(blocked).toEqual([]);
   expect(failures).toEqual([]);

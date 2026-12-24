@@ -16,6 +16,7 @@ import {
   type UpdateSession,
 } from '@/contracts/sessions';
 import { isLive, type Segment } from '@/domain/sessions/session';
+import { announceSessions, useRecorder } from '../recording/context';
 import { useNow } from '../schedule/use-now';
 import { refresh, send } from '../api-client';
 
@@ -84,18 +85,26 @@ async function showSession(queryClient: QueryClient, userId: string, session: Se
 export function useStartMutation(onStarted: () => void) {
   const queryClient = useQueryClient();
   const { id } = useAccount();
+  const recorder = useRecorder();
   return useMutation({
-    mutationFn: async (input: StartSession) => {
+    mutationFn: async (request: StartSession & { record: boolean }) => {
+      // Whether to record stays in the browser.
+      const input: StartSession & { record?: boolean } = { ...request };
+      delete input.record;
       const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
       return readSession(await send('/sessions', 'POST', { ...input, timeZone }));
     },
     retry,
-    onSuccess: async (session) => {
+    onSuccess: async (session, { record }) => {
+      if (record) void recorder.recordWhenStarted(session.id);
       await showSession(queryClient, id, session);
       onStarted();
     },
     // Not waited for. Blocks too, because a day of a repeat becomes a block of its own.
-    onSettled: () => void refresh(queryClient, ['sessions', 'blocks']),
+    onSettled: () => {
+      announceSessions();
+      void refresh(queryClient, ['sessions', 'blocks']);
+    },
   });
 }
 
@@ -103,12 +112,15 @@ export type SessionChange =
   | { action: 'pause' | 'resume' | 'discard' }
   /** `endedAt` is when the work stopped, if that was before now. */
   | { action: 'complete'; reflection?: string; endedAt?: string }
+  /** Ends a session whose recording was interrupted, when it stopped. */
+  | { action: 'recover'; endedAt: string }
   | { action: 'note'; reflection: string };
 
 /** `onFinished` is called even if what asked has gone by then, as the focus view has. */
 export function useSessionChange(sessionId: string, onFinished?: (session: Session) => void) {
   const queryClient = useQueryClient();
   const { id } = useAccount();
+  const recorder = useRecorder();
   return useMutation({
     // One at a time, so that an older note can never land after a newer one.
     scope: { id: `session:${sessionId}` },
@@ -121,26 +133,37 @@ export function useSessionChange(sessionId: string, onFinished?: (session: Sessi
       const body =
         change.action === 'complete'
           ? { reflection: change.reflection, endedAt: change.endedAt }
-          : undefined;
+          : change.action === 'recover'
+            ? { endedAt: change.endedAt }
+            : undefined;
       return readSession(await send(`${path}/${change.action}`, 'POST', body, { keepalive: true }));
     },
     retry,
     onSuccess: async (session) => {
+      // A discarded session's footage goes with it.
+      if (session.status === 'DISCARDED') await recorder.remove(session.id);
       await showSession(queryClient, id, session);
       onFinished?.(session);
     },
-    onSettled: () => void refresh(queryClient, ['sessions']),
+    onSettled: () => {
+      announceSessions();
+      void refresh(queryClient, ['sessions']);
+    },
   });
 }
 
 /** Edits or deletes a session from the history. `null` deletes it. */
 export function useSessionEdit(sessionId: string) {
   const queryClient = useQueryClient();
+  const recorder = useRecorder();
   return useMutation({
     mutationFn: (changes: UpdateSession | null) =>
       changes
         ? send(`/sessions/${sessionId}`, 'PATCH', changes)
         : send(`/sessions/${sessionId}`, 'DELETE'),
+    onSuccess: async (_, changes) => {
+      if (changes === null) await recorder.remove(sessionId);
+    },
     // Blocks too, because a day of a repeat becomes a block of its own when it is linked.
     onSettled: () => refresh(queryClient, ['sessions', 'blocks']),
   });

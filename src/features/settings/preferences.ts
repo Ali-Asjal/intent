@@ -1,19 +1,15 @@
 'use client';
 
-import { useStoredChoice, useStoredFlag } from '@/components/layout/browser-state';
-
-export const sessionLengths = ['0', '25', '50', '90'] as const;
-
-export const lengthLabels: Record<(typeof sessionLengths)[number], string> = {
-  '0': 'Open-ended',
-  '25': '25 minutes',
-  '50': '50 minutes',
-  '90': '90 minutes',
-};
+import { useStoredFlag, useStoredText } from '@/components/layout/browser-state';
+import { readLength } from '@/domain/sessions/length';
 
 /** The length a new session is offered. `0` runs until it is finished. */
 export function useSessionLength() {
-  return useStoredChoice('intent:session-length', sessionLengths, '0');
+  const [stored, setStored] = useStoredText('intent:session-length');
+  const setLength = (minutes: number) => {
+    setStored(String(minutes));
+  };
+  return [readLength(stored), setLength] as const;
 }
 
 export function useShowSessions() {

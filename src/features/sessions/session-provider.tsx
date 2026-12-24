@@ -2,6 +2,7 @@
 
 import { createContext, use, useState, type ReactNode } from 'react';
 import type { Session } from '@/contracts/sessions';
+import { RecordingProvider } from '../recording/recording-provider';
 import { useStartMutation, useTodaySessions } from './api';
 import { FocusView } from './focus-view';
 import { StillWorking } from './still-working';
@@ -24,41 +25,43 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
   const offset = data?.offset ?? 0;
 
   return (
-    <FocusViewContext
-      value={{
-        show: () => {
-          setMinimised(false);
-        },
-      }}
-    >
-      {children}
-      {live && <TabTimer session={live} offset={offset} />}
-      {live && !minimised && (
-        <FocusView
-          key={live.id}
-          session={live}
-          offset={offset}
-          onMinimise={() => {
-            setMinimised(true);
-          }}
-          onFinished={setFinished}
-        />
-      )}
-      {live && (
-        <StillWorking
-          key={`check:${live.id}`}
-          session={live}
-          offset={offset}
-          onFinished={setFinished}
-        />
-      )}
-      <WrapUp
-        session={finished}
-        onClose={() => {
-          setFinished(null);
+    <RecordingProvider>
+      <FocusViewContext
+        value={{
+          show: () => {
+            setMinimised(false);
+          },
         }}
-      />
-    </FocusViewContext>
+      >
+        {children}
+        {live && <TabTimer session={live} offset={offset} />}
+        {live && !minimised && (
+          <FocusView
+            key={live.id}
+            session={live}
+            offset={offset}
+            onMinimise={() => {
+              setMinimised(true);
+            }}
+            onFinished={setFinished}
+          />
+        )}
+        {live && (
+          <StillWorking
+            key={`check:${live.id}`}
+            session={live}
+            offset={offset}
+            onFinished={setFinished}
+          />
+        )}
+        <WrapUp
+          session={finished}
+          onClose={() => {
+            setFinished(null);
+          }}
+        />
+      </FocusViewContext>
+    </RecordingProvider>
   );
 }
 

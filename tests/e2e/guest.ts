@@ -26,6 +26,10 @@ export async function continueAsGuest(page: Page, { week = false } = {}) {
   await page.unroute(signIn);
 }
 
+/** Answers how the session being started should run. */
+export const timerOnly = (page: Page) =>
+  page.getByRole('button', { name: 'Start timer only' }).click();
+
 /** Finishes the running session and closes the look back at it. */
 export async function finish(page: Page) {
   await page.getByRole('button', { name: 'Finish session' }).click();

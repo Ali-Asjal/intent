@@ -16,8 +16,9 @@ import { send } from '../api-client';
 import { ErrorMessage } from '../goals/controls';
 import { useSessions } from '../sessions/api';
 import { downloadSessions } from '../sessions/export';
+import { LengthPicker } from '../sessions/length-picker';
 import { views } from '../schedule/view-picker';
-import { lengthLabels, sessionLengths, useSessionLength, useShowSessions } from './preferences';
+import { useSessionLength, useShowSessions } from './preferences';
 import { useClock } from './use-clock';
 import { useTheme } from './use-theme';
 
@@ -94,12 +95,9 @@ export function SettingsScreen() {
           </Section>
 
           <Section title="Sessions">
-            <Choice
-              label="Default session length"
-              value={length}
-              options={sessionLengths.map((value) => [value, lengthLabels[value]] as const)}
-              onChange={setLength}
-            />
+            <div className="py-3">
+              <LengthPicker value={length} onChange={setLength} label="Default session length" />
+            </div>
           </Section>
 
           <Section title="Data">

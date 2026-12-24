@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { z } from 'zod';
 import { sessionListSchema } from '../../src/contracts/sessions';
-import { continueAsGuest, finish } from './guest';
+import { continueAsGuest, finish, timerOnly } from './guest';
 
 // Each test starts sessions, and a guest can only run one at a time.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -18,7 +18,7 @@ async function startUnscheduled(page: Page, title: string) {
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
   await dialog.getByLabel('What are you working on?').fill(title);
-  await dialog.getByRole('button', { name: 'Start' }).click();
+  await timerOnly(page);
   await expect(focusView(page, title)).toBeVisible();
 }
 
@@ -146,6 +146,7 @@ test('a discarded session is not kept', async ({ page }) => {
 test('a session can be started from a goal and from a block', async ({ page }) => {
   await page.goto('/goals');
   await page.getByRole('button', { name: 'Start session for Run a 10K' }).click();
+  await timerOnly(page);
   const goalView = focusView(page, 'Run a 10K');
   await finish(page);
   await expect(goalView).toBeHidden();
@@ -166,6 +167,7 @@ test('a session can be started from a goal and from a block', async ({ page }) =
     .getByRole('dialog', { name: 'Stretching' })
     .getByRole('button', { name: 'Start session' })
     .click();
+  await timerOnly(page);
   await expect(focusView(page, 'Stretching')).toContainText('planned');
 });
 
@@ -203,6 +205,7 @@ test('a finished session can be renamed, started again and deleted', async ({ pa
 
   await page.getByRole('button', { name: 'Better name' }).click();
   await page.getByRole('button', { name: 'Start again' }).click();
+  await timerOnly(page);
   const view = focusView(page, 'Better name');
   await view.getByRole('button', { name: 'Discard session' }).click();
   await view.getByRole('button', { name: 'Yes, discard' }).click();
@@ -216,8 +219,11 @@ test('a finished session can be renamed, started again and deleted', async ({ pa
 test('a timed session counts down, and the history can be exported', async ({ page }) => {
   await dock(page).getByRole('button', { name: 'Start session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a session' });
-  await dialog.getByLabel('Length').selectOption({ label: '25 minutes' });
-  await dialog.getByRole('button', { name: 'Start' }).click();
+  // Twenty-five minutes on the dial: from none, a quarter hour and ten steps.
+  const dial = dialog.getByRole('slider', { name: 'Length dial' });
+  await dial.press('PageUp');
+  for (let step = 0; step < 10; step += 1) await dial.press('ArrowUp');
+  await timerOnly(page);
   const view = focusView(page, 'Focus session');
   await expect(view).toContainText(/planned 25m · 2\d:\d\d left/);
   await finish(page);
@@ -226,6 +232,29 @@ test('a timed session counts down, and the history can be exported', async ({ pa
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Session history/ }).click();
   expect((await download).suggestedFilename()).toBe('intent-sessions.csv');
+});
+
+test('the length is set on the dial, where the top means open-ended', async ({ page }) => {
+  await dock(page).getByRole('button', { name: 'Start session' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Start a session' });
+  const dial = dialog.getByRole('slider', { name: 'Length dial' });
+  await expect(dial).toHaveAttribute('aria-valuetext', 'Open-ended');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // The right of the dial is a quarter turn: two hours.
+  const box = await dial.boundingBox();
+  if (!box) throw new Error('No dial');
+  await page.mouse.click(box.x + box.width * 0.85, box.y + box.height / 2);
+  await expect(dial).toHaveAttribute('aria-valuetext', '2h');
+  // A pointer draws no focus ring. The keyboard does.
+  await expect(dial).toHaveCSS('outline-style', 'none');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.15);
+  await expect(dial).toHaveAttribute('aria-valuetext', 'Open-ended');
+  await dial.press('PageUp');
+  await dial.press('ArrowUp');
+  await expect(dial).not.toHaveCSS('outline-style', 'none');
+  await timerOnly(page);
+  await expect(page.getByText('planned 16m')).toBeVisible();
 });
 
 test('a chosen theme applies at once and survives a reload', async ({ page }) => {
