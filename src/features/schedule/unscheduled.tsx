@@ -77,6 +77,7 @@ function Item({ milestone }: Readonly<{ milestone: DraggedMilestone }>) {
   });
   return (
     <li
+      data-dragging={isDragging || undefined}
       className={cn('flex items-center rounded-md pl-1 hover:bg-muted', isDragging && 'opacity-40')}
     >
       <span

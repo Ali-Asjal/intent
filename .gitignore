@@ -42,3 +42,6 @@ benchmarks/*/results/
 
 # generated code
 src/server/db/generated/
+
+# fonts whose licence doesn't allow sharing the file, fetched by `npm run fonts`
+public/fonts/satoshi*

@@ -9,7 +9,7 @@ export function Canvas({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex min-h-full flex-col rounded-t-xl border border-b-0 bg-card pb-36',
+        'flex min-h-full animate-fade-in flex-col rounded-t-xl border border-b-0 bg-card pb-36',
         className,
       )}
       {...props}

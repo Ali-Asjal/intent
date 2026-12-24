@@ -67,7 +67,7 @@ export function CameraPanel({ onRecover, recovering }: Readonly<CameraPanelProps
       {/* Announced, but not a second status beside the timer's. */}
       <p aria-live="polite" className="flex items-center gap-2 text-muted-foreground">
         {phase === 'recording' && (
-          <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-red-600" />
+          <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-alert" />
         )}
         {messages[phase]}
       </p>

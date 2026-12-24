@@ -72,12 +72,25 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Starts at today where a week is wider than the screen.
+  const several = days.length > 1;
+  useLayoutEffect(() => {
+    if (several && days.includes(today)) elements.bringDay(today);
+    // Only on opening the week, not each time its days change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [several]);
+
   return (
     <div
       ref={(element) => {
         elements.setScroller(element);
       }}
-      className="min-h-0 flex-1 scroll-pt-28 scroll-pb-36 overflow-auto rounded-t-xl"
+      className={cn(
+        'min-h-0 flex-1 scroll-pt-28 scroll-pb-36 scroll-pl-11 overflow-auto overscroll-contain rounded-t-xl',
+        // Sideways turns the page here, which the browser would take as going back. Not where the
+        // week has to scroll that way.
+        several ? 'md:touch-pan-y' : 'touch-pan-y',
+      )}
     >
       <p id={instructions} className="sr-only">
         Arrow keys move this block and Shift with up or down changes its length. Press Enter to save
@@ -86,7 +99,7 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
       <div
         className={cn(
           'flex min-h-full flex-col [--hours:2.75rem] sm:[--hours:3.5rem]',
-          days.length > 1 && 'min-w-[44rem]',
+          several && 'min-w-[44rem]',
         )}
       >
         <div
@@ -96,19 +109,21 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
           className="sticky top-0 z-20 grid border-b bg-card"
           style={columns}
         >
-          <span />
+          {/* On phones the page's title says which day it is. */}
+          <span className={cn('sticky left-0 z-20 bg-card', !several && 'max-sm:hidden')} />
           {days.map((day) => (
             <h2
               key={day}
               aria-current={day === today ? 'date' : undefined}
               className={cn(
-                'border-l py-2 text-center text-sm font-medium',
-                day === today ? 'text-primary' : 'text-muted-foreground',
+                'border-l py-2 text-center text-sm font-medium whitespace-nowrap pointer-coarse:py-1',
+                !several && 'max-sm:hidden',
+                day === today ? 'text-highlight' : 'text-muted-foreground',
               )}
             >
               <button
                 type="button"
-                className="cursor-pointer rounded-md px-2 hover:bg-muted"
+                className="cursor-pointer rounded-md px-1 hover:bg-muted sm:px-2 pointer-coarse:min-h-10"
                 onClick={() => {
                   props.onShowDay(day);
                 }}
@@ -117,12 +132,14 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
               </button>
             </h2>
           ))}
-          <span className="self-center pr-2 text-right text-xs text-muted-foreground">All day</span>
+          <span className="sticky left-0 z-20 flex items-center justify-end self-stretch bg-card pr-2 text-xs whitespace-nowrap text-muted-foreground">
+            All day
+          </span>
           <AllDayRow instructions={instructions} {...props} />
         </div>
 
         <div className="grid shrink-0" style={{ ...columns, height: 24 * hourHeight }}>
-          <div aria-hidden className="relative">
+          <div aria-hidden className="sticky left-0 z-[15] bg-card">
             {hours.slice(1).map((hour) => (
               <span
                 key={hour}
@@ -161,7 +178,7 @@ export function TimeGrid(props: Readonly<TimeGridProps>) {
           className="grid min-h-36 flex-1"
           style={columns}
         >
-          <div className="relative">
+          <div className="sticky left-0 z-[15] bg-card">
             <span className="absolute right-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted-foreground">
               {formatHour(24)}
             </span>
@@ -224,7 +241,7 @@ function AllDayRow({ instructions, ...props }: TimeGridProps & { instructions: s
           <button
             type="button"
             aria-label={`Add an all-day block on ${dayFormat.format(day)}`}
-            className="flex flex-1 cursor-pointer items-end justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-100"
+            className="flex flex-1 cursor-pointer items-end justify-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-60"
             {...selection.cellProps(day)}
           >
             <Plus aria-hidden className="mb-1 size-4" />
@@ -398,10 +415,10 @@ function DayColumn({
       {day === today && (
         <div
           data-testid="now-line"
-          className="pointer-events-none absolute inset-x-0 z-10 h-0.5 -translate-y-1/2 bg-rose-500"
+          className="pointer-events-none absolute inset-x-0 z-10 h-0.5 -translate-y-1/2 bg-alert"
           style={{ top: percent(nowMinute) }}
         >
-          <span aria-hidden className="absolute -top-1 -left-1 size-2.5 rounded-full bg-rose-500" />
+          <span aria-hidden className="absolute -top-1 -left-1 size-2.5 rounded-full bg-alert" />
           <span className="sr-only">Current time {formatTime(nowMinute)}</span>
         </div>
       )}
@@ -420,7 +437,7 @@ function Ghost({ slot, title, fill }: { slot: Timed; title: string; fill: string
       aria-hidden
       data-testid="preview"
       className={cn(
-        'pointer-events-none absolute inset-x-px z-10 flex overflow-hidden rounded-md px-1.5 text-xs shadow-xl ring-2 ring-ring',
+        'pointer-events-none absolute inset-x-px z-10 flex overflow-hidden rounded-md px-1.5 text-xs shadow-float ring-2 ring-ring',
         short ? 'items-center gap-2 leading-none whitespace-nowrap' : 'flex-col',
         fill,
       )}
@@ -543,7 +560,7 @@ function BlockCard({
           onCommit();
         }}
         className={cn(
-          'flex w-full cursor-pointer overflow-hidden rounded-md px-1.5 text-left text-xs shadow-sm hover:brightness-110',
+          'flex w-full cursor-pointer overflow-hidden rounded-md px-1.5 text-left text-xs transition-[filter,opacity] hover:brightness-108',
           !recorded && 'touch-manipulation select-none',
           style ? 'h-full' : 'items-center py-0.5',
           style && (short ? 'items-center gap-2 leading-none' : 'flex-col'),
@@ -570,7 +587,7 @@ function BlockCard({
           aria-label={`Done: ${block.title}, ${dayFormat.format(block.date)}`}
           disabled={block.milestoneId === null}
           className={cn(
-            'absolute top-0.5 left-1 flex size-5 cursor-pointer items-center justify-center rounded-full hover:bg-black/15',
+            'absolute top-0.5 left-1 flex size-5 cursor-pointer items-center before:absolute before:-inset-2 pointer-fine:before:hidden justify-center rounded-full hover:bg-black/15',
             block.result?.state === 'missed' ? 'text-muted-foreground' : 'text-neutral-950',
           )}
           onClick={() => {
@@ -591,7 +608,7 @@ function BlockCard({
           aria-hidden
           data-testid="resize-handle"
           {...resizeListeners}
-          className="absolute inset-x-1 bottom-0 h-2 cursor-ns-resize touch-none"
+          className="absolute inset-x-1 bottom-0 h-2 cursor-ns-resize touch-none pointer-coarse:h-3"
         />
       )}
     </div>

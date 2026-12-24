@@ -22,7 +22,8 @@ export async function continueAsGuest(page: Page, { week = false } = {}) {
   }
   await page.goto('/');
   await page.getByRole('button', { name: 'Continue as guest' }).click();
-  await expect(page).toHaveURL('/today');
+  // The local database takes one connection, so guests made at the same moment wait in line.
+  await expect(page).toHaveURL('/today', { timeout: 15_000 });
   await page.unroute(signIn);
 }
 

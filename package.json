@@ -20,7 +20,8 @@
     "test:e2e": "playwright test",
     "bench:media": "node benchmarks/media/run.ts",
     "prepare": "husky",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node scripts/fonts.ts",
+    "fonts": "node scripts/fonts.ts",
     "db:start": "prisma dev --detach --name intent",
     "db:stop": "prisma dev stop intent",
     "db:migrate": "prisma migrate dev",
@@ -73,5 +74,9 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   }
 }

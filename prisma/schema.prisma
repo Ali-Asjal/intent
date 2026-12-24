@@ -207,6 +207,12 @@ enum CaptureMode {
   RECORDER
 }
 
+enum TimerMode {
+  STOPWATCH
+  COUNTDOWN
+  POMODORO
+}
+
 // Times are exact instants, because a session records what happened. A migration adds two partial
 // indexes: one running or paused session per user, and one open segment per session.
 model FocusSession {
@@ -217,6 +223,12 @@ model FocusSession {
   startedAt      DateTime
   endedAt        DateTime?
   plannedMinutes Int?
+  timerMode      TimerMode        @default(STOPWATCH)
+  // Only for a pomodoro. Which round it is on is worked out from the segments.
+  focusMinutes     Int?
+  breakMinutes     Int?
+  longBreakMinutes Int?
+  longBreakEvery   Int?
   timeZone       String? // where it was started, such as Europe/London
   captureMode    CaptureMode      @default(NONE)
   reflection     String?

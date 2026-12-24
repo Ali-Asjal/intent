@@ -37,7 +37,7 @@ export function Preview({ player, url, title, trim, speed, clipMs }: Readonly<Pr
   return (
     <section aria-label="Preview" className="flex min-w-0 flex-col gap-3">
       {/* A fixed height, so that changing the shape doesn't move the controls. */}
-      <div className="flex h-[42dvh] items-center justify-center lg:h-[calc(100dvh-16rem)] lg:min-h-72">
+      <div className="flex h-[42dvh] items-center justify-center max-sm:h-[min(42dvh,75vw)] md:landscape:h-[calc(100dvh-12rem)] md:landscape:min-h-44 lg:h-[calc(100dvh-16rem)] lg:min-h-72">
         <video ref={video} src={url} muted playsInline preload="auto" className="hidden" />
         <canvas
           ref={canvas}

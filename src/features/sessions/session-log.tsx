@@ -51,7 +51,7 @@ export function SessionLog({ sessions, onManage, onPlay, returnTo }: Readonly<Se
       <ul aria-label="Completed sessions" className="flex flex-col gap-4">
         {shownDays.map(({ date, sessionsThen, ms }) => (
           <li key={date}>
-            <h3 className="flex justify-between gap-2 border-b pb-1 font-sans text-sm font-medium">
+            <h3 className="flex justify-between gap-2 border-b pb-1 text-sm font-medium">
               {dayFormat.format(date)}
               <span className="font-normal text-muted-foreground">{formatDuration(ms)}</span>
             </h3>
@@ -126,13 +126,13 @@ function SessionRow({
       {lead}
       <button
         type="button"
-        className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-2 text-left hover:bg-muted"
+        className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-start gap-x-3 rounded-md px-2 py-2 sm:flex-nowrap text-left transition-colors hover:bg-muted"
         onClick={onManage}
       >
         <span className="mt-1.5 flex">
           <Dot color={session.goalColor} />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 flex-1 flex-col max-sm:basis-3/4">
           <span className="font-medium wrap-anywhere">{session.title}</span>
           <span className="text-xs text-muted-foreground">
             {until === null ? formatTime(minute) : timeRange(minute, until)}
@@ -143,7 +143,8 @@ function SessionRow({
             <span className="mt-1 line-clamp-2 text-sm wrap-anywhere">{session.reflection}</span>
           )}
         </span>
-        <span className="shrink-0 text-sm tabular-nums">
+        {/* Under the rest on phones, to leave the words the whole width. */}
+        <span className="shrink-0 text-sm tabular-nums max-sm:mt-0.5 max-sm:basis-full max-sm:pl-5">
           {formatDuration(activeMs(segments, 0))}
           {session.plannedMinutes !== null && (
             <span className="text-muted-foreground">
@@ -193,7 +194,7 @@ function PlayButton({
         // eslint-disable-next-line @next/next/no-img-element -- a frame held in memory, which the image optimiser can't see
         <img src={poster} alt="" className="size-full object-cover" />
       )}
-      <span className="absolute inset-0 flex items-center justify-center bg-black/35 group-hover:bg-black/55">
+      <span className="absolute inset-0 flex items-center justify-center bg-black/35 transition-colors group-hover:bg-black/55">
         <Play aria-hidden className="size-4 fill-white text-white" />
       </span>
     </button>

@@ -1,4 +1,4 @@
-import { logoGlyph, logoViewBox } from '@/components/ui/logo';
+import { logoGlyph, logoViewBox } from '@/domain/brand';
 
 /** The logo for the images made from code, which can't follow the theme. */
 export function BrandMark({ size, framed = true }: Readonly<{ size: number; framed?: boolean }>) {

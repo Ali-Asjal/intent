@@ -144,7 +144,7 @@ function SessionCard({ session, footage, focused, onOpen }: Readonly<SessionCard
         className="group flex w-full cursor-pointer flex-col gap-2 rounded-xl text-left"
         onClick={onOpen}
       >
-        <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border bg-muted">
+        <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl bg-muted">
           {poster ? (
             // eslint-disable-next-line @next/next/no-img-element -- a frame held in memory, which the image optimiser can't see
             <img src={poster} alt="" className="size-full object-cover" />

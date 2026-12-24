@@ -58,7 +58,7 @@ test('events and tasks can be added straight from the grid, and tasks ticked off
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await quickAdd.getByRole('button', { name: 'Save' }).click();
   await expect(quickAdd).toHaveCount(0);
-  await expect(blockNamed(page, 'Write the docs')).toHaveClass(/bg-orange-400/);
+  await expect(blockNamed(page, 'Write the docs')).toHaveClass(/bg-goal-orange/);
 
   const done = page.getByRole('button', { name: /^Done: Write the docs/ });
   await done.click();
@@ -382,4 +382,15 @@ test('the sidebar adds blocks, jumps to dates and follows the Horizon', async ({
 
   await sidebar.getByRole('button', { name: 'Go to Friday 25 December' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Fri 25 Dec');
+});
+
+test('closing a dialog puts the focus back on what opened it', async ({ page }) => {
+  await page.goto('/today');
+  const button = page.getByRole('complementary').getByRole('button', { name: 'New block' });
+  await button.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New block' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
 });

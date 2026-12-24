@@ -29,9 +29,22 @@ when the things it is linked to change.
   it. A session far past its plan, over four hours without one, or running while the page was
   inactive for half an hour asks whether it is still going.
 
+- **A session's timer is only a way of looking at it:** a stopwatch, a countdown or a pomodoro. What
+  counts is the time worked. A countdown that reaches its end says so and goes on counting.
+- **A pomodoro keeps its breaks as pauses,** so a break is never focus. Which round it is on is
+  worked out from the time worked and never stored: a pause at the end of a whole round is a break,
+  and any other is a pause. Only the lengths of its rounds are kept with the session.
+- The browser ends a round by pausing at the exact moment it was due, which the server checks as it
+  does an earlier end. So a round is never too long, even if the computer slept through its end.
+- The next round starts by itself, unless that is switched off, the end of the break was noticed
+  more than 90 seconds late, or the session is being recorded: the camera must not come back on
+  without being asked.
+
 ## Consequences
 
 - Work that was never timed counts as missed. A session can be put on its block afterwards.
+- A pomodoro moves on only while the app is open somewhere. Closed, it stays in the round or break it
+  was in, and a round that has ended is closed at its time on opening the app again.
 - Starting, pausing and finishing need a connection. The offline outbox comes with recording.
 - A forgotten session keeps counting until it is finished or discarded, but the extra time can be
   left out.

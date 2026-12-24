@@ -38,7 +38,8 @@ export function TagField({ value, onChange }: Readonly<TagFieldProps>) {
             aria-pressed={value === tag}
             className={cn(
               'h-7 rounded-full px-3 text-xs',
-              value === tag && 'border-primary bg-primary text-primary-foreground hover:bg-primary',
+              value === tag &&
+                'border-transparent bg-foreground text-background hover:border-transparent hover:bg-foreground',
             )}
             onClick={() => {
               setTyped('');

@@ -26,6 +26,9 @@ Keep `DATABASE_POOL_MAX=1` with `prisma dev`. It returns the wrong rows to paral
 To create a migration (`npm run db:migrate`), also set `SHADOW_DATABASE_URL` as `.env.example`
 describes.
 
+`npm ci` also downloads the Satoshi typeface, which its licence keeps out of the repository. If that
+fails, the app uses the system's font, and `npm run fonts` tries again.
+
 Guest sign-in works with no further setup. For GitHub sign-in, create an OAuth app with the
 callback URL `http://localhost:3000/api/auth/callback/github` and put its ID and secret in `.env`.
 

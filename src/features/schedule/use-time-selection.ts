@@ -9,6 +9,8 @@ import type { GridElements } from './grid-elements';
 /** How near the top or bottom of the view a drag has to be to scroll it, and how fast. */
 const edge = 32;
 const speed = 8;
+/** How far a finger may slip and still be tapping. */
+const slop = 10;
 
 type Options = {
   day: LocalDate;
@@ -24,6 +26,7 @@ export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
   const [selection, setSelection] = useState<Timed | null>(null);
   const pointerY = useRef(0);
   const byTouch = useRef(false);
+  const pressedAt = useRef({ x: 0, y: 0 });
   const pressed = anchor !== null;
 
   function minuteUnder(y: number) {
@@ -45,6 +48,12 @@ export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
     if (next.startMinute !== selection?.startMinute || next.durationMin !== selection.durationMin) {
       setSelection(next);
     }
+  }
+
+  function pick() {
+    if (anchor === null) return;
+    onSelect(selection ?? placeAt(Math.floor(anchor / 30) * 30, defaultLength));
+    clear();
   }
 
   const onFrame = useEffectEvent(() => {
@@ -85,20 +94,30 @@ export function useTimeSelection({ day, elements, busy, onSelect }: Options) {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         if (event.button !== 0 || busy) return;
         pointerY.current = event.clientY;
+        pressedAt.current = { x: event.clientX, y: event.clientY };
         byTouch.current = event.pointerType === 'touch';
         setAnchor(minuteUnder(event.clientY));
         // Touch scrolls the grid instead, and a tap adds a block.
         if (!byTouch.current) event.currentTarget.setPointerCapture(event.pointerId);
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
-        if (anchor === null || byTouch.current) return;
+        if (anchor === null) return;
+        if (byTouch.current) {
+          // A finger on the move is scrolling or swiping, not choosing a time.
+          const { x, y } = pressedAt.current;
+          if (Math.hypot(event.clientX - x, event.clientY - y) > slop) clear();
+          return;
+        }
         pointerY.current = event.clientY;
         extend();
       },
       onPointerUp: () => {
-        if (anchor === null) return;
-        onSelect(selection ?? placeAt(Math.floor(anchor / 30) * 30, defaultLength));
-        clear();
+        // Lifting a finger is followed by a click, which would close what this opens.
+        if (byTouch.current) return;
+        pick();
+      },
+      onClick: () => {
+        if (byTouch.current) pick();
       },
       onPointerCancel: clear,
     },

@@ -13,9 +13,9 @@ export default async function HomePage() {
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 p-8">
       {/* The name is in the heading below. */}
       <span aria-hidden>
-        <Logo className="size-24 drop-shadow-[0_0_14px_rgb(255_200_5/0.35)]" />
+        <Logo className="size-24" />
       </span>
-      <h1 className="text-6xl font-semibold">Intent</h1>
+      <h1 className="editorial text-8xl">Intent</h1>
       <p className="text-lg text-muted-foreground">
         Plan your time, move goals forward and record focus sessions.
       </p>

@@ -27,16 +27,16 @@ export type CalendarBlock = Block & { sessionId?: string; result?: PlanResult };
 
 // Recorded work is tinted with a solid edge, so it can't be mistaken for a plan.
 const recordedFills: Record<GoalColor, string> = {
-  rose: 'border-rose-400 bg-rose-400/20',
-  red: 'border-red-400 bg-red-400/20',
-  orange: 'border-orange-400 bg-orange-400/20',
-  amber: 'border-amber-400 bg-amber-400/20',
-  green: 'border-green-400 bg-green-400/20',
-  teal: 'border-teal-400 bg-teal-400/20',
-  sky: 'border-sky-400 bg-sky-400/20',
-  indigo: 'border-indigo-400 bg-indigo-400/20',
-  violet: 'border-violet-400 bg-violet-400/20',
-  slate: 'border-slate-400 bg-slate-400/20',
+  rose: 'border-goal-rose bg-goal-rose/20',
+  red: 'border-goal-red bg-goal-red/20',
+  orange: 'border-goal-orange bg-goal-orange/20',
+  amber: 'border-goal-amber bg-goal-amber/20',
+  green: 'border-goal-green bg-goal-green/20',
+  teal: 'border-goal-teal bg-goal-teal/20',
+  sky: 'border-goal-sky bg-goal-sky/20',
+  indigo: 'border-goal-indigo bg-goal-indigo/20',
+  violet: 'border-goal-violet bg-goal-violet/20',
+  slate: 'border-goal-slate bg-goal-slate/20',
 };
 
 export const kindLabels: Record<BlockKind, string> = {
@@ -47,37 +47,37 @@ export const kindLabels: Record<BlockKind, string> = {
 
 // A plan that wasn't worked on fades to an outline, keeping its colour at the edge.
 const missedFills: Record<GoalColor, string> = {
-  rose: 'border-l-rose-400',
-  red: 'border-l-red-400',
-  orange: 'border-l-orange-400',
-  amber: 'border-l-amber-400',
-  green: 'border-l-green-400',
-  teal: 'border-l-teal-400',
-  sky: 'border-l-sky-400',
-  indigo: 'border-l-indigo-400',
-  violet: 'border-l-violet-400',
-  slate: 'border-l-slate-400',
+  rose: 'border-l-goal-rose',
+  red: 'border-l-goal-red',
+  orange: 'border-l-goal-orange',
+  amber: 'border-l-goal-amber',
+  green: 'border-l-goal-green',
+  teal: 'border-l-goal-teal',
+  sky: 'border-l-goal-sky',
+  indigo: 'border-l-goal-indigo',
+  violet: 'border-l-goal-violet',
+  slate: 'border-l-goal-slate',
 };
 
 // Solid fills with near-black text, which stays readable in both themes. The pale ones are for
 // finished tasks.
 const paleFills: Record<GoalColor, string> = {
-  rose: 'bg-rose-200',
-  red: 'bg-red-200',
-  orange: 'bg-orange-200',
-  amber: 'bg-amber-200',
-  green: 'bg-green-200',
-  teal: 'bg-teal-200',
-  sky: 'bg-sky-200',
-  indigo: 'bg-indigo-200',
-  violet: 'bg-violet-200',
-  slate: 'bg-slate-200',
+  rose: 'bg-[color-mix(in_oklab,var(--goal-rose)_42%,white)]',
+  red: 'bg-[color-mix(in_oklab,var(--goal-red)_42%,white)]',
+  orange: 'bg-[color-mix(in_oklab,var(--goal-orange)_42%,white)]',
+  amber: 'bg-[color-mix(in_oklab,var(--goal-amber)_42%,white)]',
+  green: 'bg-[color-mix(in_oklab,var(--goal-green)_42%,white)]',
+  teal: 'bg-[color-mix(in_oklab,var(--goal-teal)_42%,white)]',
+  sky: 'bg-[color-mix(in_oklab,var(--goal-sky)_42%,white)]',
+  indigo: 'bg-[color-mix(in_oklab,var(--goal-indigo)_42%,white)]',
+  violet: 'bg-[color-mix(in_oklab,var(--goal-violet)_42%,white)]',
+  slate: 'bg-[color-mix(in_oklab,var(--goal-slate)_42%,white)]',
 };
 
 export const kindColors: Record<BlockKind, GoalColor> = {
   EVENT: 'sky',
-  TASK: 'indigo',
-  DEEP_WORK: 'violet',
+  TASK: 'teal',
+  DEEP_WORK: 'amber',
 };
 
 /** The colour chosen for a block, else its goal's, else its type's. */

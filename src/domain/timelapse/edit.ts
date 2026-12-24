@@ -3,7 +3,7 @@ import type { Clock } from '../schedule/blocks';
 import { formatTimer } from '../sessions/time';
 import { videoFps, type AspectRatio, type Focus } from './timelapse';
 
-/** What each sticker says above the Intent name, from top to bottom. */
+/** What each sticker says. All of them carry Intent's mark. The names are kept in saved edits. */
 export const stickerParts = {
   none: [],
   classic: ['tag', 'duration', 'date'],

@@ -3,8 +3,10 @@
 import { useEffect, useEffectEvent, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { fieldClasses } from '@/components/ui/field';
 import { Label } from '@/components/ui/label';
 import type { Session } from '@/contracts/sessions';
+import { roundsDone } from '@/domain/sessions/pomodoro';
 import { activeMs, formatDuration } from '@/domain/sessions/time';
 import { useGoalChange, useGoals } from '../goals/api';
 import { JobStatus } from '../timelapse/job-status';
@@ -77,12 +79,12 @@ function WrapUpForm({ session, onClose }: { session: Session; onClose: () => voi
       }}
     >
       <div>
-        <p className="font-display text-5xl font-semibold tabular-nums">
-          {formatDuration(focused)}
-        </p>
+        <p className="text-5xl font-semibold tracking-[-0.04em]">{formatDuration(focused)}</p>
         <p className="text-sm wrap-anywhere text-muted-foreground">
           {session.plannedMinutes !== null &&
             `of ${formatDuration(session.plannedMinutes * 60_000)} planned · `}
+          {session.pomodoro &&
+            `${roundsText(roundsDone(segmentsOf(session), session.pomodoro, 0))} · `}
           {session.title}
         </p>
       </div>
@@ -91,7 +93,7 @@ function WrapUpForm({ session, onClose }: { session: Session; onClose: () => voi
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
-            className="mt-0.5 size-4 shrink-0 accent-primary"
+            className="mt-0.5 size-4"
             checked={reached}
             onChange={(event) => {
               setReached(event.target.checked);
@@ -106,7 +108,7 @@ function WrapUpForm({ session, onClose }: { session: Session; onClose: () => voi
           id={noteId}
           rows={3}
           maxLength={2000}
-          className="rounded-md border border-input bg-card px-3 py-2 text-sm pointer-coarse:text-base"
+          className={`py-2 ${fieldClasses}`}
           value={note}
           onChange={(event) => {
             setNote(event.target.value);
@@ -120,3 +122,5 @@ function WrapUpForm({ session, onClose }: { session: Session; onClose: () => voi
     </form>
   );
 }
+
+const roundsText = (rounds: number) => `${String(rounds)} ${rounds === 1 ? 'round' : 'rounds'}`;

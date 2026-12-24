@@ -25,7 +25,11 @@ export function ColorPicker(props: Readonly<ColorPickerProps>) {
         {choices.map((color) => {
           const label = color ? colorLabels[color] : 'Automatic colour';
           return (
-            <label key={label} title={label} className="relative flex size-6 cursor-pointer">
+            <label
+              key={label}
+              title={label}
+              className="relative flex size-6 cursor-pointer pointer-coarse:size-10"
+            >
               <input
                 type="radio"
                 name={name}
@@ -40,7 +44,7 @@ export function ColorPicker(props: Readonly<ColorPickerProps>) {
               <span
                 aria-hidden
                 className={cn(
-                  'pointer-events-none m-auto flex size-5 items-center justify-center rounded-full text-[0.65rem] font-semibold ring-offset-2 ring-offset-card peer-checked:ring-2 peer-checked:ring-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-ring',
+                  'pointer-events-none m-auto flex size-5 items-center pointer-coarse:size-7 justify-center rounded-full text-[0.65rem] font-semibold ring-offset-2 ring-offset-raised peer-checked:ring-2 peer-checked:ring-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-ring',
                   color ? goalColorClasses[color] : 'border border-input',
                 )}
               >

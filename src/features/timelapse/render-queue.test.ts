@@ -18,6 +18,8 @@ const sessionWith = (id: string, status: Session['status']): Session => ({
   startedAt: '2026-12-24T09:00:00.000Z',
   endedAt: '2026-12-24T10:00:00.000Z',
   plannedMinutes: null,
+  timerMode: 'STOPWATCH',
+  pomodoro: null,
   timeZone: 'UTC',
   reflection: null,
   timeBlockId: null,

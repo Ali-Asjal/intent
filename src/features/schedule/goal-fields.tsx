@@ -2,11 +2,10 @@
 
 import Link from 'next/link';
 import { useId } from 'react';
+import { selectClasses } from '@/components/ui/field';
 import { Label } from '@/components/ui/label';
 import { useGoals } from '../goals/api';
 import type { BlockValues } from './block-form';
-
-const fieldClasses = 'h-9 rounded-md border border-input bg-card px-3 text-sm';
 
 type GoalFieldsProps = {
   values: BlockValues;
@@ -51,7 +50,7 @@ export function GoalFields({ values, onChange }: Readonly<GoalFieldsProps>) {
         <select
           id={`${id}-goal`}
           required={task}
-          className={fieldClasses}
+          className={selectClasses}
           value={values.goalId ?? ''}
           onChange={(event) => {
             onChange({ goalId: event.target.value || null, milestoneId: null });
@@ -69,7 +68,7 @@ export function GoalFields({ values, onChange }: Readonly<GoalFieldsProps>) {
         <Label htmlFor={`${id}-milestone`}>Milestone</Label>
         <select
           id={`${id}-milestone`}
-          className={fieldClasses}
+          className={selectClasses}
           value={values.milestoneId ?? ''}
           onChange={(event) => {
             const found = milestones.find((one) => one.id === event.target.value);

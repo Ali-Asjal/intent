@@ -1,0 +1,97 @@
+/*
+ * Every colour in the app. Light and dark are given together, and `data-theme` picks one; without
+ * it the system decides. Grey is chosen by hand, and only changes what differs from dark.
+ *
+ * Gold comes from the logo. It is too pale to read on white, so it has two forms: `primary` fills
+ * things that have dark text on them, and `highlight` is for gold words, icons and thin lines.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces, from the furthest back to the nearest. */
+  --background: light-dark(#f8f4ea, #000000);
+  --card: light-dark(#fffdf8, #090908);
+  --raised: light-dark(#ffffff, #131211);
+  --muted: light-dark(#f1ebdc, #211f1c);
+
+  --foreground: light-dark(#17140c, #f8f4ea);
+  --muted-foreground: light-dark(#5f5847, #aba69c);
+
+  --border: light-dark(#e6dfcd, #292723);
+  /* Stays at 3:1 or more, so that the edges of fields show. */
+  --input: light-dark(#857b64, #7c776d);
+
+  --primary: light-dark(#fbbf14, #ffc709);
+  --primary-foreground: #1a1300;
+  --highlight: light-dark(#7d5800, #ffcb2e);
+  --ring: light-dark(#7d5800, #ffcb2e);
+
+  /* Only for a camera that is on, the current time, and what can't be undone. */
+  --alert: light-dark(#c4281c, #ff5b4a);
+  --alert-foreground: light-dark(#ffffff, #1f0300);
+
+  --scrollbar: light-dark(#d2c9b3, #383530);
+  --scrim: light-dark(rgb(28 25 18 / 0.36), rgb(0 0 0 / 0.72));
+
+  /* Goals and blocks. Mid-tones, so that near-black words stay readable on them in any theme. */
+  --goal-rose: #f38ba0;
+  --goal-red: #ef7767;
+  --goal-orange: #f59b52;
+  --goal-amber: #f6c02f;
+  --goal-green: #8fc36c;
+  --goal-teal: #5cc0a6;
+  --goal-sky: #7dbbe2;
+  --goal-indigo: #93a3ea;
+  --goal-violet: #b99ae2;
+  --goal-slate: #aca798;
+
+  /* For charts, in this order, which keeps neighbours apart for colour-blind readers. */
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);
+  --series-4: light-dark(#f2a600, #d28e05);
+  --series-5: light-dark(#ee7fac, #e24d8b);
+  --series-6: light-dark(#008a17, #0aac23);
+  --series-7: light-dark(#6a4ce2, #9887ef);
+  --series-8: light-dark(#ec4647, #eb6263);
+  --series-other: light-dark(#8d877a, #8a8474);
+
+  /* Depth. Black hides a shadow, so in the dark a thin light along the top does the lifting. */
+  --lift:
+    inset 0 1px 0 light-dark(transparent, rgb(255 240 200 / 0.06)),
+    0 0 0 1px light-dark(rgb(90 70 20 / 0.08), rgb(255 240 200 / 0.05)),
+    0 1px 2px light-dark(rgb(70 54 14 / 0.06), transparent),
+    0 14px 28px -20px light-dark(rgb(70 54 14 / 0.28), transparent);
+  --float:
+    inset 0 1px 0 light-dark(transparent, rgb(255 240 200 / 0.08)),
+    0 2px 6px light-dark(rgb(70 54 14 / 0.08), rgb(0 0 0 / 0.5)),
+    0 24px 48px -12px light-dark(rgb(70 54 14 / 0.26), rgb(0 0 0 / 0.9));
+  /* The primary button: lit from above, with an edge underneath. */
+  --key:
+    inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(110 70 0 / 0.28),
+    0 1px 2px light-dark(rgb(70 54 14 / 0.22), rgb(0 0 0 / 0.5));
+  --glow: 0 4px 18px -4px light-dark(rgb(214 158 0 / 0.55), rgb(255 199 9 / 0.4));
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'],
+:root[data-theme='grey'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='grey'] {
+  --background: #1b1b1c;
+  --card: #232324;
+  --raised: #2d2d2f;
+  --muted: #3a3a3d;
+  --foreground: #f4f4f3;
+  --muted-foreground: #b9b9bb;
+  --border: #3f3f42;
+  --input: #929296;
+  --alert: #ff7566;
+  --scrollbar: #515155;
+  --scrim: rgb(10 10 11 / 0.62);
+}

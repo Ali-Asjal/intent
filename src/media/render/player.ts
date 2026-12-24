@@ -5,6 +5,7 @@
 import type { Edit } from '@/domain/timelapse/edit';
 import { cropRect, videoFps, videoSize } from '@/domain/timelapse/timelapse';
 import { drawExtras } from './draw';
+import { loadPageFonts } from './fonts';
 import type { Extras } from './renderer';
 
 export type PlayerState = {
@@ -112,6 +113,8 @@ export function createPlayer() {
         set({ playing: false });
       });
       if (nextVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) loaded();
+      // Draws again once a sticker can be in its own font.
+      void loadPageFonts().then(draw);
       return () => {
         stop.abort();
         cancelAnimationFrame(tick);

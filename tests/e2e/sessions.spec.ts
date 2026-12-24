@@ -273,8 +273,28 @@ test('a chosen theme applies at once and survives a reload', async ({ page }) =>
   await expect(page.getByLabel('Theme')).toHaveValue('dark');
   expect(await background()).not.toBe(light);
 
+  const dark = await background();
+  await page.getByLabel('Theme').selectOption('Grey');
+  await expect.poll(background).not.toBe(dark);
+  expect(await background()).not.toBe(light);
+
   await page.getByLabel('Theme').selectOption('System');
   await expect.poll(background).toBe(light);
+});
+
+test('the grey theme has no accessibility violations', async ({ page }) => {
+  await page.goto('/settings');
+  await page.getByLabel('Theme').selectOption('Grey');
+  await expect(page.getByLabel('Theme')).toHaveValue('grey');
+  for (const address of ['/settings', '/today', '/goals', '/sessions?view=stats']) {
+    await page.goto(address);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'grey');
+    await expect(page.getByRole('main').getByText(/^Loading/)).toHaveCount(0);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.map((violation) => violation.id)).toEqual([]);
+  }
 });
 
 test.describe('on a phone', () => {
@@ -285,8 +305,16 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL('/goals');
     await dock(page).getByRole('link', { name: 'Sessions' }).click();
     await expect(page).toHaveURL('/sessions');
+    await dock(page).getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL('/settings');
+    // The sidebar still leads there too.
+    await dock(page).getByRole('link', { name: 'Goals' }).click();
+    await expect(page).toHaveURL('/goals');
     await page.getByRole('button', { name: 'Sidebar' }).click();
-    await page.getByRole('link', { name: 'Settings' }).click();
+    await page
+      .getByRole('complementary', { name: 'Sidebar' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
     await expect(page).toHaveURL('/settings');
     await startUnscheduled(page, 'On the go');
     const overflow = await page.evaluate(

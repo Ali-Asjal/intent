@@ -8,6 +8,7 @@ import { useStartMutation, useTodaySessions } from './api';
 import { FocusView } from './focus-view';
 import { StillWorking } from './still-working';
 import { TabTimer } from './tab-timer';
+import { TimerKeeper } from './timer-keeper';
 import { WrapUp } from './wrap-up';
 
 /** Where focus goes when the focus view closes. */
@@ -37,6 +38,14 @@ export function SessionProvider({ children }: Readonly<{ children: ReactNode }>)
         >
           {children}
           {live && <TabTimer session={live} offset={offset} />}
+          {live && (
+            <TimerKeeper
+              key={`timer:${live.id}`}
+              session={live}
+              offset={offset}
+              minimised={minimised}
+            />
+          )}
           {live && !minimised && (
             <FocusView
               key={live.id}

@@ -110,7 +110,7 @@ export function StatsPage({ stats, view, onView }: Readonly<StatsPageProps>) {
           <Button
             variant="ghost"
             size="sm"
-            className="text-primary sm:absolute sm:right-0"
+            className="text-highlight sm:absolute sm:right-0"
             onClick={() => {
               look({ date: null });
             }}
@@ -120,7 +120,7 @@ export function StatsPage({ stats, view, onView }: Readonly<StatsPageProps>) {
         )}
       </div>
 
-      <Card className="grid gap-x-10 gap-y-8 p-5 md:grid-cols-2 xl:grid-cols-[13rem_minmax(0,1fr)_14rem] xl:items-center xl:p-7">
+      <Card className="grid gap-x-10 gap-y-8 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-[13rem_minmax(0,1fr)_14rem] xl:items-center xl:p-7">
         <div className="mx-auto w-full max-w-xl md:col-span-2 xl:order-2 xl:col-span-1">
           <FocusCalendar
             today={today}
@@ -140,7 +140,7 @@ export function StatsPage({ stats, view, onView }: Readonly<StatsPageProps>) {
 
         <section aria-label="Summary" className="flex flex-col gap-5 xl:order-1">
           <p>
-            <span className="block font-display text-6xl font-semibold tracking-tight xl:text-5xl">
+            <span className="block text-5xl font-semibold tracking-[-0.04em] whitespace-nowrap sm:text-6xl xl:text-5xl">
               {formatDuration(total)}
             </span>
             <span className="text-sm text-muted-foreground">
@@ -166,33 +166,38 @@ export function StatsPage({ stats, view, onView }: Readonly<StatsPageProps>) {
         <SplitPanel entries={shown} total={total} style={style} />
       </Card>
 
-      <Section title={`Focus by ${unit}`}>
-        <FocusGraph
-          // Starts over at the first bar.
-          key={`${frame}:${range.from}`}
-          label="Focused time"
-          bars={bars}
-          entries={shown}
-          style={style}
-          average={(frame === 'Week' || frame === 'Month') && daysShown > 1 ? average : null}
-          onOpen={
-            unit === 'day'
-              ? (bar) => {
-                  look({ frame: 'Day', date: bar.date });
-                }
-              : unit === 'month'
+      {/* Side by side where both have room. */}
+      <div className="grid items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Section title={`Focus by ${unit}`}>
+          <FocusGraph
+            // Starts over at the first bar.
+            key={`${frame}:${range.from}`}
+            label="Focused time"
+            bars={bars}
+            entries={shown}
+            style={style}
+            average={(frame === 'Week' || frame === 'Month') && daysShown > 1 ? average : null}
+            onOpen={
+              unit === 'day'
                 ? (bar) => {
-                    look({ frame: 'Month', date: bar.date });
+                    look({ frame: 'Day', date: bar.date });
                   }
-                : undefined
-          }
-        />
-        {frame === 'Week' && !stats.filtered && <WeekPlan date={range.from} sessions={sessions} />}
-      </Section>
+                : unit === 'month'
+                  ? (bar) => {
+                      look({ frame: 'Month', date: bar.date });
+                    }
+                  : undefined
+            }
+          />
+          {frame === 'Week' && !stats.filtered && (
+            <WeekPlan date={range.from} sessions={sessions} />
+          )}
+        </Section>
 
-      <Section title="Personal bests">
-        <Bests stats={stats} streak={longestStreak(worked)} onLook={look} onOpen={setViewing} />
-      </Section>
+        <Section title="Personal bests">
+          <Bests stats={stats} streak={longestStreak(worked)} onLook={look} onOpen={setViewing} />
+        </Section>
+      </div>
       <FootageNote />
 
       <SessionDialog
@@ -278,8 +283,8 @@ function SplitPanel({
             type="button"
             aria-pressed={by === one}
             className={cn(
-              '-mb-px cursor-pointer border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground hover:text-foreground',
-              by === one && 'border-primary text-foreground',
+              '-mb-px cursor-pointer border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:text-foreground',
+              by === one && 'border-highlight text-foreground',
             )}
             onClick={() => {
               setBy(one);
@@ -318,7 +323,10 @@ function Split({ label, total, parts }: Readonly<{ label: string; total: number;
             </span>
             <span aria-hidden className="h-2 rounded-full bg-muted">
               <span
-                className={cn('block h-full rounded-full', fill.className)}
+                className={cn(
+                  'block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none',
+                  fill.className,
+                )}
                 style={{ ...fill.style, width: `${String((ms / total) * 100)}%` }}
               />
             </span>
@@ -377,12 +385,15 @@ function Bests({
     { name: 'Longest streak', value: days(streak), onSelect: null },
   ];
   return (
-    <ul aria-label="Personal bests" className="-mx-3 grid grid-cols-2 gap-1 lg:grid-cols-4">
+    <ul
+      aria-label="Personal bests"
+      className="-mx-3 grid grid-cols-2 gap-1 md:grid-cols-4 xl:flex-1 xl:grid-cols-2 xl:content-around"
+    >
       {records.map(({ name, value, onSelect }) => {
         const words = (
           <>
             <span className="text-sm text-muted-foreground">{name}</span>
-            <span className="font-display text-2xl font-semibold">{value}</span>
+            <span className="text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
           </>
         );
         return (
@@ -390,7 +401,7 @@ function Bests({
             {onSelect ? (
               <button
                 type="button"
-                className="flex w-full cursor-pointer flex-col rounded-lg px-3 py-2 text-left hover:bg-muted"
+                className="flex w-full cursor-pointer flex-col rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted"
                 onClick={onSelect}
               >
                 {words}

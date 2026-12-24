@@ -16,14 +16,14 @@ export const colorLabels: Record<GoalColor, string> = {
 // Written out in full so Tailwind can find the class names. The same shades are used for goals
 // and for blocks on the calendar.
 export const goalColorClasses: Record<GoalColor, string> = {
-  rose: 'bg-rose-400',
-  red: 'bg-red-400',
-  orange: 'bg-orange-400',
-  amber: 'bg-amber-400',
-  green: 'bg-green-400',
-  teal: 'bg-teal-400',
-  sky: 'bg-sky-400',
-  indigo: 'bg-indigo-400',
-  violet: 'bg-violet-400',
-  slate: 'bg-slate-400',
+  rose: 'bg-goal-rose',
+  red: 'bg-goal-red',
+  orange: 'bg-goal-orange',
+  amber: 'bg-goal-amber',
+  green: 'bg-goal-green',
+  teal: 'bg-goal-teal',
+  sky: 'bg-goal-sky',
+  indigo: 'bg-goal-indigo',
+  violet: 'bg-goal-violet',
+  slate: 'bg-goal-slate',
 };

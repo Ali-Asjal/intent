@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { createContext, useContext } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
+import { Tooltip } from '@/components/ui/tooltip';
 
 export type Account = {
   id: string;
@@ -30,26 +31,27 @@ export function AccountSection({ onSettings }: Readonly<{ onSettings: boolean }>
   return (
     <div
       // Always in reach, however long the sidebar is.
-      className="sticky bottom-0 mt-auto flex items-center gap-1 border-t bg-background pt-3 pb-3"
+      className="sticky bottom-0 mt-auto flex items-center gap-1 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
         {isGuest ? 'Guest' : name}
       </p>
-      <Button
-        asChild
-        variant="ghost"
-        size="icon"
-        className={cn('size-8 text-muted-foreground', onSettings && 'bg-muted text-foreground')}
-      >
-        <Link
-          href="/settings"
-          aria-label="Settings"
-          title="Settings"
-          aria-current={onSettings ? 'page' : undefined}
+      <Tooltip label="Settings" side="top">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className={cn('size-8 text-muted-foreground', onSettings && 'bg-muted text-highlight')}
         >
-          <Settings aria-hidden />
-        </Link>
-      </Button>
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            aria-current={onSettings ? 'page' : undefined}
+          >
+            <Settings aria-hidden />
+          </Link>
+        </Button>
+      </Tooltip>
       <Button variant="ghost" size="sm" onClick={signOut}>
         Sign out
       </Button>

@@ -22,7 +22,9 @@ test('a goal can be created, given milestones and completed', async ({ page }) =
   await form.getByRole('button', { name: 'Create goal' }).click();
 
   const goal = page.getByRole('article', { name: 'Learn to cook' });
-  await expect(goal).toContainText('No milestones yet.');
+  // Having none needs no saying.
+  await expect(goal).not.toContainText(/No milestones/i);
+  await expect(goal.getByRole('progressbar')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'New goal' })).toBeFocused();
 
   // There is only a button until it is used. Escape folds the form away again.
@@ -133,3 +135,133 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 }
+
+const chooseLayout = async (page: Page, layout: string) => {
+  await page.getByRole('button', { name: / layout$/ }).press('Enter');
+  await page.getByRole('menuitemradio', { name: layout }).press('Enter');
+  await expect(page.getByRole('button', { name: `${layout} layout` })).toBeFocused();
+};
+
+test('goals can be laid out in several ways, and the choice is remembered', async ({ page }) => {
+  const first = page.getByRole('article', { name: 'Ship a portfolio project' });
+  const second = page.getByRole('article', { name: 'Run a 10K' });
+  const placeOf = async (card: typeof first) => {
+    const box = await card.boundingBox();
+    if (!box) throw new Error('The goal is not on screen');
+    return box;
+  };
+  expect((await placeOf(second)).x).toBe((await placeOf(first)).x);
+
+  await chooseLayout(page, 'Grid');
+  expect((await placeOf(second)).x).toBeGreaterThan((await placeOf(first)).x);
+  expect((await placeOf(second)).y).toBe((await placeOf(first)).y);
+
+  // One line each, which opens into the whole card and folds away again.
+  await chooseLayout(page, 'Compact');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Compact layout' })).toBeVisible();
+  expect((await placeOf(first)).height).toBeLessThan(80);
+  await first.getByRole('button').press('Enter');
+  await expect(first.getByRole('checkbox', { name: /Put it online/ })).toBeVisible();
+  const fold = first.getByRole('button', { name: 'Fold Ship a portfolio project' });
+  await expect(fold).toBeFocused();
+  await fold.press('Enter');
+  await expect(first.getByRole('checkbox')).toHaveCount(0);
+  await expect(first.getByRole('button')).toBeFocused();
+
+  // Every status has a column, so a goal that changes moves to another.
+  await chooseLayout(page, 'Board');
+  await expect(page.getByRole('list', { name: 'Active goals' }).getByRole('article')).toHaveCount(
+    2,
+  );
+  await second.getByRole('combobox', { name: 'Status' }).selectOption('Paused');
+  await expect(
+    page.getByRole('list', { name: 'Paused goals' }).getByRole('article', { name: 'Run a 10K' }),
+  ).toBeVisible();
+});
+
+test('every layout is accessible', async ({ page }) => {
+  for (const layout of ['Grid', 'Compact', 'Board']) {
+    await chooseLayout(page, layout);
+    expect((await new AxeBuilder({ page }).analyze()).violations, layout).toEqual([]);
+  }
+});
+
+test('the buttons beside a milestone say what they do', async ({ page }) => {
+  const goal = page.getByRole('article', { name: 'Ship a portfolio project' });
+  for (const [button, words] of [
+    ['Start session: Put it online', 'Start session'],
+    ['Add to calendar: Put it online', 'Add to calendar'],
+    ['Edit Put it online', 'Edit'],
+    ['Delete Put it online', 'Delete'],
+  ] as const) {
+    await goal.getByRole('button', { name: button }).hover();
+    await expect(page.getByRole('tooltip', { name: words, exact: true })).toBeAttached();
+  }
+});
+
+test('a milestone can be repeated at weekends', async ({ page }) => {
+  await page
+    .getByRole('article', { name: 'Run a 10K' })
+    .getByRole('button', { name: 'Add to calendar: Run 5 km without stopping' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Add to calendar' });
+  await dialog
+    .getByLabel('Repeat', { exact: true })
+    .selectOption('Every weekend (Saturday and Sunday)');
+  const sent = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/api/v1/blocks'),
+  );
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ repeat: 'weekends' });
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('what can be done with a milestone is behind its pencil', async ({ page }) => {
+    const goal = page.getByRole('article', { name: 'Ship a portfolio project' });
+    await expect(goal.getByRole('button', { name: /^Start session: / })).toHaveCount(0);
+
+    // The goal has its own, with the ways to move it.
+    await goal.getByRole('button', { name: 'Edit Ship a portfolio project' }).tap();
+    await expect(page.getByRole('button', { name: /^Move down: Ship/ })).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.keyboard.press('Escape');
+
+    const pencil = goal.getByRole('button', { name: 'Edit Put it online' });
+    await pencil.tap();
+    const menu = page.getByRole('dialog', { name: 'Actions for Put it online' });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // A window opened from the menu goes back to where the menu was opened.
+    await menu.getByRole('button', { name: 'Add to calendar: Put it online' }).tap();
+    const calendar = page.getByRole('dialog', { name: 'Add to calendar' });
+    await calendar.getByRole('button', { name: 'Save' }).tap();
+    await expect(calendar).toBeHidden();
+    await expect(menu).toBeHidden();
+    await expect(goal).toContainText('Planned');
+
+    await pencil.tap();
+    await menu.getByRole('button', { name: 'Edit milestone' }).tap();
+    const form = page.getByRole('form', { name: 'Edit Put it online' });
+    await form.getByLabel('Milestone title').fill('Go live');
+    await form.getByRole('button', { name: 'Save' }).tap();
+    await expect(goal.getByRole('checkbox', { name: /Go live/ })).toBeVisible();
+
+    await goal.getByRole('button', { name: 'Edit Go live' }).tap();
+    await page.getByRole('button', { name: 'Delete Go live' }).tap();
+    await page
+      .getByRole('group', { name: 'Delete this milestone and its calendar entries?' })
+      .getByRole('button', { name: 'Delete' })
+      .tap();
+    await expect(goal.getByRole('checkbox', { name: /Go live/ })).toHaveCount(0);
+  });
+
+  test('a session can be started from the menu', async ({ page }) => {
+    await page.getByRole('button', { name: 'Edit Put it online' }).tap();
+    await page.getByRole('button', { name: 'Start session: Put it online' }).tap();
+    await page.getByRole('button', { name: 'Start timer only' }).tap();
+    await expect(page.getByRole('dialog', { name: 'Put it online' })).toBeVisible();
+  });
+});

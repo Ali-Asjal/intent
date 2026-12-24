@@ -24,6 +24,7 @@ import {
 import { createFrameStore } from '../storage/frame-store';
 import { composeFrames } from './compose';
 import { drawExtras } from './draw';
+import { loadWorkerFonts } from './fonts';
 import type { FromRenderWorker, ToRenderWorker } from './messages';
 import {
   RenderError,
@@ -155,6 +156,7 @@ async function makeClip({ sessionId, ownerId }: ClipRequest): Promise<Clip> {
 
 async function exportVideo({ clip, edit, extras }: ExportRequest): Promise<RenderedVideo> {
   using input = new Input({ source: new BlobSource(clip), formats: [MP4, WEBM] });
+  if (edit.sticker !== 'none') await loadWorkerFonts();
   const track = await input.getPrimaryVideoTrack();
   if (!track) throw new RenderError('failed');
   const sourceWidth = await track.getDisplayWidth();
