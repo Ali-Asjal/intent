@@ -8,9 +8,11 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/components/ui/cn';
 import { timeZoneHeader, type SignInProvider } from '@/contracts/sign-in';
 import { authClient } from './client';
+import { ConfirmSent } from './check-mail';
 import { EmailForm } from './email-form';
-import { refusal, type Problem, type SignInMode } from './problems';
+import type { Problem, SignInMode } from './problems';
 import { ProviderIcon } from './provider-icon';
+import { useAttempt, type Attempt } from './use-attempt';
 
 const modes: { mode: SignInMode; label: string }[] = [
   { mode: 'sign-in', label: 'Sign in' },
@@ -22,6 +24,8 @@ const providerNames: Record<SignInProvider, string> = { google: 'Google', github
 type SignInOptionsProps = {
   /** The other sites that are set up here. */
   providers: readonly SignInProvider[];
+  /** Whether an email address and password can be used here, which needs mail. */
+  withEmail: boolean;
   /** What went wrong at one of them, for someone who was just sent back. */
   returned: Problem | null;
 };
@@ -31,10 +35,12 @@ function openToday() {
   window.location.assign('/today');
 }
 
-export function SignInOptions({ providers, returned }: Readonly<SignInOptionsProps>) {
+export function SignInOptions({ providers, withEmail, returned }: Readonly<SignInOptionsProps>) {
   const [mode, setMode] = useState<SignInMode>('sign-in');
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState(returned?.message ?? null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const { pending, setPending, message, setMessage, attempt } = useAttempt(
+    returned?.message ?? null,
+  );
 
   // Coming back with the browser's Back button can show this page as it was left, still waiting.
   useEffect(() => {
@@ -45,78 +51,95 @@ export function SignInOptions({ providers, returned }: Readonly<SignInOptionsPro
     return () => {
       window.removeEventListener('pageshow', wake);
     };
-  }, []);
+  }, [setPending]);
 
-  /** Stays pending after a success, because the page is about to be left. */
-  async function attempt(
-    request: () => Promise<{ error: { status: number; code?: string } | null }>,
-    as: SignInMode = 'sign-in',
-  ): Promise<Problem | null> {
-    setPending(true);
-    setMessage(null);
-    const { error } = await request().catch(() => ({ error: { status: 0 } }));
-    if (!error) return null;
-    const problem = refusal(as, error);
-    setPending(false);
-    if (!problem.field) setMessage(problem.message);
+  /** Signs in, or asks for the address to be confirmed first. */
+  async function submitEmail(ask: Attempt, email: string) {
+    const { problem, code } = await attempt(ask, mode);
+    if (code === 'EMAIL_NOT_VERIFIED' || (!problem && mode === 'sign-up')) {
+      setPending(false);
+      setMessage(null);
+      setConfirming(email);
+      return null;
+    }
+    if (!problem) openToday();
     return problem;
   }
 
   async function continueAsGuest() {
     const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-    const problem = await attempt(() =>
-      authClient.signIn.anonymous({ fetchOptions: { headers: { [timeZoneHeader]: timeZone } } }),
+    const { problem } = await attempt(
+      () =>
+        authClient.signIn.anonymous({ fetchOptions: { headers: { [timeZoneHeader]: timeZone } } }),
+      'sign-in',
     );
     if (!problem) openToday();
   }
 
+  if (confirming !== null) {
+    return (
+      <Card className="p-5">
+        <ConfirmSent
+          email={confirming}
+          onBack={() => {
+            setMode('sign-in');
+            setConfirming(null);
+          }}
+        />
+      </Card>
+    );
+  }
+
+  const alert = message && (
+    <p role="alert" className="text-sm text-alert">
+      {message}
+    </p>
+  );
+
   return (
     <Card className="flex flex-col gap-4 p-5">
-      <Tabs.Root
-        value={mode}
-        onValueChange={(value) => {
-          setMode(value === 'sign-up' ? 'sign-up' : 'sign-in');
-          setMessage(null);
-        }}
-        className="flex flex-col gap-4"
-      >
-        <Tabs.List aria-label="Account" className={segmentedGroup}>
-          {modes.map((one) => (
-            <Tabs.Trigger key={one.mode} value={one.mode} asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cn(segmentedItem(mode === one.mode), 'flex-1 pointer-coarse:h-10')}
-              >
-                {one.label}
-              </Button>
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-        {message && (
-          <p role="alert" className="text-sm text-alert">
-            {message}
-          </p>
-        )}
-        {/* One panel for both, so that what was typed is kept. Its fields take focus, not itself. */}
-        <Tabs.Content value={mode} tabIndex={-1}>
-          <EmailForm
-            mode={mode}
-            pending={pending}
-            onSubmit={async (request) => {
-              const problem = await attempt(request, mode);
-              if (!problem) openToday();
-              return problem;
+      {withEmail ? (
+        <>
+          <Tabs.Root
+            value={mode}
+            onValueChange={(value) => {
+              setMode(value === 'sign-up' ? 'sign-up' : 'sign-in');
+              setMessage(null);
             }}
-          />
-        </Tabs.Content>
-      </Tabs.Root>
+            className="flex flex-col gap-4"
+          >
+            <Tabs.List aria-label="Account" className={segmentedGroup}>
+              {modes.map((one) => (
+                <Tabs.Trigger key={one.mode} value={one.mode} asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(segmentedItem(mode === one.mode), 'flex-1 pointer-coarse:h-10')}
+                  >
+                    {one.label}
+                  </Button>
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+            {alert}
+            {/* One panel for both, so that what was typed is kept. Its fields take focus, not itself. */}
+            <Tabs.Content value={mode} tabIndex={-1}>
+              <EmailForm mode={mode} pending={pending} onSubmit={submitEmail} />
+            </Tabs.Content>
+          </Tabs.Root>
 
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span aria-hidden className="h-px flex-1 bg-border" />
-        or
-        <span aria-hidden className="h-px flex-1 bg-border" />
-      </div>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span aria-hidden className="h-px flex-1 bg-border" />
+            or
+            <span aria-hidden className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      ) : (
+        <>
+          <h2 className="text-xl font-semibold">Get started</h2>
+          {alert}
+        </>
+      )}
 
       <div className="flex flex-col gap-2">
         {providers.map((provider) => (
@@ -125,12 +148,14 @@ export function SignInOptions({ providers, returned }: Readonly<SignInOptionsPro
             variant="outline"
             disabled={pending}
             onClick={() =>
-              void attempt(() =>
-                authClient.signIn.social({
-                  provider,
-                  callbackURL: '/today',
-                  errorCallbackURL: '/',
-                }),
+              void attempt(
+                () =>
+                  authClient.signIn.social({
+                    provider,
+                    callbackURL: '/today',
+                    errorCallbackURL: '/',
+                  }),
+                'sign-in',
               )
             }
           >

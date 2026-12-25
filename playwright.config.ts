@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { outbox } from './tests/e2e/mail';
 
 const port = 3100;
 const baseURL = `http://localhost:${String(port)}`;
@@ -36,6 +37,7 @@ export default defineConfig({
       BETTER_AUTH_URL: baseURL,
       AUTH_GUEST_LIMIT: '1000',
       AUTH_EMAIL_LIMIT: '1000',
+      MAIL_OUTBOX: outbox,
       GOOGLE_CLIENT_ID: 'google-test-id',
       GOOGLE_CLIENT_SECRET: 'not-a-secret',
       GITHUB_CLIENT_ID: 'github-test-id',

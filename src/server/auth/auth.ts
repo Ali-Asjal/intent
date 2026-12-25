@@ -6,6 +6,9 @@ import { anonymous } from 'better-auth/plugins';
 import { db } from '../db/client';
 import { appUrl, attemptLimit, otherOrigins, providerCredentials, requireEnv } from '../env';
 import { passwordLength, signUpSchema, timeZoneHeader } from '@/contracts/sign-in';
+import { mailer } from '../mail/mailer';
+import { alreadyJoined, choosePassword, confirmAddress, linkLasts } from '../mail/messages';
+import { sendLater } from '../mail/send-later';
 import { addSampleData } from '../services/sample-data';
 
 /** Better Auth checks the email and password itself, but takes any name and any extra field. */
@@ -22,7 +25,17 @@ const checkSignUp = createAuthMiddleware((context) => {
   return Promise.resolve();
 });
 
+/** A reset proves who owns the address, and leaves no other way in that was open before it. */
+async function finishReset(userId: string) {
+  await db().user.update({ where: { id: userId }, data: { emailVerified: true } });
+  await db().verification.deleteMany({
+    where: { value: userId, identifier: { startsWith: 'reset-password:' } },
+  });
+}
+
 function createAuth() {
+  const mail = mailer();
+  const site = appUrl();
   const { google, github } = providerCredentials();
   const emailLimit = (usual: number) => ({
     window: 600,
@@ -31,14 +44,46 @@ function createAuth() {
 
   return betterAuth({
     secret: requireEnv('BETTER_AUTH_SECRET'),
-    baseURL: appUrl(),
+    baseURL: site,
     trustedOrigins: otherOrigins(),
     database: prismaAdapter(db(), { provider: 'postgresql' }),
     emailAndPassword: {
-      enabled: true,
+      // Without mail, a forgotten password would lose the account.
+      enabled: mail !== null,
       minPasswordLength: passwordLength.min,
       maxPasswordLength: passwordLength.max,
+      // Also makes signing up answer alike whether or not the address has an account.
+      requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: linkLasts.reset,
+      ...(mail && {
+        sendResetPassword: ({ user, token }) => {
+          // A guest's address is made up.
+          if (!('isAnonymous' in user && user.isAnonymous === true)) {
+            sendLater(mail, { to: user.email, ...choosePassword(site, token) });
+          }
+          return Promise.resolve();
+        },
+        onExistingUserSignUp: ({ user }) => {
+          sendLater(mail, { to: user.email, ...alreadyJoined(site) });
+          return Promise.resolve();
+        },
+        onPasswordReset: ({ user }) => finishReset(user.id),
+      }),
     },
+    ...(mail && {
+      emailVerification: {
+        expiresIn: linkLasts.confirm,
+        sendOnSignIn: true,
+        // Someone who confirms an account that isn't theirs would otherwise start using it, while
+        // whoever made it still knows the password.
+        autoSignInAfterVerification: false,
+        sendVerificationEmail: ({ user, token }) => {
+          sendLater(mail, { to: user.email, ...confirmAddress(site, token) });
+          return Promise.resolve();
+        },
+      },
+    }),
     socialProviders: {
       ...(github && { github }),
       // Always asks which account, for people who have several.
@@ -46,13 +91,14 @@ function createAuth() {
     },
     account: {
       accountLinking: {
-        // Nothing proves that whoever chose a password owns the address. Without this, someone could
-        // sign up with another person's email and get into the account once its owner uses Google.
+        // Until an address is confirmed, nothing proves that whoever chose the password owns it.
+        // Without this, someone could sign up with another person's email and get into the account
+        // once its owner uses Google.
         requireLocalEmailVerified: true,
       },
     },
     // Where a failed sign-in through another site ends up when it can't tell where it began.
-    onAPIError: { errorURL: `${appUrl()}/` },
+    onAPIError: { errorURL: `${site}/` },
     hooks: { before: checkSignUp },
     telemetry: { enabled: false },
     rateLimit: {
@@ -63,6 +109,9 @@ function createAuth() {
         '/sign-in/anonymous': { window: 600, max: attemptLimit('AUTH_GUEST_LIMIT', 5) },
         '/sign-up/email': emailLimit(5),
         '/sign-in/email': emailLimit(10),
+        '/request-password-reset': emailLimit(5),
+        '/send-verification-email': emailLimit(5),
+        '/reset-password': emailLimit(10),
       },
     },
     databaseHooks: {

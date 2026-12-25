@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { passwordLength, signInSchema, signUpSchema } from './sign-in';
+import {
+  forgotPasswordSchema,
+  passwordLength,
+  resetPasswordSchema,
+  signInSchema,
+  signUpSchema,
+} from './sign-in';
 
 const valid = { name: 'Ada', email: 'ada@example.com', password: 'correct horse' };
 
@@ -41,5 +47,18 @@ describe('signing in', () => {
     expect(problems({ email, password: '' }, signInSchema)).toEqual([
       ['password', 'Enter your password.'],
     ]);
+  });
+});
+
+describe('choosing a new password', () => {
+  it('has the same rules as signing up', () => {
+    expect(forgotPasswordSchema.parse({ email: ' ada@example.com ' })).toEqual({
+      email: valid.email,
+    });
+    expect(forgotPasswordSchema.safeParse({ email: 'ada@' }).success).toBe(false);
+    for (const length of [passwordLength.min - 1, passwordLength.max + 1]) {
+      expect(resetPasswordSchema.safeParse({ password: 'a'.repeat(length) }).success).toBe(false);
+    }
+    expect(resetPasswordSchema.safeParse({ password: valid.password }).success).toBe(true);
   });
 });

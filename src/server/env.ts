@@ -39,6 +39,26 @@ export function providerCredentials(): Partial<Record<SignInProvider, Credential
   return found;
 }
 
+type MailSettings =
+  { kind: 'outbox'; folder: string } | { kind: 'resend'; key: string; from: string };
+
+/** Whether only this machine can open the app. */
+function isLocal(): boolean {
+  if (process.env.VERCEL) return false;
+  const { hostname } = new URL(appUrl());
+  return hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
+/**
+ * How mail is sent here, or null where it isn't set up. The outbox comes first, so that local work
+ * can't send mail by accident, and is ignored on a real site, where it would keep people's links.
+ */
+export function mailSettings(): MailSettings | null {
+  const { MAIL_OUTBOX: folder, RESEND_API_KEY: key, MAIL_FROM: from } = process.env;
+  if (folder && isLocal()) return { kind: 'outbox', folder };
+  return key && from ? { kind: 'resend', key, from } : null;
+}
+
 /** How often something can be tried, which local work and tests raise. */
 export function attemptLimit(name: string, usual: number): number {
   const value = process.env[name];

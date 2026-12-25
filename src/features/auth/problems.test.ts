@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { refusal, returnProblem } from './problems';
+import { refusal, returnProblem, spentLink } from './problems';
 
 describe('what the server refuses', () => {
-  it('puts an email address that is taken beside its field', () => {
-    const code = 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL';
-    expect(refusal('sign-up', { status: 422, code })).toEqual({
-      field: 'email',
-      message: 'This email already has an account. Sign in instead.',
-    });
-  });
+  it.each(['INVALID_TOKEN', 'TOKEN_EXPIRED', 'USER_NOT_FOUND'])(
+    'explains a link that no longer works, for %s',
+    (code) => {
+      expect(refusal('reset', { status: 400, code }).message).toBe(spentLink);
+      expect(refusal('confirm', { status: 401, code }).message).toBe(spentLink);
+    },
+  );
 
   it('does not say whether the email or the password was wrong', () => {
     const problem = refusal('sign-in', { status: 401, code: 'INVALID_EMAIL_OR_PASSWORD' });
@@ -31,7 +31,7 @@ describe('what the server refuses', () => {
 
 describe('coming back from another site', () => {
   it('says nothing without an error', () => {
-    expect(returnProblem(undefined)).toBeNull();
+    expect(returnProblem(undefined, true)).toBeNull();
   });
 
   it.each([
@@ -39,10 +39,10 @@ describe('coming back from another site', () => {
     ['account_not_linked', 'the way you did before'],
     ['email_not_found', 'didn’t share an email address'],
   ])('explains %s', (code, words) => {
-    expect(returnProblem(code)?.message).toContain(words);
+    expect(returnProblem(code, true)?.message).toContain(words);
   });
 
   it('never repeats an unknown code, which anyone could put in a link', () => {
-    expect(returnProblem('<b>call us</b>')?.message).toBe('Signing in failed. Try again.');
+    expect(returnProblem('<b>call us</b>', true)?.message).toBe('Signing in failed. Try again.');
   });
 });

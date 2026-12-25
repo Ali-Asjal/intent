@@ -1,6 +1,7 @@
 # 13. Email and Google sign-in
 
-Status: accepted, 24 December 2026
+Status: accepted, 24 December 2026. Confirming addresses and new passwords came later, and changed
+what is marked below: see `0014-email-confirmation-and-reset.md`.
 
 ## Context
 
@@ -12,18 +13,21 @@ had a guest account, which is deleted after a day.
 - **Email with a password, and Google**, beside GitHub and guests, all through Better Auth. The
   tables it already had are enough, so there is no migration.
 - **Google and GitHub show only where they are set up.** Previews have neither, because both return
-  to one fixed address. Email works in previews.
+  to one fixed address. Email works in previews. _(Changed: only with mail.)_
 - **Google and GitHub accounts with the same address are one account,** as long as each site has
   confirmed the address.
-- **An account made with a password is never joined to one of theirs.** The app doesn't send mail, so
-  nothing proves that whoever chose the password owns the address. Otherwise someone could sign up
-  with another person's address, wait for them to use Google, and share their account.
+- **An account made with a password is never joined to one of theirs.** _(Changed: it is, once its
+  address is confirmed.)_ The app doesn't send mail, so nothing proves that whoever chose the
+  password owns the address. Otherwise someone could sign up with another person's address, wait for
+  them to use Google, and share their account.
 - **Passwords have 8 to 128 characters,** with no rules about which. Better Auth stores a scrypt hash.
 - **Limits by address, every 10 minutes:** 10 sign-ins with a password and 5 new accounts.
 - **One set of rules.** The form and the server both use the schemas in `src/contracts/sign-in.ts`.
 - A wrong password and an unknown address get the same answer.
 
 ## Consequences
+
+All but the last of these have changed.
 
 - **A forgotten password can't be reset,** and an address isn't confirmed. Both need a service that
   sends mail.

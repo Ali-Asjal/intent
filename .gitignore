@@ -45,3 +45,6 @@ src/server/db/generated/
 
 # fonts whose licence doesn't allow sharing the file, fetched by `npm run fonts`
 public/fonts/satoshi*
+
+# mail that local work writes instead of sending
+.mail/

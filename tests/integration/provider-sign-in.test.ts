@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { SignInProvider } from '@/contracts/sign-in';
 import { getAuth } from '@/server/auth/auth';
 import { db } from '@/server/db/client';
-import { authRequest, cookiesOf, createMember, newEmail } from './helpers';
+import { authRequest, cookiesOf, createMember, newEmail, signUp } from './helpers';
 
 type Person = { id: string; email: string; verified?: boolean };
 
@@ -112,12 +112,22 @@ describe('signing in through another site', () => {
     '%s does not open an account made with a password, whose address nobody confirmed',
     async (provider) => {
       const person = someone();
-      await createMember(person.email);
+      await signUp(person.email);
       const { response, to } = await continueWith(provider, person);
 
       expect(to).toBe('/?error=account_not_linked');
       expect(cookiesOf(response)).not.toContain('session_token');
       expect(await accountsOf(person.email)).toEqual(['credential']);
+    },
+  );
+
+  it.each(['google', 'github'] as const)(
+    '%s opens an account made with a password once its address is confirmed',
+    async (provider) => {
+      const person = someone();
+      await createMember(person.email);
+      expect((await continueWith(provider, person)).to).toBe('/today');
+      expect(await accountsOf(person.email)).toEqual(['credential', provider]);
     },
   );
 

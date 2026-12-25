@@ -29,7 +29,9 @@ describes.
 `npm ci` also downloads the Satoshi typeface, which its licence keeps out of the repository. If that
 fails, the app uses the system's font, and `npm run fonts` tries again.
 
-Guest and email sign-in work with no further setup. The Google and GitHub buttons show once their ID
+Guest and email sign-in work with no further setup. Mail is written to the `.mail` folder instead of
+being sent, so that is where to find the links for confirming an address or choosing a new password.
+Email sign-in is hidden if `MAIL_OUTBOX` is empty. The Google and GitHub buttons show once their ID
 and secret are in `.env`:
 
 - **Google:** create an OAuth client for a web application with the redirect URI

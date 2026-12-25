@@ -1,6 +1,7 @@
 import { timeZoneHeader } from '@/contracts/sign-in';
 import { getAuth } from '@/server/auth/auth';
 import { db } from '@/server/db/client';
+import { mailTo, tokenIn } from './mail';
 
 export const origin = 'http://localhost:3000';
 
@@ -57,12 +58,25 @@ export const memberPassword = 'only for these tests';
 /** An address that no one else has, at a domain that can't receive mail. */
 export const newEmail = () => `${crypto.randomUUID()}@example.test`;
 
-export async function createMember(email = newEmail()) {
+export const signUp = (email: string) => {
   const body = { name: 'Ada', email, password: memberPassword };
-  return {
-    email,
-    ...(await signedIn(await getAuth().handler(authRequest('/sign-up/email', { body })))),
-  };
+  return getAuth().handler(authRequest('/sign-up/email', { body }));
+};
+
+/** Presses the button on the page that a confirmation link opens. */
+export function confirm(token: string) {
+  const url = new URL(authRequest('/verify-email').url);
+  url.searchParams.set('token', token);
+  return getAuth().handler(new Request(url));
+}
+
+/** Someone who made an account, confirmed the address and signed in. */
+export async function createMember(email = newEmail()) {
+  const joined = await signUp(email);
+  if (!joined.ok) throw new Error(`Signing up failed with ${String(joined.status)}`);
+  const confirmed = await confirm(tokenIn((await mailTo(email)).at(-1)));
+  if (!confirmed.ok) throw new Error(`Confirming failed with ${String(confirmed.status)}`);
+  return { email, ...(await signInMember(email)) };
 }
 
 export async function signInMember(email: string, password = memberPassword) {

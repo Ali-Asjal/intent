@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/logo';
+import { mailSettings } from '@/server/env';
 
 export const metadata: Metadata = {
   title: 'Privacy · Intent',
@@ -99,11 +100,19 @@ export default function PrivacyPage() {
       <Section title="Who else handles it">
         <p>
           Vercel runs the site and Neon holds the database, so your account’s data passes through
-          them. It is not sold, used for advertising or given to anyone else.
+          them.
         </p>
+        {mailSettings() && (
+          <p>
+            If you use an email address and password, Resend delivers messages to confirm the
+            address or choose a new password. It gets the address and the message, which has a link
+            and nothing else about your account. You get no other mail.
+          </p>
+        )}
         <p>
-          There are no analytics or trackers, and the pages ask nothing of other sites. Errors are
-          logged by kind, never with what you typed.
+          It is not sold, used for advertising or given to anyone else. There are no analytics or
+          trackers, and the pages ask nothing of other sites. Errors are logged by kind, never with
+          what you typed.
         </p>
       </Section>
 
