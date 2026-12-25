@@ -86,6 +86,7 @@ for (const { name, width, height, touch: hasTouch } of sizes) {
         '/forgot-password',
         '/reset-password#token=a',
         '/confirm-email#token=a',
+        '/confirm-upgrade#token=a',
       ]) {
         await page.goto(path);
         await expect(page.getByRole('main').getByRole('button').last()).toBeVisible();

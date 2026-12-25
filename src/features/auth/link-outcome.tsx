@@ -6,7 +6,12 @@ import { Button } from '@/components/ui/button';
 import { spentLink } from './problems';
 
 /** What came of a link from a message. Takes focus, because it replaces the button that had it. */
-export function Done({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+export function Done({
+  title,
+  children,
+  href = '/',
+  action = 'Sign in',
+}: Readonly<{ title: string; children: ReactNode; href?: string; action?: string }>) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -18,7 +23,7 @@ export function Done({ title, children }: Readonly<{ title: string; children: Re
       </h2>
       <p className="text-sm text-muted-foreground">{children}</p>
       <Button asChild>
-        <Link href="/">Sign in</Link>
+        <Link href={href}>{action}</Link>
       </Button>
     </div>
   );

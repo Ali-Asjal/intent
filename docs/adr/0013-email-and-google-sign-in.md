@@ -35,4 +35,5 @@ All but the last of these have changed.
   They get no further than that.
 - Creating an account says when an address is taken. Hiding that also needs mail.
 - Someone who joined with Google or GitHub can't add a password.
-- Guests still can't keep what they made when they create an account.
+- Guests still can't keep what they made when they create an account. _(Changed: see
+  `0015-connected-accounts-and-guest-upgrade.md`.)_

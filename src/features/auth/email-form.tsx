@@ -14,6 +14,8 @@ type EmailFormProps = {
   pending: boolean;
   /** Signs in or creates an account, or says what went wrong. */
   onSubmit: (attempt: Attempt, email: string) => Promise<Problem | null>;
+  /** What creating an account asks of the server, if not the usual. */
+  create?: (details: { name: string; email: string; password: string }) => ReturnType<Attempt>;
 };
 
 type Problems = Partial<Record<Field, string>>;
@@ -30,7 +32,7 @@ function problemsOf(issues: readonly { path: PropertyKey[]; message: string }[])
   return problems;
 }
 
-export function EmailForm({ mode, pending, onSubmit }: Readonly<EmailFormProps>) {
+export function EmailForm({ mode, pending, onSubmit, create }: Readonly<EmailFormProps>) {
   const form = useRef<HTMLFormElement>(null);
   const [problems, setProblems] = useState<Problems>({});
   const [shownFor, setShownFor] = useState(mode);
@@ -66,7 +68,7 @@ export function EmailForm({ mode, pending, onSubmit }: Readonly<EmailFormProps>)
         return;
       }
       email = data.email;
-      attempt = () => authClient.signUp.email(data);
+      attempt = () => (create ? create(data) : authClient.signUp.email(data));
     } else {
       const { data, error } = signInSchema.safeParse(typed);
       if (error) {

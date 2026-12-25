@@ -62,6 +62,8 @@ Google and GitHub return to one fixed address and mail is set up for production.
 - Create a goal, plan a repeating week and finish a session on it.
 - Sign in with Google and with GitHub, and out again.
 - Run the clean-up from the Cron Jobs page in Vercel. It answers 200.
+- Enter as a guest, keep the account with Google from Settings, and check that the goals are still
+  there. Then connect GitHub, remove it again, and check that the last way can't be removed.
 - Delete a test account from Settings.
 - With mail: create an account with an email address, confirm it, and sign in on another device. Then
   choose a new password through "Forgot password?", which signs both out.

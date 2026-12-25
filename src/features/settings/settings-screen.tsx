@@ -16,10 +16,12 @@ import { selectClasses } from '@/components/ui/field';
 import { clocks, type Clock } from '@/domain/schedule/blocks';
 import { timerModes } from '@/domain/sessions/timer';
 import { send } from '../api-client';
+import type { Problem } from '../auth/problems';
 import { ErrorMessage } from '../goals/controls';
 import { useSessions } from '../sessions/api';
 import { downloadSessions } from '../sessions/export';
 import { LengthPicker } from '../sessions/length-picker';
+import { ConnectedAccounts } from './connected-accounts';
 import { views } from '../schedule/view-picker';
 import { timerLabels } from '../sessions/timer-picker';
 import { useSessionLength, useShowSessions, useTimerMode, useTimerSound } from './preferences';
@@ -35,9 +37,18 @@ const themeLabels: Record<Theme, string> = {
 
 const clockLabels: Record<Clock, string> = { '24': '24-hour (14:30)', '12': 'AM/PM (2:30 PM)' };
 
-const sections = ['Appearance', 'Calendar', 'Sessions', 'Data', 'Account'] as const;
+const sections = [
+  'Appearance',
+  'Calendar',
+  'Sessions',
+  'Data',
+  'Connected accounts',
+  'Account',
+] as const;
 
-export function SettingsScreen() {
+const anchor = (section: (typeof sections)[number]) => section.toLowerCase().replace(' ', '-');
+
+export function SettingsScreen({ returned }: Readonly<{ returned: Problem | null }>) {
   const [theme, setTheme] = useTheme();
   const [clock, setClock] = useClock();
   const [view, setView] = useStoredChoice(
@@ -60,7 +71,7 @@ export function SettingsScreen() {
         <nav aria-label="Settings sections" className="flex flex-col">
           {sections.map((section) => (
             <Button key={section} asChild variant="ghost" size="sm" className="justify-start">
-              <a href={`#${section.toLowerCase()}`} data-dismiss>
+              <a href={`#${anchor(section)}`} data-dismiss>
                 {section}
               </a>
             </Button>
@@ -173,6 +184,10 @@ export function SettingsScreen() {
             </Row>
           </Section>
 
+          <Section title="Connected accounts">
+            <ConnectedAccounts returned={returned} />
+          </Section>
+
           <Section title="Account">
             <Row label={isGuest ? 'Signed in as a guest' : `Signed in as ${name}`}>
               {(id) => (
@@ -251,9 +266,9 @@ function Section({
   children,
 }: Readonly<{ title: (typeof sections)[number]; children: ReactNode }>) {
   return (
-    <section aria-labelledby={title.toLowerCase()}>
+    <section aria-labelledby={anchor(title)}>
       <Card className="flex flex-col divide-y py-2">
-        <h2 id={title.toLowerCase()} className="scroll-mt-4 py-2 text-lg font-semibold">
+        <h2 id={anchor(title)} className="scroll-mt-4 py-2 text-lg font-semibold">
           {title}
         </h2>
         {children}

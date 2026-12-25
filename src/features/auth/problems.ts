@@ -3,7 +3,7 @@ export type SignInMode = 'sign-in' | 'sign-up';
 export type Field = 'name' | 'email' | 'password';
 
 /** What was asked of the server. */
-export type Request = SignInMode | 'send-mail' | 'confirm' | 'reset';
+export type Request = SignInMode | 'send-mail' | 'confirm' | 'reset' | 'link';
 
 /** Something to put right, beside the field it is about if there is one. */
 export type Problem = { message: string; field?: Field };
@@ -14,6 +14,7 @@ const failed: Record<Request, string> = {
   'send-mail': 'The message couldn’t be sent. Try again.',
   confirm: 'Your address couldn’t be confirmed. Try again.',
   reset: 'Your password couldn’t be changed. Try again.',
+  link: 'That account couldn’t be connected. Try again.',
 };
 
 export const spentLink = 'This link has expired or was already used. Ask for a new one.';
@@ -32,6 +33,10 @@ export function refusal(request: Request, error: { status?: number; code?: strin
         message:
           'That email and password don’t match. If you joined with Google or GitHub, continue with that instead.',
       };
+    case 'SESSION_NOT_FRESH':
+      return { message: 'Sign out and sign in again before connecting an account.' };
+    case 'EMAIL_IN_USE':
+      return { message: 'This address already has an account. Sign in to that one instead.' };
     case 'EMAIL_NOT_VERIFIED':
       return { message: 'Confirm your email address first.' };
     case 'INVALID_TOKEN':
@@ -64,5 +69,29 @@ export function returnProblem(code: string | undefined, withEmail: boolean): Pro
       return { message: 'That account didn’t share an email address, which Intent needs.' };
     default:
       return { message: failed['sign-in'] };
+  }
+}
+
+/** What to say when Google or GitHub sends someone back to Settings without connecting. */
+export function linkProblem(code: string | undefined): Problem | null {
+  switch (code) {
+    case undefined:
+      return null;
+    case 'access_denied':
+      return { message: 'Connecting was cancelled.' };
+    case 'email_in_use':
+      return {
+        message:
+          'That address already has its own Intent account. To use that one, sign out and sign in to it.',
+      };
+    case 'account_already_linked_to_different_user':
+      return { message: 'That account already opens another Intent account.' };
+    case 'email_not_verified':
+    case 'unable_to_link_account':
+      return {
+        message: 'That account couldn’t be connected. Check that its email address is confirmed.',
+      };
+    default:
+      return { message: failed.link };
   }
 }

@@ -28,6 +28,14 @@ const kept: { what: string; how: string }[] = [
     how: 'Kept until you delete your account.',
   },
   {
+    what: 'Google and GitHub accounts you connect',
+    how: 'The same tokens and, from Google, that account’s email address. Kept until you remove them or delete your account.',
+  },
+  {
+    what: 'A name, email address and password hash given to keep a guest account',
+    how: 'Held until the link sent to the address is used, or for about two days at most.',
+  },
+  {
     what: 'Your goals, milestones, calendar and sessions',
     how: 'Kept until you delete them or your account.',
   },
@@ -86,7 +94,10 @@ export default function PrivacyPage() {
             </div>
           ))}
         </dl>
-        <p>Guest accounts are deleted with everything in them after a day, or two at the latest.</p>
+        <p>
+          Guest accounts are deleted with everything in them after a day, or two at the latest,
+          unless you turn yours into an account from Settings.
+        </p>
       </Section>
 
       <Section title="Signing in with Google or GitHub">
@@ -125,21 +136,8 @@ export default function PrivacyPage() {
 
       <Section title="Your choices">
         <p>
-          In Settings you can download everything your account keeps, or delete the account.
-          Deleting it happens at once and can’t be undone.
-        </p>
-      </Section>
-
-      <Section title="Questions">
-        <p>
-          Ask on{' '}
-          <a
-            href="https://github.com/Ali-Asjal/intent/issues"
-            className="text-highlight underline underline-offset-4"
-          >
-            Intent’s GitHub page
-          </a>
-          . Anyone can read what is written there, so leave out anything private.
+          In Settings you can connect or remove ways to sign in, download everything your account
+          keeps, or delete the account. Deleting it happens at once and can’t be undone.
         </p>
       </Section>
 
