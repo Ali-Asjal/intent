@@ -6,7 +6,7 @@ import { signInProviders } from '@/contracts/sign-in';
 import { returnProblem } from '@/features/auth/problems';
 import { SignInOptions } from '@/features/auth/sign-in-options';
 import { currentUser } from '@/server/auth/session';
-import { providerCredentials } from '@/server/env';
+import { mailSettings, providerCredentials } from '@/server/env';
 
 type HomePageProps = {
   /** Why Google or GitHub sent someone back without signing them in. */
@@ -17,6 +17,7 @@ export default async function HomePage({ searchParams }: Readonly<HomePageProps>
   const user = await currentUser(await headers());
   const { error } = await searchParams;
   const available = providerCredentials();
+  const withEmail = mailSettings() !== null;
 
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-md content-center gap-8 p-6 lg:max-w-5xl lg:grid-cols-[1fr_24rem] lg:items-center lg:gap-16 lg:p-8">
@@ -44,7 +45,8 @@ export default async function HomePage({ searchParams }: Readonly<HomePageProps>
       {!user && (
         <SignInOptions
           providers={signInProviders.filter((provider) => available[provider])}
-          returned={returnProblem(Array.isArray(error) ? error[0] : error)}
+          withEmail={withEmail}
+          returned={returnProblem(Array.isArray(error) ? error[0] : error, withEmail)}
         />
       )}
     </main>

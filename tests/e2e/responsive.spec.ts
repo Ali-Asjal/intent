@@ -81,6 +81,17 @@ for (const { name, width, height, touch: hasTouch } of sizes) {
       await page.goto('/privacy');
       expect(await pageOverflow(page), 'privacy').toBeLessThanOrEqual(0);
       expect(await outOfReach(page), 'privacy').toEqual([]);
+
+      for (const path of [
+        '/forgot-password',
+        '/reset-password#token=a',
+        '/confirm-email#token=a',
+      ]) {
+        await page.goto(path);
+        await expect(page.getByRole('main').getByRole('button').last()).toBeVisible();
+        expect(await pageOverflow(page), path).toBeLessThanOrEqual(0);
+        expect(await outOfReach(page), path).toEqual([]);
+      }
     });
 
     test('every page and window fits', async ({ page }) => {

@@ -1,22 +1,19 @@
 'use client';
 
-import { Eye, EyeOff } from 'lucide-react';
-import { useId, useRef, useState, type ComponentProps, type SyntheticEvent } from 'react';
+import Link from 'next/link';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/components/ui/cn';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { passwordLength, signInSchema, signUpSchema } from '@/contracts/sign-in';
 import { authClient } from './client';
+import { PasswordField, TextField } from './fields';
 import type { Field, Problem, SignInMode } from './problems';
-
-type Attempt = () => Promise<{ error: { status: number; code?: string } | null }>;
+import type { Attempt } from './use-attempt';
 
 type EmailFormProps = {
   mode: SignInMode;
   pending: boolean;
-  /** Signs in, or says what went wrong. */
-  onSubmit: (attempt: Attempt) => Promise<Problem | null>;
+  /** Signs in or creates an account, or says what went wrong. */
+  onSubmit: (attempt: Attempt, email: string) => Promise<Problem | null>;
 };
 
 type Problems = Partial<Record<Field, string>>;
@@ -61,12 +58,14 @@ export function EmailForm({ mode, pending, onSubmit }: Readonly<EmailFormProps>)
     const typed = Object.fromEntries(new FormData(event.currentTarget));
 
     let attempt: Attempt;
+    let email: string;
     if (joining) {
       const { data, error } = signUpSchema.safeParse(typed);
       if (error) {
         report(problemsOf(error.issues));
         return;
       }
+      email = data.email;
       attempt = () => authClient.signUp.email(data);
     } else {
       const { data, error } = signInSchema.safeParse(typed);
@@ -74,11 +73,12 @@ export function EmailForm({ mode, pending, onSubmit }: Readonly<EmailFormProps>)
         report(problemsOf(error.issues));
         return;
       }
+      email = data.email;
       attempt = () => authClient.signIn.email(data);
     }
 
     setProblems({});
-    const problem = await onSubmit(attempt);
+    const problem = await onSubmit(attempt, email);
     if (problem?.field) report({ [problem.field]: problem.message });
     else if (problem) focus('password');
   }
@@ -124,73 +124,17 @@ export function EmailForm({ mode, pending, onSubmit }: Readonly<EmailFormProps>)
         problem={problems.password}
         onInput={settle('password')}
       />
+      {!joining && (
+        <Link
+          href="/forgot-password"
+          className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground pointer-coarse:py-2"
+        >
+          Forgot password?
+        </Link>
+      )}
       <Button type="submit" disabled={pending} className="mt-1 w-full">
         {joining ? 'Create account' : 'Sign in'}
       </Button>
     </form>
-  );
-}
-
-type TextFieldProps = ComponentProps<typeof Input> & {
-  name: Field;
-  label: string;
-  hint?: string;
-  problem: string | undefined;
-};
-
-function TextField({ label, hint, problem, children, className, ...input }: TextFieldProps) {
-  const id = useId();
-  const note = problem ?? hint;
-  return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="relative">
-        <Input
-          id={id}
-          required
-          aria-invalid={problem !== undefined}
-          aria-describedby={note ? `${id}-note` : undefined}
-          className={cn(problem && 'border-alert hover:border-alert', className)}
-          {...input}
-        />
-        {children}
-      </div>
-      {note && (
-        <p
-          id={`${id}-note`}
-          className={cn('text-xs', problem ? 'text-alert' : 'text-muted-foreground')}
-        >
-          {note}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function PasswordField(props: TextFieldProps) {
-  const [shown, setShown] = useState(false);
-  const Icon = shown ? EyeOff : Eye;
-  return (
-    <TextField
-      {...props}
-      type={shown ? 'text' : 'password'}
-      autoCapitalize="none"
-      spellCheck={false}
-      // Edge adds a button of its own that does the same.
-      className="pr-11 pointer-coarse:pr-12 [&::-ms-reveal]:hidden"
-    >
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Show password"
-        aria-pressed={shown}
-        className="absolute inset-y-0 right-0 my-auto size-9 text-muted-foreground hover:bg-transparent hover:text-foreground pointer-coarse:size-11"
-        onClick={() => {
-          setShown(!shown);
-        }}
-      >
-        <Icon aria-hidden />
-      </Button>
-    </TextField>
   );
 }

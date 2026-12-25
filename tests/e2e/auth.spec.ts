@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { continueAsGuest } from './guest';
+import { linkTo } from './mail';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -20,13 +21,29 @@ const submit = (page: Page, name: string) => page.getByRole('button', { name, ex
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const violations = async (page: Page) => (await new AxeBuilder({ page }).analyze()).violations;
 
-async function createAccount(page: Page, email: string) {
+async function signUp(page: Page, email: string) {
   await page.goto('/');
   await tab(page, 'Create account').click();
   await field(page, 'Name').fill('Ada Lovelace');
   await field(page, 'Email').fill(email);
   await field(page, 'Password').fill(password);
   await submit(page, 'Create account').click();
+  await expect(page.getByRole('heading', { name: 'Check your mail' })).toBeFocused();
+}
+
+async function signIn(page: Page, email: string, secret = password) {
+  await page.goto('/');
+  await field(page, 'Email').fill(email);
+  await field(page, 'Password').fill(secret);
+  await field(page, 'Password').press('Enter');
+}
+
+async function createAccount(page: Page, email: string) {
+  await signUp(page, email);
+  await page.goto(await linkTo(email, 'Confirm'));
+  await submit(page, 'Confirm email address').click();
+  await expect(page.getByRole('heading', { name: 'Address confirmed' })).toBeFocused();
+  await signIn(page, email);
   await expect(page).toHaveURL('/today', { timeout: 15_000 });
 }
 
@@ -54,10 +71,7 @@ test('an account made with an email address opens on another device', async ({ p
 
   const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const device = await other.newPage();
-  await device.goto('/');
-  await field(device, 'Email').fill(email);
-  await field(device, 'Password').fill(password);
-  await field(device, 'Password').press('Enter');
+  await signIn(device, email);
   await expect(device).toHaveURL('/today', { timeout: 15_000 });
   await device.goto('/goals');
   await expect(device.getByText(goal.title).first()).toBeVisible();
@@ -109,7 +123,7 @@ test('the form says what to put right, and keeps what was typed', async ({ page 
   expect(requests).toEqual([]);
 });
 
-test('a wrong password and a taken address are explained', async ({ page }) => {
+test('a wrong password is explained, and a taken address only to its owner', async ({ page }) => {
   const email = newEmail();
   await createAccount(page, email);
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -126,16 +140,106 @@ test('a wrong password and a taken address are explained', async ({ page }) => {
   await expect(alert).toHaveCount(0);
   await field(page, 'Name').fill('Eve');
   await submit(page, 'Create account').click();
-  await expect(field(page, 'Email')).toBeFocused();
-  await expect(field(page, 'Email')).toHaveAccessibleDescription(
-    'This email already has an account. Sign in instead.',
-  );
+  await expect(page.getByRole('heading', { name: 'Check your mail' })).toBeFocused();
+  expect(new URL(await linkTo(email, 'You already have', 2)).pathname).toBe('/forgot-password');
 
-  await tab(page, 'Sign in').click();
+  await submit(page, 'Back to sign in').click();
+  await expect(tab(page, 'Sign in')).toHaveAttribute('aria-selected', 'true');
+  await field(page, 'Email').fill(email);
   await field(page, 'Password').fill(password);
   await submit(page, 'Sign in').click();
   await expect(page).toHaveURL('/today', { timeout: 15_000 });
   await deleteAccount(page);
+});
+
+test('an address has to be confirmed first, and the message can be sent again', async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUp(page, email);
+  expect(await violations(page)).toEqual([]);
+  await submit(page, 'Send it again').click();
+  await expect(page.getByRole('status')).toContainText('a new link is on its way');
+  await linkTo(email, 'Confirm', 2);
+
+  await signIn(page, email);
+  await expect(page.getByRole('heading', { name: 'Check your mail' })).toBeFocused();
+  const link = await linkTo(email, 'Confirm', 3);
+
+  // Opening the link is not enough, because mail scanners do that.
+  await page.goto(link);
+  await expect(submit(page, 'Confirm email address')).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await signIn(page, email);
+  await expect(page.getByRole('heading', { name: 'Check your mail' })).toBeFocused();
+
+  await page.goto(`${link}broken`);
+  await submit(page, 'Confirm email address').click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('This link has expired');
+
+  await page.goto(link);
+  await submit(page, 'Confirm email address').click();
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await field(page, 'Email').fill(email);
+  await field(page, 'Password').fill(password);
+  await submit(page, 'Sign in').click();
+  await expect(page).toHaveURL('/today', { timeout: 15_000 });
+  await deleteAccount(page);
+});
+
+test('a forgotten password can be replaced, which signs out everywhere', async ({
+  page,
+  browser,
+}) => {
+  const email = newEmail();
+  await createAccount(page, email);
+
+  const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const device = await other.newPage();
+  const requests: string[] = [];
+  device.on('request', (request) => requests.push(request.url()));
+  await device.goto('/');
+  await device.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(device).toHaveURL('/forgot-password');
+  await submit(device, 'Send a link').click();
+  await expect(field(device, 'Email')).toBeFocused();
+  await expect(field(device, 'Email')).toHaveAccessibleDescription('Enter your email address.');
+  expect(await violations(device)).toEqual([]);
+  await field(device, 'Email').fill(email);
+  await submit(device, 'Send a link').click();
+  await expect(device.getByRole('heading', { name: 'Check your mail' })).toBeFocused();
+
+  const link = await linkTo(email, 'Choose a new password', 2);
+  await device.goto(link);
+  await field(device, 'New password').fill('short');
+  await submit(device, 'Change password').click();
+  await expect(field(device, 'New password')).toBeFocused();
+  await expect(field(device, 'New password')).toHaveAccessibleDescription(
+    'Use at least 8 characters.',
+  );
+  expect(await violations(device)).toEqual([]);
+  await field(device, 'New password').fill('another one for these tests');
+  await submit(device, 'Change password').click();
+  await expect(device.getByRole('heading', { name: 'Password changed' })).toBeFocused();
+  // Neither the token nor the address is in anything a server would log.
+  const token = new URLSearchParams(new URL(link).hash.slice(1)).get('token') ?? '';
+  expect(token).not.toBe('');
+  expect(requests.filter((url) => url.includes(token) || url.includes(email))).toEqual([]);
+
+  await page.goto('/today');
+  await expect(page).toHaveURL('/');
+
+  await device.goto(link);
+  await device.reload();
+  await field(device, 'New password').fill('one more for these tests');
+  await submit(device, 'Change password').click();
+  await expect(device.getByRole('main').getByRole('alert')).toContainText('was already used');
+  await expect(device.getByRole('link', { name: 'Send a new link' })).toBeVisible();
+
+  await signIn(device, email, 'another one for these tests');
+  await expect(device).toHaveURL('/today', { timeout: 15_000 });
+  await deleteAccount(device);
+  await other.close();
 });
 
 for (const { name, site, id } of [

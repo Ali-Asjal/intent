@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attemptLimit, providerCredentials } from './env';
+import { attemptLimit, mailSettings, providerCredentials } from './env';
 
 beforeEach(() => {
   vi.stubEnv('VERCEL_ENV', '');
@@ -29,6 +29,40 @@ describe('the sites that can sign people in', () => {
   it('are off in previews, which have addresses they can’t return to', () => {
     vi.stubEnv('VERCEL_ENV', 'preview');
     expect(providerCredentials()).toEqual({});
+  });
+});
+
+describe('how mail is sent', () => {
+  beforeEach(() => {
+    vi.stubEnv('VERCEL', '');
+    vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000');
+    vi.stubEnv('MAIL_OUTBOX', '.mail');
+    vi.stubEnv('RESEND_API_KEY', 'a-key');
+    vi.stubEnv('MAIL_FROM', 'Intent <hello@example.com>');
+  });
+
+  const throughResend = { kind: 'resend', key: 'a-key', from: 'Intent <hello@example.com>' };
+
+  it('is to a folder on this machine, even with a key', () => {
+    expect(mailSettings()).toEqual({ kind: 'outbox', folder: '.mail' });
+  });
+
+  it('is never to a folder on a real site, which would keep people’s links', () => {
+    vi.stubEnv('BETTER_AUTH_URL', 'https://intent.example');
+    expect(mailSettings()).toEqual(throughResend);
+    vi.stubEnv('RESEND_API_KEY', '');
+    expect(mailSettings()).toBeNull();
+
+    vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000');
+    vi.stubEnv('VERCEL', '1');
+    expect(mailSettings()).toBeNull();
+  });
+
+  it('needs both a key and a sender', () => {
+    vi.stubEnv('MAIL_OUTBOX', '');
+    expect(mailSettings()).toEqual(throughResend);
+    vi.stubEnv('MAIL_FROM', '');
+    expect(mailSettings()).toBeNull();
   });
 });
 

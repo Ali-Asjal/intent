@@ -13,6 +13,7 @@ import {
   newEmail,
   signInMember,
 } from './helpers';
+import { mailTo } from './mail';
 
 const ids: string[] = [];
 
@@ -27,8 +28,6 @@ const signUp = (body: Record<string, unknown>) =>
 
 const signIn = (body: Record<string, unknown>) =>
   getAuth().handler(authRequest('/sign-in/email', { body }));
-
-const codeOf = async (response: Response) => ((await response.json()) as { code?: string }).code;
 
 const titles = async (cookie: string) => {
   const { goals } = (await (await call(getGoals, { cookie })).json()) as {
@@ -49,13 +48,13 @@ afterAll(async () => {
 });
 
 describe('creating an account with an email address', () => {
-  it('signs in at once, to an empty account that is not a guest', async () => {
+  it('opens an empty account that is not a guest, once the address is confirmed', async () => {
     const { id, cookie } = await newMember();
 
     expect(await titles(cookie)).toEqual([]);
     const user = await db().user.findUniqueOrThrow({ where: { id } });
     expect(user.isAnonymous).not.toBe(true);
-    expect(user.emailVerified).toBe(false);
+    expect(user.emailVerified).toBe(true);
   });
 
   it('keeps the password only as a hash, and never sends it back', async () => {
@@ -70,15 +69,26 @@ describe('creating an account with an email address', () => {
     expect(exported).not.toContain(account?.password);
   });
 
-  it('refuses an address that has an account, in capitals too, and leaves that one alone', async () => {
+  it('tells only the owner of an address that it has an account, and leaves that one alone', async () => {
     const { email } = await newMember();
-    for (const again of [email, email.toUpperCase()]) {
-      const response = await signUp({ name: 'Eve', email: again, password: 'another password' });
-      expect(response.status).toBe(422);
-      expect(await codeOf(response)).toBe('USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL');
+    const other = newEmail();
+    const shapes = [];
+    for (const one of [other, email, email.toUpperCase()]) {
+      const response = await signUp({ name: 'Eve', email: one, password: 'another password' });
+      expect(response.status).toBe(200);
       expect(response.headers.getSetCookie()).toEqual([]);
+      const { token, user } = (await response.json()) as { token: null; user: object };
+      expect(user).toMatchObject({ name: 'Eve', email: one.toLowerCase(), emailVerified: false });
+      shapes.push([token, Object.keys(user).sort()]);
     }
+    expect(shapes[1]).toEqual(shapes[0]);
+    expect(shapes[2]).toEqual(shapes[0]);
+
+    expect((await mailTo(email)).slice(1).map((message) => message.subject)).toEqual(
+      Array(2).fill('You already have an Intent account'),
+    );
     expect((await signIn({ email, password: 'another password' })).status).toBe(401);
+    await db().user.deleteMany({ where: { email: other } });
   });
 
   it.each([

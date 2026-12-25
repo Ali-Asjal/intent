@@ -17,6 +17,11 @@ const email = z
   .max(254, 'Enter a shorter email address.')
   .pipe(z.email('Enter an email address like name@example.com.'));
 
+const newPassword = z
+  .string()
+  .min(passwordLength.min, `Use at least ${String(passwordLength.min)} characters.`)
+  .max(passwordLength.max, `Use at most ${String(passwordLength.max)} characters.`);
+
 export const signInSchema = z.strictObject({
   email,
   // Says nothing about length, which only matters when choosing one.
@@ -26,8 +31,10 @@ export const signInSchema = z.strictObject({
 export const signUpSchema = z.strictObject({
   name: z.string().trim().min(1, 'Enter your name.').max(80, 'Keep your name under 81 characters.'),
   email,
-  password: z
-    .string()
-    .min(passwordLength.min, `Use at least ${String(passwordLength.min)} characters.`)
-    .max(passwordLength.max, `Use at most ${String(passwordLength.max)} characters.`),
+  password: newPassword,
 });
+
+/** Asking for a link to choose a new password. */
+export const forgotPasswordSchema = z.strictObject({ email });
+
+export const resetPasswordSchema = z.strictObject({ password: newPassword });

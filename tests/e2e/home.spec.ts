@@ -22,6 +22,8 @@ test('anyone can read about privacy before signing in', async ({ page, baseURL }
   await expect(page).toHaveURL('/privacy');
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
   await expect(page).toHaveTitle('Privacy · Intent');
+  // Only where mail is set up, as it is for these tests.
+  await expect(page.getByText('Resend delivers messages')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await page.getByRole('link', { name: 'Back to the start' }).click();
