@@ -23,8 +23,10 @@ applies database migrations before building, and a daily clean-up.
 
 4. **Google sign-in:** in the Google Cloud console, set up the consent screen and create an OAuth
    client for a web application, with the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`.
-   It needs no scopes beyond the email address and profile. Publish the app, because until then only
-   listed test users can sign in.
+   It needs no scopes beyond the email address and profile. On the Branding page, give the site's
+   address as the home page, `<BETTER_AUTH_URL>/privacy` as the privacy policy, and the site's domain
+   as the authorised domain. Then publish the app, because until then only listed test users can sign
+   in.
 5. **GitHub sign-in:** create an OAuth app with the callback
    `<BETTER_AUTH_URL>/api/auth/callback/github`.
 6. Deploy, then check the list below.

@@ -34,6 +34,12 @@ export default async function HomePage({ searchParams }: Readonly<HomePageProps>
             <Link href="/today">Open today</Link>
           </Button>
         )}
+        <Link
+          href="/privacy"
+          className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Privacy
+        </Link>
       </div>
       {!user && (
         <SignInOptions

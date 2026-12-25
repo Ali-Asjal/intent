@@ -39,7 +39,7 @@ test('the content security policy lets every page work and stops the rest', asyn
     .getByRole('navigation', { name: 'Workspace' })
     .getByRole('link', { name: 'Sessions' })
     .click();
-  for (const path of ['/goals', '/sessions', '/settings', '/today', '/nowhere']) {
+  for (const path of ['/goals', '/sessions', '/settings', '/today', '/privacy', '/nowhere']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
