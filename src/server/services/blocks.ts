@@ -18,6 +18,7 @@ import type {
 } from '../db/generated/prisma/client';
 import { toDate, toLocalDate } from './dates';
 import { InvalidRequestError, NotFoundError } from './errors';
+import { requireRoom, requireRoomForMilestone } from './limits';
 import { resolveLinks } from './links';
 
 // Every function takes the signed-in user's ID and puts it in every query.
@@ -136,6 +137,7 @@ export async function createBlock(userId: string, input: z.output<typeof createB
       data.milestoneId = await addMilestone(tx, userId, data.goalId, data.title, newMilestoneId);
     }
 
+    await requireRoom(tx, userId, repeat === 'none' ? 'blocks' : 'repeats');
     if (repeat === 'none') {
       await tx.timeBlock.create({
         data: {
@@ -172,6 +174,7 @@ async function addMilestone(
   newId?: string,
 ) {
   if (goalId === null) throw new InvalidRequestError('Choose a goal for this task.');
+  await requireRoomForMilestone(tx, userId, goalId);
   const { _max } = await tx.milestone.aggregate({
     where: { userId, goalId },
     _max: { position: true },
@@ -334,6 +337,7 @@ export async function updateOccurrence(
         return;
       }
       if (changes.endDate) throw new InvalidRequestError('A repeating block covers one day.');
+      await requireRoom(tx, userId, 'blocks');
 
       await tx.timeBlock.create({
         data: {
@@ -363,6 +367,7 @@ export async function updateOccurrence(
 export async function ensureOccurrenceBlock(userId: string, seriesId: string, date: string) {
   const { series, stored } = await requireOccurrence(db(), userId, seriesId, date);
   if (stored) return { id: stored.id };
+  await requireRoom(db(), userId, 'blocks');
   // An upsert, so that two requests at once save the day only once.
   return db().timeBlock.upsert({
     where: { seriesId_occurrenceDate: { seriesId, occurrenceDate: toDate(date) } },
@@ -381,6 +386,7 @@ export async function ensureOccurrenceBlock(userId: string, seriesId: string, da
 export async function skipOccurrence(userId: string, seriesId: string, date: string) {
   const { series, stored } = await requireOccurrence(db(), userId, seriesId, date);
   if (stored) return deleteBlock(userId, stored.id);
+  await requireRoom(db(), userId, 'blocks');
 
   await db().timeBlock.create({
     data: {
@@ -521,6 +527,8 @@ async function updateFollowing(
       ? stored
       : null;
 
+  // A series that ends here is replaced, so the number stays the same.
+  if (split.oldEndsOn !== null) await requireRoom(tx, userId, 'repeats');
   const { id: nextId } = await tx.blockSeries.create({
     data: {
       ...next,

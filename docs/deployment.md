@@ -20,7 +20,7 @@ applies database migrations before building, and a daily clean-up.
    | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Production          | From the GitHub OAuth app              |
    | `RESEND_API_KEY`, `MAIL_FROM`              | Production          | Optional. See **Mail** below           |
 
-   Leave `DATABASE_POOL_MAX`, `AUTH_GUEST_LIMIT`, `AUTH_EMAIL_LIMIT` and `MAIL_OUTBOX` unset. They are
+   Leave `DATABASE_POOL_MAX`, `AUTH_GUEST_LIMIT`, `AUTH_EMAIL_LIMIT`, `API_CHANGE_LIMIT` and `MAIL_OUTBOX` unset. They are
    for local work.
 
 4. **Google sign-in:** in the Google Cloud console, set up the consent screen and create an OAuth
