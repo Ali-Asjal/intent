@@ -38,3 +38,6 @@ export const signUpSchema = z.strictObject({
 export const forgotPasswordSchema = z.strictObject({ email });
 
 export const resetPasswordSchema = z.strictObject({ password: newPassword });
+
+/** The link that turns a guest account into a permanent one. */
+export const confirmUpgradeSchema = z.strictObject({ token: z.string().min(1).max(200) });

@@ -23,5 +23,6 @@ owner. The development machine has no Docker.
 ## Consequences
 
 - `prisma dev` mixes up replies to parallel connections, so local setups limit the pool to one.
-- A guest who later signs in another way doesn't keep their guest data.
+- A guest who later signs in another way doesn't keep their guest data. A guest can instead keep it
+  from Settings: see `0015-connected-accounts-and-guest-upgrade.md`.
 - Guests are deleted once they are a day old. See `0006-hosting-and-security.md`.

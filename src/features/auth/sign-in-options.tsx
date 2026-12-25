@@ -167,7 +167,8 @@ export function SignInOptions({ providers, withEmail, returned }: Readonly<SignI
           Continue as guest
         </Button>
         <p className="text-xs text-muted-foreground">
-          Guests start with sample goals and a planned week. Guest accounts are deleted after a day.
+          Guests start with sample goals and a planned week. Guest accounts are deleted after a day,
+          unless you keep yours from Settings.
         </p>
       </div>
     </Card>

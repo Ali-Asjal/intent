@@ -36,6 +36,18 @@ export const confirmAddress = (site: string, token: string): Written =>
       'The link works for a day. If it wasn’t you, ignore this message. The account can’t be used until the address is confirmed.',
   });
 
+/** For a guest who wants to keep their work, which this link does. */
+export const confirmUpgrade = (site: string, token: string): Written =>
+  write({
+    subject: 'Keep your Intent account',
+    before:
+      'Someone using Intent as a guest asked to keep the account under this address. If it was you, confirm it here:',
+    link: withToken(site, '/confirm-upgrade', token),
+    label: 'Keep this account',
+    after:
+      'The link works for a day, and no longer than the guest account lasts. If it wasn’t you, ignore this message. Nothing is made under your address.',
+  });
+
 export const choosePassword = (site: string, token: string): Written =>
   write({
     subject: 'Choose a new password for Intent',

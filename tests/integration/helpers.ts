@@ -38,7 +38,9 @@ type AuthRequestOptions = {
 export const cookiesOf = (response: Response) =>
   response.headers
     .getSetCookie()
-    .map((value) => value.split(';')[0])
+    .map((value) => value.split(';')[0] ?? '')
+    // An emptied cookie would otherwise hide the next one of the same name.
+    .filter((pair) => !pair.endsWith('='))
     .join('; ');
 
 async function signedIn(response: Response) {
