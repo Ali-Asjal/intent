@@ -36,6 +36,7 @@ export default defineConfig({
     env: {
       BETTER_AUTH_URL: baseURL,
       AUTH_GUEST_LIMIT: '1000',
+      API_CHANGE_LIMIT: '1000',
       AUTH_EMAIL_LIMIT: '1000',
       MAIL_OUTBOX: outbox,
       GOOGLE_CLIENT_ID: 'google-test-id',

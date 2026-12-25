@@ -3,6 +3,7 @@ import { isFinished } from '@/domain/sessions/session';
 import { db, isDuplicate } from '../db/client';
 import type { Timelapse as Row } from '../db/generated/prisma/client';
 import { InvalidRequestError, NotFoundError } from './errors';
+import { requireRoom } from './limits';
 
 // Every function takes the signed-in user's ID and puts it in every query.
 
@@ -36,6 +37,7 @@ export async function createTimelapse(
   if (!isFinished(session.status)) {
     throw new InvalidRequestError('Only a finished session has a timelapse.');
   }
+  await requireRoom(db(), userId, 'timelapses');
   try {
     const row = await db().timelapse.create({ data: { ...input, userId } });
     return { timelapse: toTimelapse(row), created: true };

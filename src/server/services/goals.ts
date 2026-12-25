@@ -18,6 +18,7 @@ import type {
 } from '../db/generated/prisma/client';
 import { toDate, toLocalDate } from './dates';
 import { InvalidRequestError, NotFoundError } from './errors';
+import { requireRoom, requireRoomForMilestone } from './limits';
 import { removeMilestoneEntries } from './milestone-entries';
 
 // Every function takes the signed-in user's ID and puts it in every query.
@@ -121,6 +122,7 @@ export async function createGoal(
   userId: string,
   input: z.output<typeof createGoalSchema>,
 ): Promise<Goal> {
+  await requireRoom(db(), userId, 'goals');
   const row = await db().goal.create({
     data: {
       ...input,
@@ -193,6 +195,7 @@ export async function createMilestone(
   input: z.output<typeof createMilestoneSchema>,
 ): Promise<Milestone> {
   await requireGoal(userId, goalId);
+  await requireRoomForMilestone(db(), userId, goalId);
   const { _max } = await db().milestone.aggregate({
     where: { userId, goalId },
     _max: { position: true },

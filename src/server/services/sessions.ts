@@ -10,10 +10,12 @@ import {
   type SessionAction,
   type SessionState,
 } from '@/domain/sessions/session';
+import { mostStretchesPerSession } from '@/domain/account/limits';
 import { db, isDuplicate } from '../db/client';
 import type { Prisma } from '../db/generated/prisma/client';
 import { ensureOccurrenceBlock } from './blocks';
 import { ConflictError, InvalidRequestError, NotFoundError } from './errors';
+import { requireRoom } from './limits';
 import { resolveLinks } from './links';
 
 // Every function takes the signed-in user's ID and puts it in every query.
@@ -161,6 +163,7 @@ export async function startSession(
   // Checked before a day of a repeat is saved for the session. The database has the last word.
   if (await hasLiveSession(userId)) throw new ConflictError(alreadyRunning);
 
+  await requireRoom(db(), userId, 'sessions');
   const about = await describe(userId, input);
   if (input.timerMode === 'COUNTDOWN' && about.plannedMinutes === null) {
     throw new InvalidRequestError('Choose how long to count down from.');
@@ -229,6 +232,11 @@ export async function changeSession(
   const next = transition(current, action, at ?? now);
   if (!next) throw new ConflictError('This session has already moved on. Reload to see it.');
   if (next === current) return toSession(row);
+  if (action === 'resume' && current.segments.length >= mostStretchesPerSession) {
+    throw new ConflictError(
+      'This session has been paused too many times. Finish it and start another.',
+    );
+  }
 
   await db().$transaction(async (tx) => {
     // Only if nothing has changed it since it was read. This also locks the row until the end.

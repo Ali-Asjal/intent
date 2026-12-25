@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { currentUser } from '../auth/session';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../services/errors';
+import { countChange } from '../services/limits';
 
 const problem = (status: number, error: string) => Response.json({ error }, { status });
 
@@ -18,13 +19,20 @@ type Handler<Params> = (input: {
   params: Params;
 }) => Promise<Response>;
 
-/** Wraps an `/api/v1` handler with sign-in, origin and error handling. */
+/** Wraps an `/api/v1` handler with sign-in, origin, rate limit and error handling. */
 export function apiRoute<Params = Record<string, never>>(handler: Handler<Params>) {
   return async (request: Request, context: { params: Promise<Params> }): Promise<Response> => {
     try {
       if (isCrossOrigin(request)) return problem(403, 'Cross-origin requests are not allowed.');
       const user = await currentUser(request.headers);
       if (!user) return problem(401, 'Sign in to continue.');
+      const wait = request.method === 'GET' ? null : await countChange(user.id);
+      if (wait !== null) {
+        return Response.json(
+          { error: 'Too many changes at once. Wait a moment and try again.' },
+          { status: 429, headers: { 'retry-after': String(wait) } },
+        );
+      }
       return await handler({ userId: user.id, request, params: await context.params });
     } catch (error) {
       if (error instanceof InvalidRequestError) return problem(400, error.message);

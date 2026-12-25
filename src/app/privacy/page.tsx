@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this along with the words below. */
-const updated = '24 December 2026';
+const updated = '25 December 2026';
 
 /** What is kept, and for how long. */
 const kept: { what: string; how: string }[] = [
@@ -49,6 +49,10 @@ const kept: { what: string; how: string }[] = [
   },
   {
     what: 'IP addresses, counted to limit sign-in attempts',
+    how: 'Kept for one to two days.',
+  },
+  {
+    what: 'How many changes your account has just made, counted to limit them',
     how: 'Kept for one to two days.',
   },
 ];
