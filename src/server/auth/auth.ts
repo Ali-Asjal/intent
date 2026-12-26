@@ -18,6 +18,7 @@ import {
   upgradeGuest,
   type ProviderProfile,
 } from './guest-upgrade';
+import { ignoreLeftoverCookie } from './leftover-cookie';
 
 /** Better Auth checks the email and password itself, but takes any name and any extra field. */
 const checkRequest = createAuthMiddleware(async (context) => {
@@ -49,6 +50,10 @@ const checkRequest = createAuthMiddleware(async (context) => {
       });
     }
   }
+  if (context.path.startsWith('/sign-in/') || context.path.startsWith('/callback/')) {
+    return ignoreLeftoverCookie(context);
+  }
+  return;
 });
 
 /** A reset proves who owns the address, and leaves no other way in that was open before it. */
