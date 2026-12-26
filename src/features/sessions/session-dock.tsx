@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronUp, Coffee, Pause, Play, Settings, VideoOff } from 'lucide-react';
+import { ChevronUp, Coffee, Pause, Play, VideoOff } from 'lucide-react';
 import Link from 'next/link';
 import {
   useEffect,
@@ -251,10 +251,6 @@ export function SessionDock({ workspace }: Readonly<{ workspace: Workspace }>) {
             </Button>
           )}
           {tabs(modes.slice(2))}
-          {/* Last in the sidebar on wider screens. Here a fourth evens out the bar. */}
-          <TabLink href="/settings" label="Settings" current={workspace === 'settings'}>
-            <Settings aria-hidden />
-          </TabLink>
           {/* Good to know, but the controls come first where there isn't room for both. */}
           <p className="hidden pl-1 text-base text-muted-foreground tabular-nums @min-[46rem]/main:block">
             Focused today:{' '}

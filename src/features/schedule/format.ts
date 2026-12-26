@@ -31,4 +31,6 @@ export const daySpan = (date: LocalDate, endDate?: LocalDate | null) =>
 export const monthFormat = formatter({ month: 'long', year: 'numeric' });
 /** The same for narrow screens. */
 export const shortMonthFormat = formatter({ month: 'short', year: 'numeric' });
+export const weekdayFormat = formatter({ weekday: 'long' });
+export const dayMonthFormat = formatter({ day: 'numeric', month: 'long' });
 export const fullDayFormat = formatter({ weekday: 'long', day: 'numeric', month: 'long' });

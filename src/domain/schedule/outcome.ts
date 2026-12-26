@@ -17,17 +17,17 @@ export type PlannedBlock = {
 /** The visitor's local day, and minutes after midnight. */
 export type LocalNow = { date: LocalDate; minute: number };
 
-type Timed = { startMinute: number; durationMin: number };
+export type Timed = { startMinute: number; durationMin: number };
 type Work = { live: boolean; ms: number };
 
-const isTimed = <Block extends PlannedBlock>(block: Block): block is Block & Timed =>
+export const isTimed = <Block extends PlannedBlock>(block: Block): block is Block & Timed =>
   block.startMinute !== null && block.durationMin !== null;
 
 /** Time set aside for focused work, which sessions are measured against. */
 const isWork = <Block extends PlannedBlock>(block: Block): block is Block & Timed =>
   block.kind !== 'EVENT' && isTimed(block);
 
-const hasEnded = (block: PlannedBlock & Timed, now: LocalNow) =>
+export const hasEnded = (block: PlannedBlock & Timed, now: LocalNow) =>
   block.date < now.date ||
   (block.date === now.date && block.startMinute + block.durationMin <= now.minute);
 

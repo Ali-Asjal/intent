@@ -70,11 +70,13 @@ export function useBlocks(date: LocalDate | null, { ahead = false } = {}) {
 export function useToday() {
   const now = useNow();
   const date = now && toLocalDate(now);
-  const { blocks } = useBlocks(date);
+  const { blocks, isPending, error } = useBlocks(date);
   if (!now || !date) return null;
   return {
     now: { date, minute: now.getHours() * 60 + now.getMinutes() },
     blocks: blocks.filter((block) => coversDay(block, date)),
+    isPending,
+    error,
   };
 }
 

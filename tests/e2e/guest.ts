@@ -9,10 +9,11 @@ export async function chooseView(page: Page, view: 'Day' | 'Week' | 'Month') {
 }
 
 /**
- * Signs in as a new guest, with an empty calendar unless `week` is set. Without knowing where they
- * are, the server gives a guest sample goals but no sample week.
+ * Signs in as a new guest and opens the calendar, or with `home`, stays where signing in leads.
+ * The calendar is empty unless `week` is set: without knowing where they are, the server gives a
+ * guest sample goals but no sample week.
  */
-export async function continueAsGuest(page: Page, { week = false } = {}) {
+export async function continueAsGuest(page: Page, { week = false, home = false } = {}) {
   const signIn = '**/api/auth/sign-in/anonymous';
   if (!week) {
     await page.route(signIn, async (route) => {
@@ -23,8 +24,9 @@ export async function continueAsGuest(page: Page, { week = false } = {}) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Continue as guest' }).click();
   // The local database takes one connection, so guests made at the same moment wait in line.
-  await expect(page).toHaveURL('/today', { timeout: 15_000 });
+  await expect(page).toHaveURL('/home', { timeout: 15_000 });
   await page.unroute(signIn);
+  if (!home) await page.goto('/today');
 }
 
 /** Raises the dock, which waits at the bottom edge except on phones. */

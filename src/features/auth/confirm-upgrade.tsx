@@ -34,7 +34,7 @@ function Confirm({ token }: Readonly<{ token: string }>) {
 
   if (outcome) {
     return outcome.signedIn ? (
-      <Done title="Account created" href="/today" action="Open today">
+      <Done title="Account created" href="/home" action="Go to Home">
         Everything you made as a guest is in it.
       </Done>
     ) : (

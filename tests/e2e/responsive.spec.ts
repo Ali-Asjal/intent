@@ -98,6 +98,7 @@ for (const { name, width, height, touch: hasTouch } of sizes) {
     test('every page and window fits', async ({ page }) => {
       await continueAsGuest(page, { week: true });
       for (const path of [
+        '/home',
         '/today',
         '/goals',
         '/sessions',

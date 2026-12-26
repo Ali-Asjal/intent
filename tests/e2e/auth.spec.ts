@@ -6,7 +6,7 @@ import { linkTo } from './mail';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test('the app is only open to signed-in visitors', async ({ page }) => {
-  for (const path of ['/today', '/goals', '/sessions']) {
+  for (const path of ['/home', '/today', '/goals', '/sessions']) {
     await page.goto(path);
     await expect(page).toHaveURL('/');
   }
@@ -44,7 +44,7 @@ async function createAccount(page: Page, email: string) {
   await submit(page, 'Confirm email address').click();
   await expect(page.getByRole('heading', { name: 'Address confirmed' })).toBeFocused();
   await signIn(page, email);
-  await expect(page).toHaveURL('/today', { timeout: 15_000 });
+  await expect(page).toHaveURL('/home', { timeout: 15_000 });
 }
 
 /** Unlike guests, accounts are not cleaned up by themselves. */
@@ -65,6 +65,7 @@ test('the sign-in page has no accessibility violations', async ({ page }) => {
 test('an account made with an email address opens on another device', async ({ page, browser }) => {
   const email = newEmail();
   await createAccount(page, email);
+  await page.goto('/today');
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toContainText('Ada Lovelace');
   const goal = { title: 'Learn to sail' };
   expect((await page.request.post('/api/v1/goals', { data: goal })).status()).toBe(201);
@@ -72,7 +73,7 @@ test('an account made with an email address opens on another device', async ({ p
   const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const device = await other.newPage();
   await signIn(device, email);
-  await expect(device).toHaveURL('/today', { timeout: 15_000 });
+  await expect(device).toHaveURL('/home', { timeout: 15_000 });
   await device.goto('/goals');
   await expect(device.getByText(goal.title).first()).toBeVisible();
 
@@ -126,6 +127,7 @@ test('the form says what to put right, and keeps what was typed', async ({ page 
 test('a wrong password is explained, and a taken address only to its owner', async ({ page }) => {
   const email = newEmail();
   await createAccount(page, email);
+  await page.goto('/today');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/');
 
@@ -148,7 +150,7 @@ test('a wrong password is explained, and a taken address only to its owner', asy
   await field(page, 'Email').fill(email);
   await field(page, 'Password').fill(password);
   await submit(page, 'Sign in').click();
-  await expect(page).toHaveURL('/today', { timeout: 15_000 });
+  await expect(page).toHaveURL('/home', { timeout: 15_000 });
   await deleteAccount(page);
 });
 
@@ -183,7 +185,7 @@ test('an address has to be confirmed first, and the message can be sent again', 
   await field(page, 'Email').fill(email);
   await field(page, 'Password').fill(password);
   await submit(page, 'Sign in').click();
-  await expect(page).toHaveURL('/today', { timeout: 15_000 });
+  await expect(page).toHaveURL('/home', { timeout: 15_000 });
   await deleteAccount(page);
 });
 
@@ -237,7 +239,7 @@ test('a forgotten password can be replaced, which signs out everywhere', async (
   await expect(device.getByRole('link', { name: 'Send a new link' })).toBeVisible();
 
   await signIn(device, email, 'another one for these tests');
-  await expect(device).toHaveURL('/today', { timeout: 15_000 });
+  await expect(device).toHaveURL('/home', { timeout: 15_000 });
   await deleteAccount(device);
   await other.close();
 });

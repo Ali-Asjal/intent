@@ -58,7 +58,7 @@ export function answerAsProviders() {
  */
 export async function visit(provider: SignInProvider, person: Person, signedInAs?: string) {
   present = person;
-  const body = { provider, callbackURL: '/today', errorCallbackURL: '/' };
+  const body = { provider, callbackURL: '/home', errorCallbackURL: '/' };
   const path = signedInAs ? '/link-social' : '/sign-in/social';
   const headers: Record<string, string> = signedInAs ? { cookie: signedInAs } : {};
   const start = await getAuth().handler(authRequest(path, { body, headers }));
