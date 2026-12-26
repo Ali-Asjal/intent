@@ -193,6 +193,59 @@ test('changes still waiting when the page is reloaded are not lost', async ({ pa
   await expect(blockNamed(page, 'Read')).toContainText('15:00 – 16:00', { timeout: 15_000 });
 });
 
+test('changes still waiting show as soon as the page is reloaded', async ({ page }) => {
+  await addBlock(page, 'Write', 10, 11);
+  await addBlock(page, 'Read', 15, 16);
+  await page.waitForLoadState('networkidle');
+  await slowDown(page);
+  const day = column(page, 'Tue 22 Dec');
+  await drag(page, await pointAt(day, 10.5), await pointAt(day, 12.5));
+  await addBlock(page, 'Call', 13, 14);
+  await blockNamed(page, 'Read').click();
+  await page.getByRole('dialog', { name: 'Read' }).getByRole('button', { name: 'Delete' }).click();
+
+  await page.reload();
+  // There as soon as anything is, long before the saves can have finished.
+  await expect(blockNamed(page, 'Write')).toBeVisible();
+  await expect(blockNamed(page, 'Write')).toContainText('12:00 – 13:00', atOnce);
+  await expect(blockNamed(page, 'Read')).toHaveCount(0, atOnce);
+  await expect(blockNamed(page, 'Call')).toBeVisible(atOnce);
+
+  // Each is saved once, and nothing comes back.
+  await expect
+    .poll(() => page.evaluate(() => window.sessionStorage.getItem('intent:outbox')), {
+      timeout: 20_000,
+    })
+    .toBeNull();
+  await settled(page);
+  await page.reload();
+  await expect(blockNamed(page, 'Write')).toContainText('12:00 – 13:00');
+  await expect(blockNamed(page, 'Write')).toHaveCount(1);
+  await expect(blockNamed(page, 'Call')).toHaveCount(1);
+  await expect(blockNamed(page, 'Read')).toHaveCount(0);
+});
+
+test('a save that beats the first load stays on screen', async ({ page }) => {
+  await addBlock(page, 'Write', 10, 11);
+  await page.waitForLoadState('networkidle');
+  await slowDown(page);
+  const day = column(page, 'Tue 22 Dec');
+  await drag(page, await pointAt(day, 10.5), await pointAt(day, 12.5));
+  await addBlock(page, 'Read', 15, 16);
+
+  // After the reload, reading takes longer than saving.
+  await page.route('**/api/v1/blocks?*', async (route) => {
+    await new Promise((done) => setTimeout(done, delay * 2));
+    await route.continue().catch(() => undefined);
+  });
+  const moved = page.waitForResponse((reply) => reply.request().method() === 'PATCH');
+  await page.reload();
+  await moved;
+  await page.waitForTimeout(200);
+  await expect(blockNamed(page, 'Write')).toContainText('12:00 – 13:00', atOnce);
+  await settled(page);
+});
+
 test('clicking away from quick add keeps what was typed, and nothing else', async ({ page }) => {
   const day = column(page, 'Tue 22 Dec');
   const at = async (time: number) => {
