@@ -268,6 +268,13 @@ for (const { name, site, id } of [
   });
 }
 
+test('a guest whose account was deleted can continue as a new one', async ({ page }) => {
+  await continueAsGuest(page);
+  await deleteAccount(page);
+  await continueAsGuest(page);
+  await expect(page.getByRole('complementary', { name: 'Sidebar' })).toContainText('Guest');
+});
+
 test('a guest can sign in and out', async ({ page }) => {
   await continueAsGuest(page);
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' });

@@ -54,13 +54,20 @@ export function answerAsProviders() {
 
 /**
  * Goes to the other site and back, as a browser would: to sign in, or with the cookie of someone
- * signed in, to connect that site's account.
+ * signed in, to connect that site's account. `leftover` is a cookie to sign in
+ * with instead, and `meanwhile` happens at the other site.
  */
-export async function visit(provider: SignInProvider, person: Person, signedInAs?: string) {
+export async function visit(
+  provider: SignInProvider,
+  person: Person,
+  signedInAs?: string,
+  { leftover = '', meanwhile }: { leftover?: string; meanwhile?: () => Promise<void> } = {},
+) {
   present = person;
   const body = { provider, callbackURL: '/today', errorCallbackURL: '/' };
   const path = signedInAs ? '/link-social' : '/sign-in/social';
-  const headers: Record<string, string> = signedInAs ? { cookie: signedInAs } : {};
+  const before = signedInAs ?? leftover;
+  const headers: Record<string, string> = before ? { cookie: before } : {};
   const start = await getAuth().handler(authRequest(path, { body, headers }));
   expect(start.status).toBe(200);
   const { url } = (await start.json()) as { url: string };
@@ -69,7 +76,8 @@ export async function visit(provider: SignInProvider, person: Person, signedInAs
   const back = new URL(asked.searchParams.get('redirect_uri') ?? '');
   back.searchParams.set('code', 'a-code');
   back.searchParams.set('state', asked.searchParams.get('state') ?? '');
-  const cookie = [signedInAs, cookiesOf(start)].filter(Boolean).join('; ');
+  await meanwhile?.();
+  const cookie = cookiesOf(start, before);
   const response = await getAuth().handler(new Request(back, { headers: { cookie } }));
   return { asked, back, response, to: response.headers.get('location') };
 }

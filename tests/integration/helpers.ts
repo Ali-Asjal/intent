@@ -34,14 +34,21 @@ type AuthRequestOptions = {
   headers?: Record<string, string>;
 };
 
-/** The cookies a response sets, as a browser would send them back. */
-export const cookiesOf = (response: Response) =>
-  response.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0] ?? '')
-    // An emptied cookie would otherwise hide the next one of the same name.
-    .filter((pair) => !pair.endsWith('='))
-    .join('; ');
+/** The cookies a browser would send after a response, given the ones it had before. */
+export function cookiesOf(response: Response, before = '') {
+  const cookies = new Map<string, string>();
+  const keep = (pair = '') => {
+    const name = pair.slice(0, pair.indexOf('='));
+    // Setting a cookie to nothing deletes it, and whatever comes last counts.
+    if (pair.endsWith('=')) cookies.delete(name);
+    else if (name) cookies.set(name, pair);
+  };
+  before.split('; ').forEach(keep);
+  response.headers.getSetCookie().forEach((value) => {
+    keep(value.split(';')[0]);
+  });
+  return [...cookies.values()].join('; ');
+}
 
 async function signedIn(response: Response) {
   if (!response.ok) throw new Error(`Signing in failed with ${String(response.status)}`);
