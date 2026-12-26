@@ -32,7 +32,7 @@ export default async function HomePage({ searchParams }: Readonly<HomePageProps>
         </p>
         {user && (
           <Button asChild>
-            <Link href="/today">Open today</Link>
+            <Link href="/home">Go to Home</Link>
           </Button>
         )}
         <Link

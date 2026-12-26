@@ -64,7 +64,7 @@ export async function visit(
   { leftover = '', meanwhile }: { leftover?: string; meanwhile?: () => Promise<void> } = {},
 ) {
   present = person;
-  const body = { provider, callbackURL: '/today', errorCallbackURL: '/' };
+  const body = { provider, callbackURL: '/home', errorCallbackURL: '/' };
   const path = signedInAs ? '/link-social' : '/sign-in/social';
   const before = signedInAs ?? leftover;
   const headers: Record<string, string> = before ? { cookie: before } : {};

@@ -28,17 +28,17 @@ describe('signing in through another site', () => {
     expect(asked.origin).toBe(site);
     expect(asked.searchParams.get('client_id')).toBe(`${provider}-id`);
     expect(back.pathname).toBe(`/api/auth/callback/${provider}`);
-    expect(to).toBe('/today');
+    expect(to).toBe('/home');
     expect(cookiesOf(response)).toContain('session_token');
 
-    expect((await visit(provider, person)).to).toBe('/today');
+    expect((await visit(provider, person)).to).toBe('/home');
     expect(await accountsOf(person.email)).toEqual([provider]);
   });
 
   it('opens one account for the same address at both, once each has confirmed it', async () => {
     const person = someone();
     await visit('github', person);
-    expect((await visit('google', { ...person, id: crypto.randomUUID() })).to).toBe('/today');
+    expect((await visit('google', { ...person, id: crypto.randomUUID() })).to).toBe('/home');
     expect(await accountsOf(person.email)).toEqual(['github', 'google']);
   });
 
@@ -60,7 +60,7 @@ describe('signing in through another site', () => {
     async (provider) => {
       const person = someone();
       await createMember(person.email);
-      expect((await visit(provider, person)).to).toBe('/today');
+      expect((await visit(provider, person)).to).toBe('/home');
       expect(await accountsOf(person.email)).toEqual(['credential', provider]);
     },
   );

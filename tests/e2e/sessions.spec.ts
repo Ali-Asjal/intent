@@ -286,7 +286,7 @@ test('the grey theme has no accessibility violations', async ({ page }) => {
   await page.goto('/settings');
   await page.getByLabel('Theme').selectOption('Grey');
   await expect(page.getByLabel('Theme')).toHaveValue('grey');
-  for (const address of ['/settings', '/today', '/goals', '/sessions?view=stats']) {
+  for (const address of ['/settings', '/home', '/today', '/goals', '/sessions?view=stats']) {
     await page.goto(address);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'grey');
     await expect(page.getByRole('main').getByText(/^Loading/)).toHaveCount(0);
@@ -305,11 +305,13 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL('/goals');
     await dock(page).getByRole('link', { name: 'Sessions' }).click();
     await expect(page).toHaveURL('/sessions');
-    await dock(page).getByRole('link', { name: 'Settings' }).click();
+    // Settings is in the header of Home, and in the sidebar everywhere else.
+    await dock(page).getByRole('link', { name: 'Home' }).click();
+    await expect(page).toHaveURL('/home');
+    await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
     await expect(page).toHaveURL('/settings');
-    // The sidebar still leads there too.
-    await dock(page).getByRole('link', { name: 'Goals' }).click();
-    await expect(page).toHaveURL('/goals');
+    await dock(page).getByRole('link', { name: 'Calendar' }).click();
+    await expect(page).toHaveURL('/today');
     await page.getByRole('button', { name: 'Sidebar' }).click();
     await page
       .getByRole('complementary', { name: 'Sidebar' })

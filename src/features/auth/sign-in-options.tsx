@@ -30,9 +30,9 @@ type SignInOptionsProps = {
   returned: Problem | null;
 };
 
-function openToday() {
+function openHome() {
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load drops cached account data
-  window.location.assign('/today');
+  window.location.assign('/home');
 }
 
 export function SignInOptions({ providers, withEmail, returned }: Readonly<SignInOptionsProps>) {
@@ -62,7 +62,7 @@ export function SignInOptions({ providers, withEmail, returned }: Readonly<SignI
       setConfirming(email);
       return null;
     }
-    if (!problem) openToday();
+    if (!problem) openHome();
     return problem;
   }
 
@@ -73,7 +73,7 @@ export function SignInOptions({ providers, withEmail, returned }: Readonly<SignI
         authClient.signIn.anonymous({ fetchOptions: { headers: { [timeZoneHeader]: timeZone } } }),
       'sign-in',
     );
-    if (!problem) openToday();
+    if (!problem) openHome();
   }
 
   if (confirming !== null) {
@@ -152,7 +152,7 @@ export function SignInOptions({ providers, withEmail, returned }: Readonly<SignI
                 () =>
                   authClient.signIn.social({
                     provider,
-                    callbackURL: '/today',
+                    callbackURL: '/home',
                     errorCallbackURL: '/',
                   }),
                 'sign-in',

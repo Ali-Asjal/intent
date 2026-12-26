@@ -25,14 +25,14 @@ async function newMember() {
 
 async function joinWith(provider: SignInProvider, person: Person = someone()) {
   const { response, to } = await visit(provider, person);
-  expect(to).toBe('/today');
+  expect(to).toBe('/home');
   const user = await db().user.findUniqueOrThrow({ where: { email: person.email } });
   return { id: user.id, person, cookie: cookiesOf(response) };
 }
 
 /** Connects a site's account, and checks that it took. */
 async function connect(provider: SignInProvider, cookie: string) {
-  expect((await visit(provider, someone(), cookie)).to).toBe('/today');
+  expect((await visit(provider, someone(), cookie)).to).toBe('/home');
 }
 
 const accountsOf = async (userId: string) =>
@@ -66,8 +66,8 @@ describe('connecting another account', () => {
     const google = someone();
     const github = someone();
 
-    expect((await visit('google', google, cookie)).to).toBe('/today');
-    expect((await visit('github', github, cookie)).to).toBe('/today');
+    expect((await visit('google', google, cookie)).to).toBe('/home');
+    expect((await visit('github', github, cookie)).to).toBe('/home');
 
     expect(await accountsOf(id)).toEqual(['credential', 'github', 'google']);
     // Connecting changes nothing about who the account belongs to.
@@ -107,7 +107,7 @@ describe('connecting another account', () => {
   it('asks for a sign-in from the last day', async () => {
     const { id, cookie } = await newMember();
     await age(id);
-    const body = { provider: 'google', callbackURL: '/today' };
+    const body = { provider: 'google', callbackURL: '/home' };
 
     const request = authRequest('/link-social', { body, headers: { cookie } });
     const response = await getAuth().handler(request);

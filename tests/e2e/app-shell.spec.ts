@@ -27,6 +27,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     for (const path of [
       '/',
+      '/home',
       '/today',
       '/goals',
       '/sessions',
@@ -65,12 +66,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('the header and dock move between workspaces, each with its own sidebar', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Open today' }).click();
+  await page.getByRole('link', { name: 'Go to Home' }).click();
+  await expect(page).toHaveURL('/home');
 
   const modes = page.getByRole('navigation', { name: 'Workspace' });
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
   const dock = page.getByRole('region', { name: 'Focus session' });
 
+  await expect(modes.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await modes.getByRole('link', { name: 'Calendar' }).click();
+  await expect(page).toHaveURL('/today');
   await expect(modes.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -271,7 +276,7 @@ for (const width of [320, 390]) {
   test(`a ${String(width)}px window collapses the sidebar and fits the dock`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
 
-    for (const path of ['/today', '/goals', '/sessions']) {
+    for (const path of ['/home', '/today', '/goals', '/sessions']) {
       await page.goto(path);
       const dock = await boxOf(page.getByRole('region', { name: 'Focus session' }));
       expect(dock.x).toBeGreaterThanOrEqual(0);

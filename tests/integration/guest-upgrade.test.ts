@@ -70,7 +70,7 @@ describe.each(['google', 'github'] as const)('a guest who connects %s', (provide
     expect(before.goals.length).toBeGreaterThan(0);
     const person = someone();
 
-    expect((await visit(provider, person, cookie)).to).toBe('/today');
+    expect((await visit(provider, person, cookie)).to).toBe('/home');
 
     expect(await userOf(id)).toMatchObject({
       isAnonymous: false,
@@ -94,7 +94,7 @@ describe('a guest who has been one for over a day', () => {
     const createdAt = new Date(Date.now() - 2 * 24 * 60 * 60_000);
     await db().session.updateMany({ where: { userId: id }, data: { createdAt } });
 
-    expect((await visit('google', someone(), cookie)).to).toBe('/today');
+    expect((await visit('google', someone(), cookie)).to).toBe('/home');
     expect((await userOf(id)).isAnonymous).toBe(false);
   });
 });

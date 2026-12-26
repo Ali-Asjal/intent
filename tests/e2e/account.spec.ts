@@ -33,12 +33,12 @@ test('a guest keeps their work by creating an account', async ({ page }) => {
   expect(await violations(page)).toEqual([]);
   await page.getByRole('button', { name: 'Keep this account' }).click();
   await expect(page.getByRole('heading', { name: 'Account created' })).toBeFocused();
-  await page.getByRole('link', { name: 'Open today' }).click();
-  await expect(page).toHaveURL('/today');
+  await page.getByRole('link', { name: 'Go to Home' }).click();
+  await expect(page).toHaveURL('/home');
+  await page.getByRole('link', { name: 'Goals', exact: true }).click();
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
   await expect(sidebar).toContainText('Ada Lovelace');
 
-  await page.goto('/goals');
   await expect(page.getByRole('main').getByText(goal.title).first()).toBeVisible();
   await page.goto('/settings');
   // Its only way in, which therefore can't be removed.

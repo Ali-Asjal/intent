@@ -40,6 +40,7 @@ test('the content security policy lets every page work and stops the rest', asyn
     .getByRole('link', { name: 'Sessions' })
     .click();
   for (const path of [
+    '/home',
     '/goals',
     '/sessions',
     '/settings',

@@ -393,6 +393,8 @@ test('the sidebar adds blocks, jumps to dates and follows the Horizon', async ({
 test('closing a dialog puts the focus back on what opened it', async ({ page }) => {
   await page.goto('/today');
   const button = page.getByRole('complementary').getByRole('button', { name: 'New block' });
+  // Only once the browser has said what day it is. A key press doesn't wait for that by itself.
+  await expect(button).toBeEnabled();
   await button.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'New block' });
   await expect(dialog).toBeVisible();
