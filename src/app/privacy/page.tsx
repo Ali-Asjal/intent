@@ -126,8 +126,8 @@ export default function PrivacyPage() {
         )}
         <p>
           It is not sold, used for advertising or given to anyone else. There are no analytics or
-          trackers, and the pages ask nothing of other sites. Errors are logged by kind, never with
-          what you typed.
+          trackers, and the pages ask nothing of other sites. When something fails, the kind of
+          error and where it happened are logged, never what you typed.
         </p>
       </Section>
 

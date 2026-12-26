@@ -4,6 +4,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { nextCookies } from 'better-auth/next-js';
 import { anonymous } from 'better-auth/plugins';
 import { db } from '../db/client';
+import { logError } from '../log';
 import { isRecentSignIn } from '@/domain/account/sign-in-methods';
 import { appUrl, attemptLimit, otherOrigins, providerCredentials, requireEnv } from '../env';
 import { passwordLength, signUpSchema, timeZoneHeader } from '@/contracts/sign-in';
@@ -142,6 +143,16 @@ function createAuth() {
     // Removing a way to sign in goes through `/api/v1`, which counts only those that work here.
     disabledPaths: ['/unlink-account'],
     telemetry: { enabled: false },
+    // The library's own messages can name an address, so only the errors in them are logged.
+    logger: {
+      level: 'error',
+      log: (_level, _message, ...details: unknown[]) => {
+        logError(
+          'auth',
+          details.find((detail) => detail instanceof Error),
+        );
+      },
+    },
     rateLimit: {
       enabled: true,
       // In the database, because serverless instances don't share memory.

@@ -1,4 +1,5 @@
 import { after } from 'next/server';
+import { logError } from '../log';
 import type { Mailer, Message } from './mailer';
 
 /**
@@ -10,13 +11,7 @@ export function sendLater(mailer: Mailer, message: Message): void {
     try {
       await mailer.send(message);
     } catch (error) {
-      console.error('Mail was not sent:', describe(error));
+      logError('mail', error);
     }
   });
-}
-
-/** Never the message of an unknown error, which could quote an address. */
-function describe(error: unknown) {
-  if (!(error instanceof Error)) return typeof error;
-  return 'status' in error ? `${error.name} ${String(error.status)}` : error.name;
 }

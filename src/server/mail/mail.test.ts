@@ -65,10 +65,12 @@ describe('sending once the answer has gone out', () => {
 
     for (const work of later) await work();
     expect(send).toHaveBeenCalledTimes(3);
-    expect(logged.mock.calls).toEqual([
-      ['Mail was not sent:', 'MailError 403'],
-      ['Mail was not sent:', 'Error'],
-      ['Mail was not sent:', 'string'],
+    const lines = logged.mock.calls.map(([line]) => String(line));
+    expect(lines.join()).not.toContain(message.to);
+    expect(lines.map((line) => JSON.parse(line) as unknown)).toMatchObject([
+      { event: 'mail', error: 'MailError', status: 403 },
+      { event: 'mail', error: 'Error' },
+      { event: 'mail', error: 'string' },
     ]);
   });
 });

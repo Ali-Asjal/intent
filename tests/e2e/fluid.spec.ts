@@ -172,11 +172,15 @@ test('moving and deleting can be undone', async ({ page }) => {
   await card.getByRole('button', { name: 'Delete' }).click();
   await page.reload();
   // Asked of the server, because requests sent while leaving are not reported here.
+  // The next page sends what was still waiting one at a time, which can take a while.
   await expect
-    .poll(async () => {
-      const reply = await page.request.get('/api/v1/blocks?from=2026-12-21&to=2026-12-27');
-      return reply.text();
-    })
+    .poll(
+      async () => {
+        const reply = await page.request.get('/api/v1/blocks?from=2026-12-21&to=2026-12-27');
+        return reply.text();
+      },
+      { timeout: 20_000 },
+    )
     .toBe('{"blocks":[]}');
   await expect(block).toHaveCount(0);
 });
