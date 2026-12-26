@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { currentUser } from '../auth/session';
+import { logError } from '../log';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../services/errors';
 import { countChange } from '../services/limits';
 
@@ -38,11 +39,26 @@ export function apiRoute<Params = Record<string, never>>(handler: Handler<Params
       if (error instanceof InvalidRequestError) return problem(400, error.message);
       if (error instanceof NotFoundError) return problem(404, error.message);
       if (error instanceof ConflictError) return problem(409, error.message);
-      // Only the kind of error: messages from the database can quote what the user typed.
-      console.error('API request failed:', error instanceof Error ? error.name : typeof error);
+      logError('api', error, {
+        route: await routeOf(request, context.params),
+        method: request.method,
+        request: request.headers.get('x-vercel-id'),
+      });
       return problem(500, 'Something went wrong.');
     }
   };
+}
+
+/** The address with each of its IDs put back to the name it has in the route. */
+async function routeOf(request: Request, params: Promise<unknown>) {
+  const named = Object.entries((await params) as Record<string, string>);
+  return new URL(request.url).pathname
+    .split('/')
+    .map((part) => {
+      const found = named.find(([, value]) => value === part);
+      return found ? `[${found[0]}]` : part;
+    })
+    .join('/');
 }
 
 export async function readBody<Schema extends z.ZodType>(

@@ -1,4 +1,5 @@
 import { isCronRequest } from '@/server/api/cron';
+import { logError } from '@/server/log';
 import { cleanUp } from '@/server/services/account';
 
 // Called once a day by the schedule in `vercel.json`, which sends the secret.
@@ -7,7 +8,7 @@ export async function GET(request: Request) {
   try {
     return Response.json(await cleanUp());
   } catch (error) {
-    console.error('Clean-up failed:', error instanceof Error ? error.name : typeof error);
+    logError('clean-up', error);
     return new Response(null, { status: 500 });
   }
 }

@@ -73,3 +73,13 @@ Google and GitHub return to one fixed address and mail is set up for production.
 
 Use Vercel's Instant Rollback. It doesn't undo migrations, so a change that removes a column goes
 out after the code that stopped using it.
+
+## Finding errors
+
+Each server error is one line of JSON in Vercel's runtime logs. Search for `"event"` to see them
+all. `event` says what failed (`api`, `request`, `auth`, `mail` or `clean-up`), with the route, the
+kind of error and where in the code it was. There are no error messages, which can quote what people
+typed. Next.js also prints errors that no handler caught, with their messages.
+
+Nothing sends an alert, so look at the logs after a release and when someone reports a problem.
+How long they are kept depends on the Vercel plan.

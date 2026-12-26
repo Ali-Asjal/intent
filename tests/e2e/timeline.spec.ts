@@ -117,6 +117,10 @@ test('the quick add card stays on screen in both views', async ({ page }) => {
 });
 
 test('a block can be dragged out, moved and resized', async ({ page }) => {
+  let changesSaved = 0;
+  page.on('response', (response) => {
+    if (response.request().method() === 'PATCH' && response.ok()) changesSaved += 1;
+  });
   const dialog = await createByDragging(page, 'Write', 10, 11.5);
   await expect(dialog.getByLabel('Time')).toHaveValue('10:00');
   await expect(dialog.getByLabel('Length')).toHaveValue('90');
@@ -141,6 +145,8 @@ test('a block can be dragged out, moved and resized', async ({ page }) => {
   );
   await expect(block).toContainText('12:00 – 14:30');
 
+  // The screen shows a change before it is saved, and saves go one at a time.
+  await expect.poll(() => changesSaved).toBe(2);
   await page.reload();
   await expect(block).toContainText('12:00 – 14:30');
 });
