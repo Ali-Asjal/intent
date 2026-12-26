@@ -5,6 +5,7 @@ import { addDays, daysBetween, type LocalDate } from '@/domain/schedule/calendar
 import { lastDayOf } from '@/domain/schedule/spans';
 import type { BlockValues } from './block-form';
 import { untitled } from './block-style';
+import type { Change } from './outbox';
 import { keyOf, type Scope } from './requests';
 
 // What the calendar will look like once the server has made a change, so that it can be shown at
@@ -153,6 +154,27 @@ export const predictToggle =
         ? { ...one, completed: !completed, completedAt: completed ? null : at }
         : one,
     );
+
+/** The prediction for a change. One that isn't known leaves the blocks as they are. */
+export function predictionFor(change: Change | undefined): Prediction {
+  switch (change?.type) {
+    case 'new':
+      return predictNew(change.values, change, change.goalColor);
+    case 'edit':
+      return predictEdit(change.block, change.changes, change.scope, {
+        nextId: change.nextId,
+        goalColorOf: () => change.goalColor,
+      });
+    case 'toggle':
+      return predictToggle(change.block, change.at);
+    case 'removal':
+      return predictRemoval(change.block, change.scope);
+    case 'drop':
+      return (blocks) => blocks.filter((one) => one.id !== change.id);
+    case undefined:
+      return (blocks) => blocks;
+  }
+}
 
 export function predictRemoval(block: Block, scope: Scope): Prediction {
   const { seriesId, occurrenceDate: from } = block;

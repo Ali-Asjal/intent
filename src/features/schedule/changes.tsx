@@ -19,31 +19,15 @@ import { useGoals } from '../goals/api';
 import { useTimeFormat } from '../settings/use-clock';
 import { newBlock, type BlockValues } from './block-form';
 import { daySpan } from './format';
-import { keepOutbox, readOutbox } from './outbox';
-import {
-  changed,
-  predictEdit,
-  predictNew,
-  predictRemoval,
-  predictToggle,
-  type Prediction,
-} from './predict';
-import {
-  editRequest,
-  removeRequest,
-  toggleRequest,
-  type BlockRequest,
-  type Scope,
-} from './requests';
+import { keepOutbox, readOutbox, type Unsent } from './outbox';
+import { changed, predictionFor, type Prediction } from './predict';
+import { editRequest, removeRequest, toggleRequest, type Scope } from './requests';
 
 /** A change that is showing, but not yet in the blocks fetched from the server. */
 type Pending = { id: number; predict: Prediction; removes?: string };
 
-/** What to send for a change, and what it does to the calendar. */
-type Sendable = { request: BlockRequest; predict: Prediction; removes?: string };
-
 /** A removal that is showing, but is only sent once it can no longer be undone. */
-type Held = Sendable & { id: number };
+type Held = Unsent & { id: number };
 
 export type CalendarChanges = {
   pending: readonly Pending[];
@@ -85,22 +69,25 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
   const waiting = useRef(0);
   const queue = useRef(Promise.resolve());
   /** Every change the server has not confirmed, including a removal that can still be undone. */
-  const unsent = useRef(new Map<number, BlockRequest>());
+  const unsent = useRef(new Map<number, Unsent>());
   /** Set while the page may be closing. It resolves if the page is still here after that. */
   const closing = useRef<Promise<void> | null>(null);
   /** What "Try again" sends again, oldest first. */
-  const failed = useRef<readonly Sendable[]>([]);
+  const failed = useRef<readonly Unsent[]>([]);
   const held = useRef<Held | null>(null);
+  const resumed = useRef(false);
 
   const goalColorOf = (goalId: string | null) =>
     goals?.find((goal) => goal.id === goalId)?.color ?? null;
 
-  function show({ request, predict, removes }: Sendable) {
+  function show({ request, change }: Unsent) {
     count.current += 1;
     const id = count.current;
-    unsent.current.set(id, request);
+    unsent.current.set(id, { request, change });
     keepOutbox(userId, [...unsent.current.values()]);
-    setPending((all) => [...all, { id, predict, removes }]);
+    const removes =
+      change?.type === 'removal' && change.scope === 'day' ? change.block.id : undefined;
+    setPending((all) => [...all, { id, predict: predictionFor(change), removes }]);
     return id;
   }
   const hide = (id: number) => {
@@ -120,9 +107,15 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
         queryClient.setQueryData(key, predict(blocks, { from, to }));
       }
     }
+    // A first fetch cancelled above has nothing to write into. It is made again, and waited for,
+    // so that the change doesn't drop off the screen.
+    await queryClient.refetchQueries({
+      queryKey,
+      predicate: (one) => one.state.data === undefined,
+    });
   }
 
-  function enqueue(id: number, change: Sendable) {
+  function enqueue(id: number, change: Unsent) {
     waiting.current += 1;
     queue.current = queue.current.then(async () => {
       await deliver(change);
@@ -134,7 +127,8 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
     return queue.current;
   }
 
-  async function deliver({ request, predict }: Sendable) {
+  async function deliver({ request, change }: Unsent) {
+    const predict = predictionFor(change);
     for (;;) {
       // If the page really closes, the next one sends this.
       await closing.current;
@@ -147,13 +141,13 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
         if (closing.current && !refused) continue;
         // Already deleted is as good as deleted.
         if (refused && error.status === 404 && request.method === 'DELETE') await keep(predict);
-        else report(error, { request, predict });
+        else report(error, { request, change });
       }
       return;
     }
   }
 
-  function report(error: unknown, change: Sendable) {
+  function report(error: unknown, change: Unsent) {
     const earlier = failed.current;
     const refused = error instanceof ApiError && error.status < 500;
     // Not found may only mean that adding it failed too, so the two are tried again together.
@@ -182,7 +176,7 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
     failed.current = all;
   }
 
-  function run(change: Sendable) {
+  function run(change: Unsent) {
     void enqueue(show(change), change);
   }
 
@@ -196,7 +190,10 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
   const flush = useEffectEvent(() => release());
   /** Sends what the last page in this tab didn't get to. */
   const resume = useEffectEvent(() => {
-    for (const request of readOutbox(userId)) run({ request, predict: (blocks) => blocks });
+    // The effect can run again, and what is still waiting is already on its way.
+    if (resumed.current) return;
+    resumed.current = true;
+    for (const one of readOutbox(userId)) run(one);
   });
 
   useEffect(() => {
@@ -231,7 +228,14 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
     const nextId = crypto.randomUUID();
     run({
       request: editRequest(block, changes, scope, nextId),
-      predict: predictEdit(block, changes, scope, { nextId, goalColorOf }),
+      change: {
+        type: 'edit',
+        block,
+        changes,
+        scope,
+        nextId,
+        goalColor: goalColorOf(changes.goalId ?? block.goalId),
+      },
     });
   }
 
@@ -244,8 +248,11 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
         values.kind === 'TASK' && values.milestoneId === null ? crypto.randomUUID() : undefined;
       const body = { ...newBlock(values), id, newMilestoneId };
       const milestoneId = newMilestoneId ?? values.milestoneId;
-      const predict = predictNew(values, { id, milestoneId }, goalColorOf(values.goalId));
-      run({ request: { method: 'POST', path: '/blocks', body }, predict });
+      const goalColor = goalColorOf(values.goalId);
+      run({
+        request: { method: 'POST', path: '/blocks', body },
+        change: { type: 'new', values, id, milestoneId, goalColor },
+      });
       if (!undo) return;
       toast.show({
         message: `Saved “${body.title}”`,
@@ -254,10 +261,7 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
           onSelect: () => {
             // Removing the milestone it added takes the block with it.
             const path = newMilestoneId ? `/milestones/${newMilestoneId}` : `/blocks/${id}`;
-            run({
-              request: { method: 'DELETE', path },
-              predict: (blocks) => blocks.filter((one) => one.id !== id),
-            });
+            run({ request: { method: 'DELETE', path }, change: { type: 'drop', id } });
           },
         },
       });
@@ -292,15 +296,14 @@ export function ChangesProvider({ children, flushRef }: Readonly<ChangesProvider
     toggle: (block) => {
       run({
         request: toggleRequest(block),
-        predict: predictToggle(block, new Date().toISOString()),
+        change: { type: 'toggle', block, at: new Date().toISOString() },
       });
     },
     remove: (block, scope) => {
       void release();
-      const removal: Sendable = {
+      const removal: Unsent = {
         request: removeRequest(block, scope),
-        predict: predictRemoval(block, scope),
-        removes: scope === 'day' ? block.id : undefined,
+        change: { type: 'removal', block, scope },
       };
       const id = show(removal);
       held.current = { ...removal, id };

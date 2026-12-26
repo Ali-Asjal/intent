@@ -19,7 +19,7 @@ back first, and two quick changes could undo each other. A hosted database makes
 - A removal is sent only once it can no longer be undone: when its message goes away, or the page
   is hidden or closed.
 - The tab keeps a list of changes the server hasn't confirmed. If the page is reloaded first, the
-  next one sends them again. Every request is safe to repeat.
+  next one shows and sends them again. Every request is safe to repeat.
 
 ## Consequences
 
